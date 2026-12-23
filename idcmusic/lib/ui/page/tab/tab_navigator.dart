@@ -17,7 +17,6 @@ import 'package:church_of_christ/ui/page/tab/settings_page.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 class Tabnavigator extends StatefulWidget {
@@ -136,12 +135,6 @@ class _TabNavigatorState extends State<Tabnavigator> {
 
   @override
   Widget build(BuildContext context) {
-    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarBrightness: Theme.of(context).brightness == Brightness.dark
-            ? Brightness.dark
-            : Brightness.light));
-
     FavoriteModel favoriteModel = Provider.of(context);
     DownloadModel downloadModel = Provider.of(context);
 

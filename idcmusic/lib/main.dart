@@ -52,6 +52,10 @@ void main() async {
 
   await SystemChrome.setPreferredOrientations(
       [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
+  // Android 15+ obliga a dibujar de borde a borde (targetSdk 36). Se activa
+  // también en versiones anteriores para que la app se vea igual en todas:
+  // las pantallas ya respetan los insets con SafeArea.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   runApp(MyApp(audioReady: audioReady));
 }
 
@@ -150,6 +154,10 @@ class _MyAppState extends State<MyApp> {
               darkTheme: themeModel.themeData(platformDarkMode: true),
               onGenerateRoute: RouteIDC.generateRoute,
               initialRoute: RouteName.splash,
+              builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+                value: systemUiOverlayStyleFor(Theme.of(context).brightness),
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           );
         },
@@ -170,4 +178,20 @@ Future<Uri?> _copyLogoForArtwork() async {
     debugPrint('portada de respaldo no disponible: $e');
     return null;
   }
+}
+
+/// Barras de estado y navegación transparentes sobre el contenido (edge-to-edge),
+/// con iconos claros en tema oscuro y oscuros en tema claro. En Android manda
+/// `statusBarIconBrightness`; `statusBarBrightness` solo aplica en iOS.
+SystemUiOverlayStyle systemUiOverlayStyleFor(Brightness brightness) {
+  final icons = brightness == Brightness.dark ? Brightness.light : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: icons,
+    statusBarBrightness: brightness,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: icons,
+    systemNavigationBarContrastEnforced: false,
+  );
 }
