@@ -1,0 +1,85 @@
+# 12. Inventario de `develop` y plan para portar las mejoras de v0.1
+
+Fecha: 2026-12-23. Base: `origin/develop` en `a725c14` (2022-05-28), versión 3.5.8+46,
+77 archivos Dart, unas 9.300 líneas, Dart `>=2.7.0 <3.0.0` (sin null safety), Flutter 2.10,
+AGP 4.2, Gradle 7.4, compileSdk 31. Ver el aviso en [README.md](README.md).
+
+## 1. Qué tiene la app real (y la base de 2021 no)
+
+| Área | Qué hay en develop | Dónde |
+|------|--------------------|-------|
+| Pestañas | Android: En línea, **Descargas**, Favoritas, General. iOS: sin Descargas. `PageView` + `BubbleBottomBar`. | `lib/ui/page/tab/tab_navigator.dart` |
+| Inicio | Álbumes, artistas, "Para ti", recientes y **tres daily mixes**; diálogo de actualización según `versionApp`; registro de bienvenida. | `tab/home_page.dart`, `model/home_model.dart` |
+| Catálogo | Todos los álbumes, todas las canciones, **todos los artistas**, página de álbum, **página de artista**, **búsqueda con historial**. | `album_full_page`, `songs_all_page`, `artist_full_page`, `album_page`, `artist_page`, `search_page` |
+| Descargas | Botón en cada canción, en el reproductor y en el carrusel, con permiso de almacenamiento; archivo en documentos de la app `<songid>`; lista persistida en `localstorage`; el reproductor usa `Audio.file` si está descargada. Solo Android. | `model/download_model.dart`, `ui/widgets/songItem.dart:124`, `model/song_model.dart:128-194`, `tab/download_page.dart` |
+| Reproductor | `assets_audio_player` con playlist, notificación y controles de pantalla de bloqueo, loop, shuffle propio (`Utils.shuffle`), mini reproductor, carrusel de portada, página completa, **anotaciones** por canción (`getAnnotations`). | `model/song_model.dart`, `ui/widgets/player_widget.dart`, `player_carousel.dart`, `ui/page/player_page.dart` |
+| Cuenta | Login con Google vía Firebase Auth; `registerUser` y `login` en el backend; `tokenGenius`; biblioteca de usuario; sincronización de favoritos (`checkUpDateFavoriteList`; `saveFavoriteList` es un stub que no llama al servidor). | `service/authenticate.dart`, `ui/page/user_library.dart` |
+| Push | Firebase Messaging, topics `new_releases` y por plataforma, pantalla de notificación. Falta `android/app/google-services.json` en el repo (sí está el plist de iOS). | `service/push_notificacions_service.dart`, `notification_screen.dart` |
+| Otros | Compartir (`flutter_share`), bienvenida con disclaimer, "Acerca de" con patrocinadores, changelog desde GitHub raw, tema (oscuro, color, fuente), orientación vertical. | `utils/functions.dart`, `welcome_page.dart`, `about.dart`, `theme_model.dart` |
+
+API: POST `{base}/webservice.php` con `o=<uuid>`; operaciones `songs`, `collections`,
+`authors`, `registerUser`, `versionApp`, `login`, `login_uid`, `checkUpDateFavoriteList`,
+`saveFavoriteList`, `getAnnotations` (`lib/utils/url.dart:76-86`,
+`lib/service/base_repository.dart`). Base `https://acaplayer.info`. El mock
+`tools/mock-backend/server.py` cubre hoy `songs` y `collections`; hay que añadir el resto.
+
+## 2. Qué se rescata de `feature/v0.1-stabilization`
+
+| Pieza | Estado | Cómo entra en develop |
+|-------|--------|-----------------------|
+| Motor de audio `lib/player/audio/` (puerto `AudioEngine` + `JustAudioEngine`, `errorStream`) | Probado en emulador y con tests | Sustituye a `assets_audio_player`. Debe aceptar `AudioSource.file` para canciones descargadas. |
+| `AudioPlayerBloc` (auto-skip con aviso, guardia de generación, anterior/siguiente bloqueados) | 49 tests en verde | Reemplaza la parte de reproducción de `SongModel`; `SongModel` queda como fachada o se retira. |
+| Listas locales (`PlaylistsCubit`, pestaña Listas, página de lista, diálogos, selector) | Verificado en emulador | Nueva pestaña. En Android serían 5 pestañas: evaluar `NavigationBar` con 5 o mover Descargas dentro de Biblioteca. |
+| `FavoritesCubit`, `ThemeCubit` | Tests | Favoritos: develop ya tiene `FavoriteModel` con sincronización parcial; se decide al portar (mantener develop y dejar el cubit fuera, o migrar datos). Tema: portar. |
+| Cliente API tipado `idc_api.dart`, `RequestState`, blocs de catálogo | Tests | Ampliar con las operaciones que develop usa (authors, versionApp, login, annotations). |
+| Mock backend y audios de prueba | Funciona | Ampliar operaciones. |
+| Tests (`test/`) | 49 en verde | Se portan con sus módulos. |
+| `Features.downloads` | Creado hoy | **Se descarta**: las descargas existen y deben seguir funcionando sin bandera. |
+| Docs 00-11 y propuesta de rediseño | Base equivocada | Referencia; la propuesta de Inicio/Biblioteca/Artistas se rehace contra el Inicio real (que ya tiene artistas, búsqueda y daily mixes). |
+
+Arreglos de UI hechos en la rama vieja (reproductor, mini reproductor, SongTile) se rehacen
+sobre los widgets de develop, no se copian.
+
+## 3. Dependencias de develop y su reemplazo en Flutter 3.50
+
+| develop | Plan |
+|---------|------|
+| `assets_audio_player` | `just_audio` + `just_audio_background` (ya hecho). |
+| `provider ^4` | `provider ^6` para lo existente; `flutter_bloc ^9` para los módulos portados. Convivir primero, unificar después. |
+| `dio ^4`, `http ^0.13` | `dio ^5`, `http ^1`. |
+| `firebase_core/auth/messaging`, `google_sign_in ^5` | Versiones actuales; `google_sign_in 7` cambia la API de inicio de sesión. Necesita `google-services.json`. |
+| `permission_handler ^6` | Actual. En Android 10+ las descargas a documentos de la app no requieren permiso de almacenamiento: simplificar. |
+| `localstorage ^4` | Actual, o migrar favoritos y descargas a `shared_preferences` JSON como ya hace `PlaylistsCubit`, leyendo el formato viejo una vez. |
+| `package_info`, `device_info_plus` | `package_info_plus`, `device_info_plus`. |
+| `flutter_share`, `launch_review`, `flutter_web_browser`, `flutter_mailer` | `share_plus`, `in_app_review`, `url_launcher` (web y mailto). |
+| `bubble_bottom_bar`, `row_collection`, `pull_to_refresh`, `toast`, `after_layout` | `NavigationBar` M3, quitar, `RefreshIndicator`, `SnackBar`, `addPostFrameCallback`. |
+| `cached_network_image`, `shimmer`, `marquee`, `flutter_markdown`, `markdown_widget` | Actualizar; dejar un solo paquete de markdown. |
+| `typicons_flutter`, `flutter_vector_icons`, `cupertino_icons` | Revisar uso real; preferir `Icons` de Material. |
+
+## 4. Plan de portado, por fases y con criterio de salida
+
+**Fase 0. Toolchain, sin cambiar funciones.** Flutter 3.50 con fvm, null safety en los 77
+archivos, AGP 8 / Gradle 8 / Kotlin actual, compileSdk 35, reemplazo de dependencias de la
+tabla 3 (excepto el audio, que va en la fase 1 porque `assets_audio_player` no compila con
+AGP 8; se deja un motor provisional mínimo o se adelanta la fase 1). Salida: la app compila,
+arranca en el emulador contra el mock y todas las pantallas del inventario abren.
+
+**Fase 1. Motor de audio y descargas.** Portar `AudioEngine`, `JustAudioEngine` y
+`AudioPlayerBloc`; `_source` usa `AudioSource.file` cuando `DownloadModel.isDownload`;
+auto-skip, anterior/siguiente bloqueados, notificación y pantalla de bloqueo. Salida: en el
+emulador, una canción descargada se reproduce en modo avión; una URL rota se salta con
+aviso; tests del bloc en verde.
+
+**Fase 2. Listas locales y tema.** Portar `PlaylistsCubit` con sus pantallas y `ThemeCubit`.
+Decidir la barra de 5 destinos en Android. Salida: lo mismo que se verificó en la rama vieja.
+
+**Fase 3. Pruebas y mock.** Portar tests, ampliar el mock con `authors`, `versionApp`,
+`login`, `login_uid`, `getAnnotations`, `checkUpDateFavoriteList`. Salida: `fvm flutter test`
+en verde y arranque completo contra el mock, incluido el diálogo de versión.
+
+**Fase 4. Propuesta de rediseño, rehecha.** Contra el Inicio real: qué se mejora de
+artistas, búsqueda y daily mixes existentes, y dónde encajan Biblioteca y Descargadas.
+
+Pendientes que dependen del usuario: `google-services.json` para compilar Android con
+Firebase; confirmar si Firebase/Google login siguen vigentes o se retiran; acceso al backend
+real sin el anti-bot para la prueba final.

@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDC Music: rediseño de Inicio, Álbumes y Artistas (mockup)</title>
+<meta name="claude:search" content="Mockup estático de una app de música para una iglesia: seis pantallas de teléfono lado a lado que comparan la vista de Inicio actual con la propuesta, más Biblioteca de álbumes, lista de Artistas, Descargadas para escuchar sin conexión (detrás de una bandera) y detalle de artista. Material 3 oscuro con anotaciones numeradas y una leyenda explicando cada decisión de diseño. También llamado propuesta de rediseño o wireframe de alta fidelidad.">
+<style>
+  :root{
+    --bg:#121A26;           /* scaffoldBackgroundColor (theme.dart:60) */
+    --surface:#18222F;
+    --surface2:#202D3E;
+    --canvas:#2A4058;       /* canvasColor (theme.dart:61) */
+    --primary:#6990AF;      /* primaryColor (theme.dart:5) */
+    --accent:#005B96;       /* lightAccentColor, acento por defecto (colors.dart:7) */
+    --accent-on:#8FC1EA;    /* tono claro del acento para texto/iconos sobre oscuro */
+    --text:#E7EDF5;
+    --muted:#93A3B8;
+    --faint:#5D6B7E;
+    --note:#FBC02D;         /* color de las etiquetas de anotación (no es UI) */
+    --bad:#FF6B6B;
+    --font: "Lato", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0A0F16;color:var(--text);font-family:var(--font);padding:32px 0 64px}
+  header.page{max-width:1200px;margin:0 32px 28px}
+  header.page h1{font-size:26px;font-weight:800;letter-spacing:.2px}
+  header.page p{color:var(--muted);margin-top:6px;font-size:14px;line-height:1.5;max-width:900px}
+  .rail{display:flex;gap:36px;overflow-x:auto;padding:8px 32px 24px;align-items:flex-start}
+  .col{flex:0 0 390px}
+  .col h2{font-size:15px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .col h2 small{font-weight:600;color:var(--muted);font-size:12px}
+  .tag-cur{background:#3a1f24;color:var(--bad);border:1px solid #6b2d35;border-radius:6px;padding:1px 6px;font-size:11px}
+  .tag-new{background:#1d2c18;color:#9BD67A;border:1px solid #3c5a2c;border-radius:6px;padding:1px 6px;font-size:11px}
+
+  /* ---------- teléfono ---------- */
+  .phone{width:390px;height:844px;border-radius:46px;background:var(--bg);position:relative;overflow:hidden;
+         box-shadow:0 0 0 10px #05080c,0 0 0 11px #2a3442,0 30px 60px rgba(0,0,0,.55)}
+  .status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:13px;font-weight:700}
+  .status span:last-child{letter-spacing:2px;font-size:11px}
+  .content{position:absolute;top:44px;left:0;right:0;bottom:144px;overflow-y:auto;scrollbar-width:none}
+  .content::-webkit-scrollbar{display:none}
+  .mini{position:absolute;left:0;right:0;bottom:80px;height:64px;background:#2B3340;display:flex;align-items:center;gap:12px;padding:0 16px;border-top:1px solid #344055}
+  .mini .t{flex:1;min-width:0}
+  .mini .t b{display:block;font-size:14px}
+  .mini .t i{font-style:normal;font-size:12px;color:var(--muted)}
+  .mini .ctl{color:var(--accent-on);font-size:20px;display:flex;gap:18px}
+  .mini .bar{position:absolute;top:-1px;left:0;height:2px;width:38%;background:var(--accent-on)}
+  .nav{position:absolute;left:0;right:0;bottom:0;height:80px;background:#141D29;display:flex;justify-content:space-around;align-items:flex-start;padding-top:10px}
+  .nav div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--muted);width:80px}
+  .nav div .ic{width:56px;height:30px;border-radius:15px;display:grid;place-items:center;font-size:17px}
+  .nav div.on{color:var(--text)}
+  .nav div.on .ic{background:rgba(0,91,150,.45)}
+
+  /* ---------- piezas comunes ---------- */
+  .pad{padding:0 20px}
+  .row{display:flex;align-items:center}
+  .between{justify-content:space-between}
+  .sec{display:flex;justify-content:space-between;align-items:baseline;padding:22px 20px 12px}
+  .sec h3{font-size:20px;font-weight:800}
+  .sec a{color:var(--accent-on);font-size:13px;font-weight:700;text-decoration:none}
+  .sub{color:var(--muted);font-size:12px}
+  .search{margin:8px 20px 0;height:46px;border-radius:23px;background:rgba(0,91,150,.22);display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--muted);font-size:14px}
+  .hscroll{display:flex;gap:14px;overflow-x:auto;padding:0 20px;scrollbar-width:none}
+  .hscroll::-webkit-scrollbar{display:none}
+  .cover{border-radius:16px;display:grid;place-items:center;font-weight:900;color:rgba(255,255,255,.92);position:relative;overflow:hidden;flex:0 0 auto}
+  .cover::after{content:"♪";position:absolute;right:8px;bottom:4px;font-size:14px;opacity:.55}
+  .c1{background:linear-gradient(135deg,#1F6FB2,#0B2F55)}
+  .c2{background:linear-gradient(135deg,#B9772A,#5B2E0E)}
+  .c3{background:linear-gradient(135deg,#3C9A6B,#123D2B)}
+  .c4{background:linear-gradient(135deg,#8E4FB8,#33184C)}
+  .c5{background:linear-gradient(135deg,#C2474F,#4E1418)}
+  .c6{background:linear-gradient(135deg,#2E9BA6,#0F3A40)}
+  .c7{background:linear-gradient(135deg,#7A8A2E,#2E3610)}
+  .c8{background:linear-gradient(135deg,#5865C9,#1C2257)}
+  .c0{background:repeating-linear-gradient(45deg,#263244,#263244 8px,#202a39 8px,#202a39 16px);color:var(--faint)}
+  .alb{width:132px;flex:0 0 132px}
+  .alb .cover{width:132px;height:132px;font-size:30px}
+  .alb b{display:block;font-size:13px;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .alb i{display:block;font-style:normal;font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .avatar{border-radius:50%;display:grid;place-items:center;font-weight:900;color:#fff;flex:0 0 auto}
+  .art{width:84px;flex:0 0 84px;text-align:center}
+  .art .avatar{width:84px;height:84px;font-size:24px}
+  .art b{display:block;font-size:12px;margin-top:8px;line-height:1.25}
+  .art i{display:block;font-style:normal;font-size:11px;color:var(--muted);margin-top:2px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 20px}
+  .chip{height:32px;border-radius:8px;border:1px solid #3A4A60;display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-size:13px;font-weight:600;color:var(--text);white-space:nowrap}
+  .chip.sel{background:rgba(0,91,150,.45);border-color:transparent}
+  .song{display:flex;align-items:center;gap:14px;padding:8px 20px}
+  .song .cover{width:48px;height:48px;border-radius:10px;font-size:15px}
+  .song .cover::after{display:none}
+  .song .t{flex:1;min-width:0}
+  .song .t b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .song .t i{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .song .h{color:var(--muted);font-size:18px}
+  .song.playing .t b{color:var(--accent-on)}
+  .btn{height:40px;border-radius:20px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 20px;font-weight:800;font-size:14px}
+  .btn.fill{background:var(--accent);color:#fff}
+  .btn.tonal{background:rgba(0,91,150,.28);color:var(--accent-on)}
+  .outline-btn{margin:10px 20px 0;height:44px;border-radius:22px;border:1px solid #3A4A60;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:var(--accent-on)}
+  .quick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px 20px 0}
+  .quick div{background:var(--surface2);border-radius:14px;padding:12px 10px;display:flex;flex-direction:column;gap:6px}
+  .quick div .e{font-size:20px}
+  .quick div b{font-size:13px}
+  .quick div i{font-style:normal;font-size:11px;color:var(--muted)}
+
+  /* anotaciones */
+  .n{position:absolute;z-index:5;width:22px;height:22px;border-radius:50%;background:var(--note);color:#1b1400;font-weight:900;font-size:12px;display:grid;place-items:center;box-shadow:0 0 0 3px rgba(251,192,45,.25)}
+  .x{position:absolute;z-index:5;width:22px;height:22px;border-radius:50%;background:var(--bad);color:#2b0000;font-weight:900;font-size:12px;display:grid;place-items:center;box-shadow:0 0 0 3px rgba(255,107,107,.25)}
+  .rel{position:relative}
+
+  /* biblioteca */
+  .appbar{height:52px;display:flex;align-items:center;gap:14px;padding:0 16px;font-size:20px;font-weight:800}
+  .appbar .back{font-size:22px;color:var(--muted)}
+  .appbar .sp{flex:1}
+  .appbar .ic{font-size:18px;color:var(--muted)}
+  .tabs{display:flex;border-bottom:1px solid #263243;padding:0 8px}
+  .tabs div{flex:1;text-align:center;padding:12px 0 10px;font-size:14px;font-weight:700;color:var(--muted);position:relative}
+  .tabs div small{font-weight:600;font-size:11px;margin-left:4px;color:var(--faint)}
+  .tabs div.on{color:var(--accent-on)}
+  .tabs div.on::after{content:"";position:absolute;left:22%;right:22%;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--accent-on)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px;padding:0 20px}
+  .grid .alb,.grid .alb .cover{width:100%}
+  .grid .alb .cover{height:auto;aspect-ratio:1/1;font-size:38px}
+  .yr{padding:20px 20px 10px;font-size:13px;font-weight:800;color:var(--muted);letter-spacing:1px;display:flex;align-items:center;gap:10px}
+  .yr::after{content:"";flex:1;height:1px;background:#263243}
+  .dim{opacity:.45}
+  .badge{display:inline-block;font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px;background:#2b3646;color:var(--muted);margin-top:4px}
+  .artist-row{display:flex;align-items:center;gap:14px;padding:9px 44px 9px 20px}
+  .artist-row .avatar{width:52px;height:52px;font-size:17px}
+  .artist-row .t{flex:1;min-width:0}
+  .artist-row .t b{display:block;font-size:15px}
+  .artist-row .t i{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:3px}
+  .artist-row .chev{color:var(--faint)}
+  .letter{padding:14px 20px 4px;font-size:13px;font-weight:900;color:var(--accent-on)}
+  .az{position:absolute;right:6px;top:260px;display:flex;flex-direction:column;gap:3px;font-size:10px;font-weight:800;color:var(--muted);text-align:center;z-index:4}
+  .az span.on{color:var(--accent-on)}
+  .prog{height:4px;border-radius:4px;background:#2b3646;margin-top:6px;overflow:hidden}
+  .prog i{display:block;height:100%;width:45%;background:var(--accent-on)}
+  .dl{color:var(--accent-on);font-size:16px}
+  .stor{margin:10px 20px 0;padding:12px 14px;border-radius:12px;background:var(--surface2);display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted)}
+  .stor b{display:block;color:var(--text);font-size:14px}
+  .stor .sp{flex:1}
+  .tag-flag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;background:#3b2f10;color:#f3c969;vertical-align:middle;margin-left:6px}
+  .filter{margin:12px 20px 4px;height:40px;border-radius:10px;background:var(--surface2);display:flex;align-items:center;gap:10px;padding:0 14px;color:var(--muted);font-size:13px}
+
+  /* detalle de artista */
+  .hero{height:250px;position:relative;overflow:hidden}
+  .collage{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;filter:saturate(1.1)}
+  .collage div{display:grid;place-items:center;font-size:34px;font-weight:900;color:rgba(255,255,255,.22)}
+  .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,26,38,.15) 0%,rgba(18,26,38,.65) 55%,var(--bg) 100%)}
+  .hero .top{position:absolute;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;z-index:2;font-size:22px}
+  .hero .top span{width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.35);display:grid;place-items:center;font-size:18px}
+  .hero .name{position:absolute;left:20px;right:20px;bottom:14px;z-index:2}
+  .hero .name h1{font-size:30px;font-weight:900;line-height:1.1}
+  .hero .name p{color:var(--muted);font-size:13px;margin-top:6px}
+  .actions{display:flex;gap:10px;padding:12px 20px 0}
+  .actions .btn{flex:1}
+
+  /* leyenda */
+  .legend{margin:12px 32px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px;max-width:1900px}
+  .card{background:#111823;border:1px solid #223044;border-radius:14px;padding:16px 18px}
+  .card h4{font-size:14px;font-weight:800;margin-bottom:10px}
+  .card ol{list-style:none;display:flex;flex-direction:column;gap:9px}
+  .card li{display:flex;gap:10px;font-size:13px;line-height:1.45;color:#C9D4E2}
+  .card li .k{flex:0 0 22px;height:22px;border-radius:50%;background:var(--note);color:#1b1400;font-weight:900;font-size:12px;display:grid;place-items:center;margin-top:1px}
+  .card li .k.r{background:var(--bad);color:#2b0000}
+  .card code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#9FC3E6;background:#0c121b;padding:1px 4px;border-radius:4px}
+  .foot{margin:24px 32px 0;color:var(--muted);font-size:12px;max-width:1100px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<header class="page">
+  <h1>IDC Music: Inicio, Álbumes y Artistas (propuesta de rediseño)</h1>
+  <p>Mockup estático. Material 3 oscuro (fondo <code style="color:#9FC3E6">#121A26</code>, acento configurable, por defecto <code style="color:#9FC3E6">#005B96</code>), tipografía Lato y textos en español. Todo se deriva en el cliente a partir de <code style="color:#9FC3E6">HomeData(collections, songs)</code>, sin cambios de backend. Las portadas con degradado son el respaldo propuesto cuando no hay <code style="color:#9FC3E6">path_image</code>. Los círculos amarillos señalan decisiones de diseño y los rojos, problemas de la vista actual; se explican en la leyenda. Cada pantalla se puede desplazar por dentro.</p>
+</header>
+
+<div class="rail">
+
+<!-- ======================= 0. INICIO ACTUAL ======================= -->
+<section class="col">
+  <h2>Inicio (actual) <span class="tag-cur">hoy</span></h2>
+  <div class="phone">
+    <div class="status"><span>10:09</span><span>●●● ▮</span></div>
+    <div class="content">
+      <div class="row" style="gap:12px;padding:8px 20px 0">
+        <div class="search" style="margin:0;flex:1">🔍 Buscar canción, autor o álbum</div>
+        <div class="avatar c2" style="width:44px;height:44px;font-size:12px">IDC</div>
+      </div>
+      <div class="sec"><h3>Álbumes</h3><a>Ver todos</a></div>
+      <div class="hscroll rel" style="padding-bottom:4px">
+        <div class="alb" style="text-align:center"><div class="cover c2" style="font-size:16px">IDC</div><b>Himnos Vol. 1</b><i>Coro IDC</i></div>
+        <div class="alb rel" style="text-align:center"><div class="cover c2" style="font-size:16px">IDC</div><b>Alabanzas</b><i>Coro IDC</i></div>
+        <div class="alb" style="text-align:center"><div class="cover c2" style="font-size:16px">IDC</div><b>Álbum vacío</b><i>Invitados</i></div>
+      </div>
+      <span class="x" style="top:96px;left:150px">C</span>
+      <span class="x" style="top:120px;left:356px">B</span>
+      <div class="sec rel"><h3>Para ti</h3><span class="sub" style="font-size:14px;color:var(--text)">4</span></div>
+      <span class="x" style="top:330px;left:318px">E</span>
+      <div class="rel">
+        <span class="x" style="top:8px;left:250px">A</span>
+        <div class="song"><div class="cover c2">IDC</div><div class="t"><b>Sublime gracia</b><i>Coro IDC</i></div><span class="h">♡</span></div>
+        <div class="song"><div class="cover c2">IDC</div><div class="t"><b>Cuán grande es Él</b><i>Coro IDC</i></div><span class="h">♡</span></div>
+        <div class="song"><div class="cover c2">IDC</div><div class="t"><b>Alabaré</b><i>Coro IDC</i></div><span class="h">♡</span></div>
+        <div class="song playing"><div class="cover c2">❚❚</div><div class="t"><b>Pista rota (404)</b><i>Coro IDC</i></div><span class="h">♡</span></div>
+        <div class="song"><div class="cover c2">IDC</div><div class="t"><b>Castillo fuerte</b><i>Coro IDC</i></div><span class="h">♡</span></div>
+        <div class="song"><div class="cover c2">IDC</div><div class="t"><b>Santo, Santo, Santo</b><i>Coro IDC</i></div><span class="h">♡</span></div>
+        <div class="song"><div class="cover c2">IDC</div><div class="t"><b>Noche de paz</b><i>Coro IDC</i></div><span class="h">♡</span></div>
+        <div class="song"><div class="cover c2">IDC</div><div class="t"><b>… y así hasta la canción 128</b><i>todas en una sola lista</i></div><span class="h">♡</span></div>
+      </div>
+      <div class="pad rel" style="padding-top:18px;padding-bottom:20px"><span class="x" style="position:static;display:inline-grid;vertical-align:middle">D</span> <span class="sub">No hay entrada a artistas ni a temas.</span></div>
+    </div>
+    <div class="mini"><div class="bar"></div><div class="cover c2" style="width:44px;height:44px;border-radius:8px;font-size:11px">IDC</div><div class="t"><b>Pista rota (404)</b><i>Coro IDC</i></div><div class="ctl">▶ ⏭</div></div>
+    <div class="nav"><div class="on"><span class="ic">♪</span>Inicio</div><div><span class="ic">♡</span>Favoritas</div><div><span class="ic">☰</span>Listas</div><div><span class="ic">⚙</span>General</div></div>
+  </div>
+</section>
+
+<!-- ======================= 1. INICIO PROPUESTA ======================= -->
+<section class="col">
+  <h2>Inicio (propuesta) <span class="tag-new">nuevo</span></h2>
+  <div class="phone">
+    <div class="status"><span>10:09</span><span>●●● ▮</span></div>
+    <div class="content">
+      <div class="rel">
+        <span class="n" style="top:4px;right:76px">1</span>
+        <div class="row between" style="padding:6px 20px 0">
+          <div><div class="sub">Buenos días</div><div style="font-size:24px;font-weight:900;margin-top:2px">IDC Music</div></div>
+          <div class="avatar c2" style="width:44px;height:44px;font-size:12px">IDC</div>
+        </div>
+        <div class="search">🔍 Buscar canción, artista, álbum o tema</div>
+      </div>
+
+      <div class="quick rel">
+        <span class="n" style="top:6px;right:8px">2</span>
+        <div><span class="e">🔀</span><b>Aleatorio</b><i>128 canciones</i></div>
+        <div><span class="e">♥</span><b>Favoritas</b><i>12 canciones</i></div>
+        <div><span class="e">☰</span><b>Mis listas</b><i>3 listas</i></div>
+      </div>
+
+      <div class="sec rel"><h3>Temas</h3><span class="n" style="top:20px;left:96px">3</span></div>
+      <div class="chips">
+        <span class="chip">Adoración</span><span class="chip">Himnos clásicos</span><span class="chip">Santa Cena</span>
+        <span class="chip">Navidad</span><span class="chip">Bautismo</span><span class="chip">Niños</span>
+      </div>
+
+      <div class="sec rel"><h3>Novedades</h3><a>Ver todo</a><span class="n" style="top:20px;left:140px">4</span></div>
+      <div class="hscroll rel">
+        <span class="n" style="top:8px;left:30px">7</span>
+        <div class="alb"><div class="cover c3">JC</div><b>Jóvenes en Cristo</b><i>Ministerio de Jóvenes · 9</i></div>
+        <div class="alb"><div class="cover c5">CN</div><b>Cantos de Navidad</b><i>Coro IDC · 8</i></div>
+        <div class="alb"><div class="cover c7">NA</div><b>Niños que alaban</b><i>Escuela Dominical · 11</i></div>
+        <div class="alb"><div class="cover c4">VE</div><b>Voces de Esperanza</b><i>Grupo Femenil · 7</i></div>
+      </div>
+
+      <div class="sec rel"><h3>Artistas</h3><a>Ver todo</a><span class="n" style="top:20px;left:116px">5</span></div>
+      <div class="hscroll">
+        <div class="art"><div class="avatar c1">CI</div><b>Coro IDC</b><i>44 canciones</i></div>
+        <div class="art"><div class="avatar c3">MJ</div><b>Ministerio de Jóvenes</b><i>18 canciones</i></div>
+        <div class="art"><div class="avatar c6">CB</div><b>Cuarteto Betel</b><i>12 canciones</i></div>
+        <div class="art"><div class="avatar c7">ED</div><b>Escuela Dominical</b><i>11 canciones</i></div>
+      </div>
+
+      <div class="sec rel"><h3>Descubre hoy</h3><span class="sub">cambia cada día</span><span class="n" style="top:20px;left:170px">6</span></div>
+      <div class="song"><div class="cover c1">HV</div><div class="t"><b>Sublime gracia</b><i>Coro IDC · Himnos Vol. 1</i></div><span class="h">♡</span></div>
+      <div class="song playing"><div class="cover c6">SC</div><div class="t"><b>Tal como soy</b><i>Cuarteto Betel · Santa Cena</i></div><span class="h" style="color:var(--accent-on)">♥</span></div>
+      <div class="song"><div class="cover c3">JC</div><div class="t"><b>Él vive</b><i>Ministerio de Jóvenes · Jóvenes en Cristo</i></div><span class="h">♡</span></div>
+      <div class="song"><div class="cover c8">AL</div><div class="t"><b>Alabaré</b><i>Coro IDC · Alabanzas</i></div><span class="h">♡</span></div>
+      <div class="song"><div class="cover c7">NA</div><div class="t"><b>Cristo me ama</b><i>Escuela Dominical · Niños que alaban</i></div><span class="h">♡</span></div>
+      <div class="outline-btn">Ver las 128 canciones</div>
+      <div style="height:24px"></div>
+    </div>
+    <div class="mini"><div class="bar"></div><div class="cover c6" style="width:44px;height:44px;border-radius:8px;font-size:12px">SC</div><div class="t"><b>Tal como soy</b><i>Cuarteto Betel</i></div><div class="ctl">❚❚ ⏭</div></div>
+    <div class="nav"><div class="on"><span class="ic">♪</span>Inicio</div><div><span class="ic">♡</span>Favoritas</div><div><span class="ic">☰</span>Listas</div><div><span class="ic">⚙</span>General</div></div>
+  </div>
+</section>
+
+<!-- ======================= 2. TODOS LOS ÁLBUMES ======================= -->
+<section class="col">
+  <h2>Todos los álbumes <small>Biblioteca, pestaña Álbumes</small></h2>
+  <div class="phone">
+    <div class="status"><span>10:09</span><span>●●● ▮</span></div>
+    <div class="content">
+      <div class="appbar"><span class="back">←</span>Biblioteca<span class="sp"></span><span class="ic">🔍</span><span class="ic">▦</span></div>
+      <div class="tabs rel">
+        <span class="n" style="top:-6px;left:4px">8</span>
+        <div class="on">Álbumes<small>12</small></div><div>Artistas<small>9</small></div><div>Canciones<small>128</small></div>
+      </div>
+      <div class="rel" style="padding-top:12px">
+        <span class="n" style="top:4px;right:10px">9</span>
+        <div class="chips" style="flex-wrap:nowrap">
+          <span class="chip sel">✓ Recientes</span><span class="chip">A–Z</span><span class="chip">Por artista</span>
+        </div>
+      </div>
+      <div class="yr">2024</div>
+      <div class="grid">
+        <div class="alb"><div class="cover c3">JC</div><b>Jóvenes en Cristo</b><i>Ministerio de Jóvenes</i><i>9 canciones</i></div>
+        <div class="alb"><div class="cover c8">AU</div><b>Alabanza Unida</b><i>Ministerio de Jóvenes</i><i>9 canciones</i></div>
+      </div>
+      <div class="yr">2023</div>
+      <div class="grid rel">
+        <span class="n" style="top:-6px;left:166px">10</span>
+        <div class="alb"><div class="cover c5">CN</div><b>Cantos de Navidad</b><i>Coro IDC</i><i>8 canciones · 32 min</i></div>
+        <div class="alb"><div class="cover c7">NA</div><b>Niños que alaban</b><i>Escuela Dominical</i><i>11 canciones · 38 min</i></div>
+      </div>
+      <div class="yr">2022</div>
+      <div class="grid">
+        <div class="alb"><div class="cover c4">VE</div><b>Voces de Esperanza</b><i>Grupo Femenil</i><i>7 canciones</i></div>
+        <div class="alb"><div class="cover c6">SC</div><b>Santa Cena</b><i>Cuarteto Betel</i><i>12 canciones</i></div>
+      </div>
+      <div class="yr">2021 – 2019</div>
+      <div class="grid">
+        <div class="alb"><div class="cover c1">H2</div><b>Himnos Vol. 2</b><i>Coro IDC</i><i>12 canciones</i></div>
+        <div class="alb"><div class="cover c8">AL</div><b>Alabanzas</b><i>Coro IDC</i><i>10 canciones</i></div>
+        <div class="alb"><div class="cover c1">H1</div><b>Himnos Vol. 1</b><i>Coro IDC</i><i>14 canciones</i></div>
+        <div class="alb"><div class="cover c2">CF</div><b>Coros de Fe</b><i>Coro IDC</i><i>12 canciones</i></div>
+      </div>
+      <div class="yr">Sin fecha</div>
+      <div class="grid">
+        <div class="alb"><div class="cover c2">ED</div><b>En vivo, Aniversario</b><i>Hermanos Ríos</i><i>10 canciones</i></div>
+        <div class="alb dim"><div class="cover c0">∅</div><b>Álbum vacío</b><i>Invitados</i><span class="badge">SIN CANCIONES</span></div>
+      </div>
+      <div style="height:24px"></div>
+    </div>
+    <div class="mini"><div class="bar"></div><div class="cover c6" style="width:44px;height:44px;border-radius:8px;font-size:12px">SC</div><div class="t"><b>Tal como soy</b><i>Cuarteto Betel</i></div><div class="ctl">❚❚ ⏭</div></div>
+    <div class="nav"><div class="on"><span class="ic">♪</span>Inicio</div><div><span class="ic">♡</span>Favoritas</div><div><span class="ic">☰</span>Listas</div><div><span class="ic">⚙</span>General</div></div>
+  </div>
+</section>
+
+<!-- ======================= 3. ARTISTAS ======================= -->
+<section class="col">
+  <h2>Artistas <small>Biblioteca, pestaña Artistas</small></h2>
+  <div class="phone">
+    <div class="status"><span>10:09</span><span>●●● ▮</span></div>
+    <div class="content">
+      <div class="appbar"><span class="back">←</span>Biblioteca<span class="sp"></span><span class="ic">🔍</span></div>
+      <div class="tabs"><div>Álbumes<small>12</small></div><div class="on">Artistas<small>9</small></div><div>Canciones<small>128</small></div></div>
+      <div class="rel">
+        <span class="n" style="top:2px;right:28px">11</span>
+        <div class="filter">🔍 Filtrar artistas</div>
+        <div class="chips" style="padding-top:8px"><span class="chip sel">✓ A–Z</span><span class="chip">Más canciones</span></div>
+      </div>
+      <div class="letter">A</div>
+      <div class="artist-row rel"><span class="n" style="top:4px;left:56px">12</span><div class="avatar c8">AU</div><div class="t"><b>Alabanza Unida</b><i>9 canciones · 1 álbum</i></div><span class="chev">›</span></div>
+      <div class="letter">C</div>
+      <div class="artist-row"><div class="avatar c1">CI</div><div class="t"><b>Coro IDC</b><i>44 canciones · 4 álbumes</i></div><span class="chev">›</span></div>
+      <div class="artist-row"><div class="avatar c6">CB</div><div class="t"><b>Cuarteto Betel</b><i>12 canciones · 1 álbum</i></div><span class="chev">›</span></div>
+      <div class="letter">E</div>
+      <div class="artist-row"><div class="avatar c7">ED</div><div class="t"><b>Escuela Dominical</b><i>11 canciones · 1 álbum</i></div><span class="chev">›</span></div>
+      <div class="letter">G</div>
+      <div class="artist-row"><div class="avatar c4">GF</div><div class="t"><b>Grupo Femenil</b><i>9 canciones · 1 álbum · aparece en 1</i></div><span class="chev">›</span></div>
+      <div class="letter">H</div>
+      <div class="artist-row"><div class="avatar c2">HR</div><div class="t"><b>Hermanos Ríos</b><i>10 canciones · 1 álbum</i></div><span class="chev">›</span></div>
+      <div class="letter">M</div>
+      <div class="artist-row"><div class="avatar c3">MJ</div><div class="t"><b>Ministerio de Jóvenes</b><i>18 canciones · 2 álbumes</i></div><span class="chev">›</span></div>
+      <div class="letter">S</div>
+      <div class="artist-row"><div class="avatar c5">SV</div><div class="t"><b>Solistas Varios</b><i>6 canciones · aparece en 3</i></div><span class="chev">›</span></div>
+      <div class="artist-row"><div class="avatar" style="background:#2b3646;color:var(--muted)">?</div><div class="t"><b>Sin autor</b><i>9 canciones</i></div><span class="chev">›</span></div>
+      <div style="height:24px"></div>
+    </div>
+    <div class="az rel"><span class="n" style="position:absolute;top:-28px;left:-6px">13</span><span class="on">A</span><span>C</span><span>E</span><span>G</span><span>H</span><span>M</span><span>S</span><span>#</span></div>
+    <div class="mini"><div class="bar"></div><div class="cover c6" style="width:44px;height:44px;border-radius:8px;font-size:12px">SC</div><div class="t"><b>Tal como soy</b><i>Cuarteto Betel</i></div><div class="ctl">❚❚ ⏭</div></div>
+    <div class="nav"><div class="on"><span class="ic">♪</span>Inicio</div><div><span class="ic">♡</span>Favoritas</div><div><span class="ic">☰</span>Listas</div><div><span class="ic">⚙</span>General</div></div>
+  </div>
+</section>
+
+<!-- ======================= 3b. DESCARGADAS ======================= -->
+<section class="col">
+  <h2>Descargadas <small>Biblioteca, 4.ª pestaña</small><span class="tag-flag">Features.downloads</span></h2>
+  <div class="phone">
+    <div class="status"><span>10:09</span><span>✈ ▮</span></div>
+    <div class="content">
+      <div class="appbar"><span class="back">←</span>Biblioteca<span class="sp"></span><span class="ic">🔍</span></div>
+      <div class="tabs rel" style="font-size:12px">
+        <span class="n" style="top:-6px;right:4px">17</span>
+        <div style="font-size:12px;padding-left:0;padding-right:0">Álbumes<small>12</small></div><div style="font-size:12px;padding-left:0;padding-right:0">Artistas<small>9</small></div><div style="font-size:12px;padding-left:0;padding-right:0">Canciones<small>128</small></div><div class="on" style="font-size:12px;flex:1.25;padding-left:0;padding-right:0">Descargadas<small>23</small></div>
+      </div>
+      <div class="rel">
+        <span class="n" style="top:4px;right:28px">18</span>
+        <div class="filter">🔍 Buscar en descargadas</div>
+      </div>
+      <div class="stor rel">
+        <span class="n" style="top:-8px;left:-6px">19</span>
+        <span style="font-size:22px">⬇</span>
+        <div><b>23 canciones · 96 MB</b>Disponibles sin conexión</div>
+        <span class="sp"></span><span style="color:var(--accent-on);font-weight:700">Administrar</span>
+      </div>
+      <div class="chips" style="padding-top:10px"><span class="chip sel">✓ Por álbum</span><span class="chip">A–Z</span><span class="chip">Recientes</span></div>
+      <div class="sec rel" style="padding-top:14px"><h3 style="font-size:16px">Himnos Vol. 1</h3><span class="sub">5 de 14 · <span style="color:var(--accent-on);font-weight:700">Descargar álbum</span></span><span class="n" style="top:12px;left:150px">20</span></div>
+      <div class="song"><div class="cover c1">H1</div><div class="t"><b>Sublime gracia</b><i>Coro IDC · 4:12</i></div><span class="dl">✓</span></div>
+      <div class="song"><div class="cover c1">H1</div><div class="t"><b>Cuán grande es Él</b><i>Coro IDC · 3:58</i></div><span class="dl">✓</span></div>
+      <div class="song rel"><span class="n" style="top:2px;right:10px">21</span><div class="cover c1">H1</div><div class="t"><b>Castillo fuerte</b><i>Descargando… 45 %</i><div class="prog"><i></i></div></div><span class="h">✕</span></div>
+      <div class="sec" style="padding-top:14px"><h3 style="font-size:16px">Santa Cena</h3><span class="sub">12 de 12 · completo</span></div>
+      <div class="song playing"><div class="cover c6">SC</div><div class="t"><b>Tal como soy</b><i>Cuarteto Betel · 3:41</i></div><span class="dl">✓</span></div>
+      <div class="song"><div class="cover c6">SC</div><div class="t"><b>Roca de la eternidad</b><i>Cuarteto Betel · 4:05</i></div><span class="dl">✓</span></div>
+      <div class="song"><div class="cover c6">SC</div><div class="t"><b>Cerca, más cerca</b><i>Cuarteto Betel · 3:20</i></div><span class="dl">✓</span></div>
+      <div class="sec" style="padding-top:14px"><h3 style="font-size:16px">Cantos de Navidad</h3><span class="sub">6 de 8</span></div>
+      <div class="song"><div class="cover c5">CN</div><div class="t"><b>Noche de paz</b><i>Coro IDC · 3:02</i></div><span class="dl">✓</span></div>
+      <div style="height:24px"></div>
+    </div>
+    <div class="mini"><div class="bar"></div><div class="cover c6" style="width:44px;height:44px;border-radius:8px;font-size:12px">SC</div><div class="t"><b>Tal como soy</b><i>Cuarteto Betel · sin conexión</i></div><div class="ctl">❚❚ ⏭</div></div>
+    <div class="nav"><div class="on"><span class="ic">♪</span>Inicio</div><div><span class="ic">♡</span>Favoritas</div><div><span class="ic">☰</span>Listas</div><div><span class="ic">⚙</span>General</div></div>
+  </div>
+</section>
+
+<!-- ======================= 4. DETALLE DE ARTISTA ======================= -->
+<section class="col">
+  <h2>Detalle de artista <span class="tag-new">nuevo</span></h2>
+  <div class="phone">
+    <div class="status" style="position:absolute;top:0;left:0;right:0;z-index:3"><span>10:09</span><span>●●● ▮</span></div>
+    <div class="content" style="top:0">
+      <div class="hero">
+        <div class="collage"><div class="c1">H1</div><div class="c8">AL</div><div class="c5">CN</div><div class="c2">CF</div></div>
+        <div class="top" style="top:48px"><span>←</span><span>⋮</span></div>
+        <div class="name rel">
+          <span class="n" style="top:-30px;left:0">14</span>
+          <h1>Coro IDC</h1>
+          <p>44 canciones · 4 álbumes · 2 h 51 min</p>
+        </div>
+      </div>
+      <div class="actions"><span class="btn fill">▶ Reproducir</span><span class="btn tonal">🔀 Aleatorio</span></div>
+
+      <div class="sec rel"><h3>Álbumes</h3><span class="sub">4</span><span class="n" style="top:20px;left:116px">15</span></div>
+      <div class="hscroll">
+        <div class="alb"><div class="cover c5">CN</div><b>Cantos de Navidad</b><i>2023 · 8 canciones</i></div>
+        <div class="alb"><div class="cover c1">H2</div><b>Himnos Vol. 2</b><i>2021 · 12 canciones</i></div>
+        <div class="alb"><div class="cover c8">AL</div><b>Alabanzas</b><i>2020 · 10 canciones</i></div>
+        <div class="alb"><div class="cover c1">H1</div><b>Himnos Vol. 1</b><i>2019 · 14 canciones</i></div>
+      </div>
+      <div class="sec"><h3 style="font-size:17px">Aparece en</h3></div>
+      <div class="hscroll">
+        <div class="alb" style="width:110px;flex-basis:110px"><div class="cover c2" style="width:110px;height:110px;font-size:24px">ED</div><b>En vivo, Aniversario</b><i>Hermanos Ríos · 2</i></div>
+      </div>
+
+      <div class="sec rel"><h3>Canciones</h3><a>Ver las 44</a><span class="n" style="top:20px;left:134px">16</span></div>
+      <div class="chips" style="padding-bottom:6px"><span class="chip sel">✓ Todas</span><span class="chip">Himnos clásicos</span><span class="chip">Navidad</span></div>
+      <div class="song"><div class="cover c1">H1</div><div class="t"><b>Sublime gracia</b><i>Himnos Vol. 1 · 4:12</i></div><span class="h">♡</span></div>
+      <div class="song"><div class="cover c1">H1</div><div class="t"><b>Cuán grande es Él</b><i>Himnos Vol. 1 · 5:03</i></div><span class="h">♡</span></div>
+      <div class="song"><div class="cover c1">H1</div><div class="t"><b>Castillo fuerte</b><i>Himnos Vol. 1 · 3:40</i></div><span class="h">♡</span></div>
+      <div class="song"><div class="cover c8">AL</div><div class="t"><b>Alabaré</b><i>Alabanzas · 3:21</i></div><span class="h" style="color:var(--accent-on)">♥</span></div>
+      <div class="song"><div class="cover c5">CN</div><div class="t"><b>Noche de paz</b><i>Cantos de Navidad · 3:55</i></div><span class="h">♡</span></div>
+      <div class="outline-btn">Ver las 44 canciones</div>
+      <div style="height:24px"></div>
+    </div>
+    <div class="mini"><div class="bar"></div><div class="cover c6" style="width:44px;height:44px;border-radius:8px;font-size:12px">SC</div><div class="t"><b>Tal como soy</b><i>Cuarteto Betel</i></div><div class="ctl">❚❚ ⏭</div></div>
+    <div class="nav"><div class="on"><span class="ic">♪</span>Inicio</div><div><span class="ic">♡</span>Favoritas</div><div><span class="ic">☰</span>Listas</div><div><span class="ic">⚙</span>General</div></div>
+  </div>
+</section>
+
+</div>
+
+<!-- ======================= LEYENDA ======================= -->
+<div class="legend">
+  <div class="card">
+    <h4>Inicio (actual): problemas</h4>
+    <ol>
+      <li><span class="k r">A</span><span>“Para ti” pinta <b>todo el catálogo</b> en una lista sin reciclado (<code>shrinkWrap</code> y <code>NeverScrollableScrollPhysics</code>, <code>for_you_carousel.dart:24-29</code>). Con cientos de canciones Inicio queda larguísimo y pesado, y no tiene nada de personal.</span></li>
+      <li><span class="k r">B</span><span>Se muestran todas las colecciones, incluso las vacías, en el orden en que llegan del servidor (<code>principal_screen.dart:145</code>). <code>release_date</code> se lee pero no se usa.</span></li>
+      <li><span class="k r">C</span><span>Sin <code>path_image</code> todas las portadas son el mismo logo y los álbumes no se distinguen.</span></li>
+      <li><span class="k r">D</span><span>No hay forma de explorar por autor o coro ni por tema, aunque <code>fullname</code> y <code>tags</code> ya vienen en cada canción.</span></li>
+      <li><span class="k r">E</span><span>El “4” junto al título no dice qué cuenta.</span></li>
+    </ol>
+  </div>
+  <div class="card">
+    <h4>Inicio (propuesta)</h4>
+    <ol>
+      <li><span class="k">1</span><span>Saludo según la hora y un buscador que además encuentra <b>artistas</b> y <b>temas</b>. El disco giratorio se queda.</span></li>
+      <li><span class="k">2</span><span>Accesos rápidos: aleatorio sobre todo el catálogo, Favoritas (conteo de <code>FavoritesCubit</code>) y Mis listas (conteo de <code>PlaylistsCubit</code>).</span></li>
+      <li><span class="k">3</span><span><b>Temas</b>: chips sacados de los <code>tags</code> más usados (hasta 8). Al tocar uno se abre la lista de canciones de ese tema, que viene muy bien para preparar un culto.</span></li>
+      <li><span class="k">4</span><span><b>Novedades</b>: álbumes por <code>release_date</code>, del más reciente al más antiguo, <b>sin los vacíos</b> y con su número de canciones. “Ver todo” lleva a Biblioteca, pestaña Álbumes.</span></li>
+      <li><span class="k">5</span><span><b>Artistas</b>: los 8 con más canciones, como avatares circulares, para que no se confundan con los álbumes, que son cuadrados.</span></li>
+      <li><span class="k">6</span><span><b>Descubre hoy</b>: 8 canciones elegidas con una mezcla que usa la fecha como semilla, así no cambian en cada recarga. El resto queda detrás de “Ver las N canciones”, lo que corrige el problema A.</span></li>
+      <li><span class="k">7</span><span><b>Portada generada</b>: si no hay imagen, un degradado con un color estable según <code>id</code> y las iniciales del álbum. Se aplica en toda la app.</span></li>
+    </ol>
+  </div>
+  <div class="card">
+    <h4>Todos los álbumes</h4>
+    <ol>
+      <li><span class="k">8</span><span>“Ver todo” abre una sola pantalla, <b>Biblioteca</b>, con pestañas <b>Álbumes · Artistas · Canciones</b> y su conteo. No hace falta una quinta pestaña abajo, y la pantalla reutiliza <code>HomeData</code> en lugar de pedir otra vez las colecciones.</span></li>
+      <li><span class="k">9</span><span>Orden <b>Recientes</b> (agrupado por año, con “Sin fecha” al final), <b>A–Z</b> o <b>Por artista</b> (agrupado por autor). La elección se recuerda en la sesión.</span></li>
+      <li><span class="k">10</span><span>Cada tarjeta muestra artista, número de canciones y duración total cuando <code>duration</code> se puede leer. Los álbumes vacíos van al final, atenuados y con la marca “Sin canciones”.</span></li>
+    </ol>
+  </div>
+  <div class="card">
+    <h4>Artistas y detalle de artista</h4>
+    <ol>
+      <li><span class="k">11</span><span>Filtro local y dos órdenes: A–Z o Más canciones. Todo se calcula en memoria porque son decenas de artistas.</span></li>
+      <li><span class="k">12</span><span>Fila con avatar (iniciales, o la portada de su primer álbum si la hay), canciones, álbumes y “aparece en”. Las canciones sin <code>fullname</code> se juntan en “Sin autor”.</span></li>
+      <li><span class="k">13</span><span>Índice alfabético lateral y encabezados por letra, normalizando acentos (Á cuenta como A).</span></li>
+      <li><span class="k">14</span><span>Cabecera con un collage de hasta 4 portadas de sus álbumes, los totales y <b>Reproducir / Aleatorio</b>, el mismo patrón que <code>AlbumPage</code>.</span></li>
+      <li><span class="k">15</span><span><b>Álbumes</b>: colecciones con <code>Collection.fullname</code> igual al artista. <b>Aparece en</b>: álbumes de otro autor que incluyen canciones suyas.</span></li>
+      <li><span class="k">16</span><span><b>Canciones</b> ordenadas por álbum y luego por título, con chips de sus temas. Se muestran 5 y el resto tras “Ver las N”. Al reproducir, la cola es la lista filtrada.</span></li>
+    </ol>
+  </div>
+  <div class="card">
+    <h4>Descargadas <span class="tag-flag">detrás de Features.downloads</span></h4>
+    <ol>
+      <li><span class="k">17</span><span>Cuarta pestaña de Biblioteca, <b>solo si la bandera está encendida</b> (<code>lib/utils/features.dart</code>, apagada por defecto). Con la bandera apagada no aparece ni la pestaña ni ningún botón de descarga. Hoy la app no descarga nada: el <code>DownloadModel</code> original era un esqueleto y se retiró en v0.1.</span></li>
+      <li><span class="k">18</span><span><b>Buscar en descargadas</b>: reutiliza <code>Song.matches</code> (título, autor, álbum y temas) pero solo sobre las canciones con archivo local. Es la búsqueda que sirve sin red.</span></li>
+      <li><span class="k">19</span><span>Resumen de almacenamiento (conteo y MB, sumando el tamaño real de los archivos) y <b>Administrar</b> para borrar varias a la vez o vaciar todo.</span></li>
+      <li><span class="k">20</span><span>Agrupadas por álbum con “N de M” y <b>Descargar álbum</b> para completarlo. Órdenes A–Z y Recientes (fecha de descarga). Descargar o quitar también vive en el menú de mantener presionada la canción y en <code>AlbumPage</code>.</span></li>
+      <li><span class="k">21</span><span>Fila en progreso con porcentaje y cancelar. La marca ✓ sale también en Inicio, álbumes y listas, y el reproductor abre el archivo local (<code>AudioSource.file</code>) cuando existe, con la nota “sin conexión” en el mini reproductor.</span></li>
+    </ol>
+  </div>
+</div>
+<p class="foot">El mini reproductor y la barra de 4 pestañas (Inicio, Favoritas, Listas, General) no cambian. Biblioteca (con Descargadas solo si <code>Features.downloads</code> está encendida) y Detalle de artista se abren por encima de la pestaña Inicio, así que el mini reproductor sigue visible. Los datos de ejemplo son ficticios. Fondo, acento y tipografía salen de <code>lib/utils/theme.dart</code> y <code>lib/utils/colors.dart</code>.</p>
+</body>
+</html>
