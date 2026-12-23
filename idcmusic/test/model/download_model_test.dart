@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -174,5 +176,71 @@ void main() {
     final r = await dm.downloadMany([song(15, '/ok/1')]);
     expect(r.done, 1);
     expect(r.blocked, isFalse);
+  });
+
+  group('letras sin conexión', () {
+    const ok = {'valido': 1, 'razon': '', 'first_annotation': 'Sublime gracia'};
+
+    test('al descargar se guarda la letra; al borrar se quita', () async {
+      final cache = LyricsCache(path: '${dir.path}/lyrics_cache.json');
+      final asked = <String>[];
+      final dm = DownloadModel(
+        lyrics: LyricsRepository(fetcher: (id) async {
+          asked.add(id);
+          return ok;
+        }, cache: cache),
+      );
+      final s = song(31, '/ok/4');
+      await dm.downloadFile(s);
+      await dm.lyricsSettled();
+      expect(asked, ['31']);
+      expect(await cache.read('31'), isNotNull);
+      await dm.removeFile(s);
+      expect(await cache.read('31'), isNull);
+    });
+
+    test('si la letra falla o tarda, la descarga termina igual', () async {
+      final cache = LyricsCache(path: '${dir.path}/lyrics_cache.json');
+      final gate = Completer<Map<dynamic, dynamic>>();
+      final dm = DownloadModel(
+        lyrics: LyricsRepository(fetcher: (_) => gate.future, cache: cache),
+      );
+      final s = song(32, '/ok/4');
+      // La descarga no espera a la letra, que sigue pendiente.
+      await dm.downloadFile(s);
+      expect(dm.isDownload(s), isTrue);
+      gate.completeError(const SocketException('sin red'));
+      await dm.lyricsSettled();
+      expect(await cache.read('32'), isNull);
+    });
+
+    test('una descarga fallida no pide la letra', () async {
+      final asked = <String>[];
+      final dm = DownloadModel(
+        lyrics: LyricsRepository(fetcher: (id) async {
+          asked.add(id);
+          return ok;
+        }, cache: LyricsCache(path: '${dir.path}/lyrics_cache.json')),
+      );
+      await expectLater(dm.downloadFile(song(33, '/missing')), throwsA(isA<HttpException>()));
+      await dm.lyricsSettled();
+      expect(asked, isEmpty);
+    });
+
+    test('removeMany y clearLyrics borran las letras', () async {
+      final cache = LyricsCache(path: '${dir.path}/lyrics_cache.json');
+      final dm = DownloadModel(lyrics: LyricsRepository(fetcher: (_) async => ok, cache: cache));
+      final a = song(34, '/ok/2'), b = song(35, '/ok/2');
+      await dm.downloadMany([a, b]);
+      await dm.lyricsSettled();
+      expect(await cache.read('34'), isNotNull);
+      await dm.removeMany([a]);
+      expect(await cache.read('34'), isNull);
+      expect(await cache.read('35'), isNotNull);
+      await cache.write('99', ok);
+      await dm.clearLyrics();
+      expect(await cache.read('35'), isNull);
+      expect(await cache.read('99'), isNull);
+    });
   });
 }

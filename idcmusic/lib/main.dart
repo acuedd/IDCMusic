@@ -4,6 +4,7 @@ import 'package:church_of_christ/model/changelog_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
+import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -69,6 +70,9 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
+  /// Letras con copia en disco: la usan el reproductor y las descargas.
+  final _lyrics = LyricsRepository();
+
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   /// "Seguir escuchando": recupera la última cola en pausa. Primero se cargan
@@ -129,7 +133,8 @@ class _MyAppState extends State<MyApp> {
       providers: [
         ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
         ChangeNotifierProvider<FavoriteModel>(create: (_) => FavoriteModel()),
-        ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
+        Provider<LyricsRepository>.value(value: _lyrics),
+        ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel(lyrics: _lyrics)),
         ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel()..load()),
         ChangeNotifierProvider<PlaylistsModel>(create: (_) => PlaylistsModel()..load()),
         ChangeNotifierProvider<HomeModel>(create: (_) => HomeModel()),
