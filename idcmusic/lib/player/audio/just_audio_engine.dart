@@ -1,0 +1,191 @@
+import 'dart:async';
+
+import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/player/audio/audio_engine.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
+import 'package:rxdart/rxdart.dart';
+
+/// Implementación del motor sobre just_audio + just_audio_background
+/// (notificación, controles de pantalla de bloqueo y audio en segundo plano).
+class JustAudioEngine implements AudioEngine {
+  final AudioPlayer _player;
+  final Future<void> _ready;
+  final _errors = StreamController<String>.broadcast();
+  StreamSubscription? _errorSub;
+
+  /// Último error descrito que llegó por `errorStream` en la cola actual; el
+  /// rechazo de `play()` suele traer un mensaje genérico y este es más útil.
+  String? _lastStreamError;
+
+  /// [ready] se espera antes de cargar la primera cola (inicialización del
+  /// servicio de audio en segundo plano). Por defecto, ya está listo.
+  JustAudioEngine({AudioPlayer? player, Future<void>? ready})
+      : _player = player ?? AudioPlayer(),
+        _ready = ready ?? Future.value() {
+    // just_audio >= 0.10 entrega los errores de carga por errorStream (p. ej.
+    // un 404 en la siguiente pista de la cola); sin esto el reproductor se
+    // queda "sonando" en una pista que nunca va a cargar.
+    _errorSub = _player.errorStream.listen((PlayerException e) {
+      _lastStreamError = describe(e);
+      _errors.add(_lastStreamError!);
+    });
+  }
+
+  /// Mensaje corto y entendible a partir del error del motor.
+  static String describe(Object e) {
+    if (e is PlayerInterruptedException) return 'reproducción interrumpida';
+    final text = e.toString();
+    final http = RegExp(r'Response code:\s*(\d{3})').firstMatch(text);
+    if (http != null) {
+      final code = http.group(1)!;
+      if (code == '404') return 'el archivo no existe en el servidor (404)';
+      if (code == '403' || code == '401') return 'acceso denegado por el servidor ($code)';
+      return 'el servidor respondió $code';
+    }
+    final t = text.toLowerCase();
+    // ExoPlayer no expone el código HTTP en el mensaje: un 404/403 llega como "Source error".
+    if (t.contains('source error')) return 'el archivo no está disponible en el servidor';
+    if (t.contains('unable to resolve host') || t.contains('unknownhost') || t.contains('unreachable')) {
+      return 'sin conexión con el servidor';
+    }
+    if (t.contains('timeout') || t.contains('timed out')) return 'el servidor tardó demasiado';
+    if (t.contains('unrecognizedinputformat') || t.contains('format')) {
+      return 'formato de audio no compatible';
+    }
+    return 'error de reproducción';
+  }
+
+  @override
+  Stream<String> get errors => _errors.stream;
+
+  @override
+  Stream<EngineSnapshot> get snapshots => Rx.combineLatest6<PlayerState, int?, Duration,
+          Duration?, Duration, SequenceState?, EngineSnapshot>(
+        _player.playerStateStream,
+        _player.currentIndexStream,
+        _player.positionStream,
+        _player.durationStream,
+        _player.bufferedPositionStream,
+        _player.sequenceStateStream,
+        (state, index, position, duration, buffered, seq) => EngineSnapshot(
+          isPlaying: state.playing && state.processingState != ProcessingState.completed,
+          isBuffering: state.processingState == ProcessingState.loading ||
+              state.processingState == ProcessingState.buffering,
+          completed: state.processingState == ProcessingState.completed,
+          currentIndex: index,
+          position: position,
+          duration: duration,
+          buffered: buffered,
+          shuffle: seq?.shuffleModeEnabled ?? false,
+          repeat: _toRepeat(seq?.loopMode ?? LoopMode.off),
+        ),
+      ).distinct((a, b) =>
+          a.isPlaying == b.isPlaying &&
+          a.isBuffering == b.isBuffering &&
+          a.completed == b.completed &&
+          a.currentIndex == b.currentIndex &&
+          a.position == b.position &&
+          a.duration == b.duration &&
+          a.buffered == b.buffered &&
+          a.shuffle == b.shuffle &&
+          a.repeat == b.repeat);
+
+  RepeatMode _toRepeat(LoopMode mode) => switch (mode) {
+        LoopMode.off => RepeatMode.off,
+        LoopMode.all => RepeatMode.all,
+        LoopMode.one => RepeatMode.one,
+      };
+
+  LoopMode _toLoop(RepeatMode mode) => switch (mode) {
+        RepeatMode.off => LoopMode.off,
+        RepeatMode.all => LoopMode.all,
+        RepeatMode.one => LoopMode.one,
+      };
+
+  AudioSource _source(Song s, LocalPathResolver? localPathOf) {
+    final tag = MediaItem(
+      id: '${s.songid}',
+      title: s.title ?? '',
+      artist: s.author,
+      album: s.name_collection?.toString(),
+      artUri: (s.pic ?? '').isNotEmpty ? Uri.tryParse(s.pic!) : null,
+    );
+    final local = localPathOf?.call(s);
+    if (local != null) return AudioSource.file(local, tag: tag);
+    return AudioSource.uri(Uri.parse(s.url ?? ''), tag: tag);
+  }
+
+  @override
+  Future<void> setQueue(List<Song> songs,
+      {int startIndex = 0, LocalPathResolver? localPathOf}) async {
+    _lastStreamError = null;
+    try {
+      await _ready;
+      await _player.setAudioSources(
+        songs.map((s) => _source(s, localPathOf)).toList(),
+        initialIndex: startIndex.clamp(0, songs.isEmpty ? 0 : songs.length - 1),
+        preload: true,
+      );
+    } catch (e) {
+      _errors.add(describe(e));
+      rethrow;
+    }
+  }
+
+  /// Si la pista falla al cargar, `play()` se rechaza; se traduce el error
+  /// para que el modelo pueda mostrar un mensaje concreto (404, sin red…).
+  @override
+  Future<void> play() async {
+    try {
+      await _player.play();
+    } catch (e) {
+      // Damos un instante a errorStream para que llegue el detalle (404, red…).
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      throw EngineFailure(_lastStreamError ?? describe(e));
+    }
+  }
+
+  @override
+  Future<void> pause() => _player.pause();
+
+  @override
+  Future<void> stop() => _player.stop();
+
+  @override
+  Future<void> seek(Duration position) => _player.seek(position);
+
+  @override
+  Future<void> seekToIndex(int index) => _player.seek(Duration.zero, index: index);
+
+  @override
+  Future<void> next() async {
+    if (_player.hasNext) await _player.seekToNext();
+  }
+
+  @override
+  Future<void> previous() async {
+    // Si llevamos más de 3 s, "anterior" reinicia la pista actual.
+    if (_player.position > const Duration(seconds: 3) || !_player.hasPrevious) {
+      await _player.seek(Duration.zero);
+    } else {
+      await _player.seekToPrevious();
+    }
+  }
+
+  @override
+  Future<void> setShuffle(bool enabled) async {
+    if (enabled) await _player.shuffle();
+    await _player.setShuffleModeEnabled(enabled);
+  }
+
+  @override
+  Future<void> setRepeat(RepeatMode mode) => _player.setLoopMode(_toLoop(mode));
+
+  @override
+  Future<void> dispose() async {
+    await _errorSub?.cancel();
+    await _errors.close();
+    await _player.dispose();
+  }
+}

@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/player/audio/audio_engine.dart';
+import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/provider/view_state_refresh_list_model.dart';
 import 'package:church_of_christ/service/base_repository.dart';
-import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 
-export 'package:just_audio/just_audio.dart' show LoopMode;
+export 'package:church_of_christ/player/audio/audio_engine.dart' show RepeatMode, EngineSnapshot;
 
 class AlbumListModel extends ViewStateRefreshListModel<Song> {
   final String? input;
@@ -46,39 +46,65 @@ class SongListModel extends ViewStateRefreshListModel<Song> {
   }
 }
 
-/// Estado del reproductor compartido por toda la app, sobre `just_audio`.
+/// Estado del reproductor compartido por toda la app.
 ///
-/// Sustituye a `assets_audio_player`: la cola se arma con [setSongs] y se abre
-/// con [open]; los controles son [playOrPause], [next], [previous], [seek],
-/// [playAt] y [toggleLoop]. La UI escucha los streams del [player].
+/// Habla con el audio solo a través de [AudioEngine] (en producción,
+/// `JustAudioEngine`). La cola se arma con [setSongs] y se abre con [open];
+/// los controles son [playOrPause], [next], [previous], [seek], [playAt] y
+/// [toggleLoop]. Si una pista no carga, se avisa y se salta a la siguiente
+/// reproducible; [canGoNext] y [canGoPrevious] dicen si los botones de
+/// siguiente y anterior tienen a dónde ir.
 class SongModel with ChangeNotifier {
-  SongModel({Future<void>? ready}) : _ready = ready ?? Future.value() {
-    _subs.add(player.currentIndexStream.listen((i) {
-      if (i != null && i != _currentSongIndex && i < _songs.length) {
-        _currentSongIndex = i;
-        notifyListeners();
-      }
-    }));
-    _subs.add(player.playingStream.listen((_) => notifyListeners()));
-    _subs.add(player.loopModeStream.listen((_) => notifyListeners()));
-    // Una pista que no carga (404, sin red) no debe dejar el reproductor
-    // trabado: se avisa y se pasa a la siguiente si la hay.
-    _subs.add(player.errorStream.listen((e) {
-      debugPrint('SongModel: error de reproducción: $e');
-      _lastError = _describe(e);
-      notifyListeners();
-      if (player.hasNext) player.seekToNext();
-    }));
+  /// Tiempo máximo que una pista puede quedarse "cargando" sin avanzar.
+  static const Duration loadTimeout = Duration(seconds: 12);
+
+  /// Pausa antes de saltar automáticamente tras un fallo, para que se lea el aviso.
+  static const Duration autoSkipDelay = Duration(milliseconds: 1500);
+
+  SongModel({AudioEngine? engine, Future<void>? ready})
+      : engine = engine ?? JustAudioEngine(ready: ready) {
+    _subs.add(this.engine.snapshots.listen(_onSnapshot));
+    _subs.add(this.engine.errors.listen(_onEngineFailed));
   }
 
-  final AudioPlayer player = AudioPlayer();
-  final Future<void> _ready;
+  final AudioEngine engine;
   final List<StreamSubscription> _subs = [];
+  bool _disposed = false;
 
-  String? _lastError;
-  String? get lastError => _lastError;
+  // ---- estado del motor ---------------------------------------------------
+
+  bool _isPlaying = false;
+  bool _isBuffering = false;
+  Duration _position = Duration.zero;
+  Duration? _duration;
+  Duration _buffered = Duration.zero;
+  bool _shuffleEngine = false;
+  RepeatMode _repeat = RepeatMode.off;
+  String? _error;
+  final Set<String> _failedIds = {};
+
+  bool get isPlaying => _isPlaying;
+  bool get isBuffering => _isBuffering;
+  Duration get position => _position;
+  Duration? get duration => _duration;
+  Duration get buffered => _buffered;
+  RepeatMode get repeat => _repeat;
+  String? get lastError => _error;
+  Set<String> get failedIds => Set.unmodifiable(_failedIds);
+
+  /// Instantáneas crudas del motor, para widgets que se redibujan con la
+  /// posición (barra de progreso) sin rehacer toda la pantalla.
+  Stream<EngineSnapshot> get snapshots => engine.snapshots;
+
+  double get progress {
+    final d = _duration;
+    if (d == null || d.inMilliseconds == 0) return 0;
+    return (_position.inMilliseconds / d.inMilliseconds).clamp(0.0, 1.0);
+  }
+
   void clearError() {
-    _lastError = null;
+    if (_error == null) return;
+    _error = null;
     notifyListeners();
   }
 
@@ -92,7 +118,7 @@ class SongModel with ChangeNotifier {
   // ---- cola ---------------------------------------------------------------
 
   List<Song> _songs = [];
-  List<AudioSource> _sources = [];
+  LocalPathResolver? _localPathOf;
 
   List<Song> get songs => _songs;
   int get length => _songs.length;
@@ -102,7 +128,38 @@ class SongModel with ChangeNotifier {
   int get currentSongIndex => _currentSongIndex;
   int get songNumber => _currentSongIndex + 1;
   Song get currentSong => _songs[_currentSongIndex];
-  Song? get currentSongOrNull => hasSongs ? _songs[_currentSongIndex] : null;
+  Song? get currentSongOrNull =>
+      hasSongs && _currentSongIndex < _songs.length ? _songs[_currentSongIndex] : null;
+
+  static String _idOf(Song s) => '${s.songid}';
+
+  /// La pista actual falló y está detenida.
+  bool get currentFailed {
+    final cur = currentSongOrNull;
+    return cur != null && _failedIds.contains(_idOf(cur)) && !_isPlaying;
+  }
+
+  Iterable<int> get _playableIndices =>
+      Iterable<int>.generate(_songs.length).where((i) => !_failedIds.contains(_idOf(_songs[i])));
+
+  bool get _hasOtherPlayable => _playableIndices.any((i) => i != _currentSongIndex);
+
+  /// Hay una pista siguiente reproducible (o cualquier otra con aleatorio /
+  /// repetir todo).
+  bool get canGoNext {
+    if (!hasSongs) return false;
+    if (_isShuffle || _repeat == RepeatMode.all) return _hasOtherPlayable;
+    return _playableIndices.any((i) => i > _currentSongIndex);
+  }
+
+  /// Hay una pista anterior reproducible, o la actual lleva más de 3 s y
+  /// "anterior" la reinicia.
+  bool get canGoPrevious {
+    if (!hasSongs) return false;
+    if (!currentFailed && _position > const Duration(seconds: 3)) return true;
+    if (_isShuffle || _repeat == RepeatMode.all) return _hasOtherPlayable;
+    return _playableIndices.any((i) => i < _currentSongIndex);
+  }
 
   void setCurrentIndex(int index) {
     _currentSongIndex = index;
@@ -113,96 +170,282 @@ class SongModel with ChangeNotifier {
 
   void setSongs(List<Song> songs, BuildContext context) {
     final downloads = Provider.of<DownloadModel>(context, listen: false);
+    setQueue(songs, localPathOf: downloads.localPathFor);
+  }
+
+  /// Fija la cola sin abrirla. Si es la misma cola, se conservan las pistas
+  /// marcadas como fallidas; si cambia, se olvidan.
+  void setQueue(List<Song> songs, {LocalPathResolver? localPathOf}) {
+    if (!_sameQueue(_songs, songs)) _failedIds.clear();
     _songs = List.of(songs);
-    _sources = songs.map((s) => _source(s, downloads)).toList();
+    _localPathOf = localPathOf ?? _localPathOf;
     if (_currentSongIndex >= _songs.length) _currentSongIndex = 0;
     notifyListeners();
   }
 
   void addSongs(List<Song> songs, BuildContext context) {
-    final downloads = Provider.of<DownloadModel>(context, listen: false);
     _songs.addAll(songs);
-    _sources.addAll(songs.map((s) => _source(s, downloads)));
     notifyListeners();
   }
 
-  AudioSource _source(Song s, DownloadModel downloads) {
-    final tag = MediaItem(
-      id: '${s.songid}',
-      title: s.title ?? '',
-      artist: s.author,
-      album: s.name_collection?.toString(),
-      artUri: (s.pic ?? '').isNotEmpty ? Uri.tryParse(s.pic!) : null,
-    );
-    final local = downloads.localPathFor(s);
-    if (local != null) return AudioSource.file(local, tag: tag);
-    return AudioSource.uri(Uri.parse(s.url ?? ''), tag: tag);
+  bool _sameQueue(List<Song> a, List<Song> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (_idOf(a[i]) != _idOf(b[i])) return false;
+    }
+    return true;
+  }
+
+  int? _nextPlayable(int from) {
+    for (var i = from + 1; i < _songs.length; i++) {
+      if (!_failedIds.contains(_idOf(_songs[i]))) return i;
+    }
+    return null;
+  }
+
+  int? _previousPlayable(int from) {
+    for (var i = from - 1; i >= 0; i--) {
+      if (!_failedIds.contains(_idOf(_songs[i]))) return i;
+    }
+    return null;
+  }
+
+  // ---- apertura y fallos --------------------------------------------------
+
+  /// Se incrementa en cada apertura; los errores de una apertura anterior
+  /// (p. ej. el rechazo tardío de `play()`) se ignoran.
+  int _generation = 0;
+
+  /// Mientras se procesa un fallo (aviso + salto) se ignoran errores repetidos.
+  bool _handlingFailure = false;
+
+  Timer? _loadTimer;
+  int? _loadTimerIndex;
+
+  void _cancelLoadTimer() {
+    _loadTimer?.cancel();
+    _loadTimer = null;
+    _loadTimerIndex = null;
+  }
+
+  void _armLoadTimer(int index) {
+    if (_loadTimer != null && _loadTimerIndex == index) return;
+    _cancelLoadTimer();
+    _loadTimerIndex = index;
+    _loadTimer = Timer(loadTimeout, () {
+      if (_disposed) return;
+      if (_isBuffering && _currentSongIndex == index) {
+        _onEngineFailed('tarda demasiado en cargar');
+      }
+    });
+  }
+
+  /// `play()` del motor puede no completarse hasta que la pista se pause o
+  /// termine, así que no se espera: los fallos llegan por el stream de errores.
+  void _startPlayback() {
+    final gen = _generation;
+    engine.play().catchError((Object e) {
+      if (!_disposed && gen == _generation) {
+        _onEngineFailed(e is EngineFailure ? e.message : 'error de reproducción');
+      }
+    });
+  }
+
+  Future<void> _openAt(int index) async {
+    if (_songs.isEmpty) return;
+    _generation++;
+    final gen = _generation;
+    _currentSongIndex = index.clamp(0, _songs.length - 1);
+    _isPlaying = false;
+    _isBuffering = true;
+    _position = Duration.zero;
+    _duration = null;
+    _error = null;
+    notifyListeners();
+    _armLoadTimer(_currentSongIndex);
+    try {
+      await engine.setQueue(_songs, startIndex: _currentSongIndex, localPathOf: _localPathOf);
+      if (gen != _generation) return; // llegó otra apertura mientras tanto
+      _startPlayback();
+    } catch (_) {
+      // El motor ya emitió el error por su stream; aquí solo garantizamos
+      // que el estado no quede "cargando".
+      if (gen == _generation && _isBuffering && !_handlingFailure) {
+        _onEngineFailed('no se pudo cargar');
+      }
+    }
+  }
+
+  /// Abre la cola en [startIndex] (o el índice actual) y reproduce. Si el
+  /// usuario pide explícitamente una pista que había fallado, se reintenta.
+  Future<void> open({int? startIndex}) async {
+    if (_songs.isEmpty) return;
+    final index = (startIndex ?? _currentSongIndex).clamp(0, _songs.length - 1);
+    _failedIds.remove(_idOf(_songs[index]));
+    await _openAt(index);
+  }
+
+  Future<void> retry() => open();
+
+  void _onSnapshot(EngineSnapshot s) {
+    if (_songs.isEmpty) return;
+    final index = s.currentIndex ?? _currentSongIndex;
+    final stillLoading = s.isBuffering && s.position == Duration.zero;
+    if (stillLoading) {
+      _armLoadTimer(index);
+    } else {
+      _cancelLoadTimer();
+    }
+    final changed = index != _currentSongIndex ||
+        s.isPlaying != _isPlaying ||
+        s.isBuffering != _isBuffering ||
+        s.duration != _duration ||
+        s.repeat != _repeat ||
+        s.shuffle != _shuffleEngine ||
+        (_error != null && s.isPlaying && s.position > Duration.zero);
+    // Anterior se habilita al pasar 3 s: hay que avisar en ese cruce.
+    final crossed3s = (_position <= const Duration(seconds: 3)) != (s.position <= const Duration(seconds: 3));
+
+    if (index < _songs.length) _currentSongIndex = index;
+    _isPlaying = s.isPlaying;
+    _isBuffering = s.isBuffering;
+    _position = s.completed ? (s.duration ?? s.position) : s.position;
+    _duration = s.duration;
+    _buffered = s.buffered;
+    _shuffleEngine = s.shuffle;
+    _repeat = s.repeat;
+    // Si la pista avanza, el error anterior ya no aplica.
+    if (s.isPlaying && s.position > Duration.zero) _error = null;
+    if (changed || crossed3s) notifyListeners();
+  }
+
+  Future<void> _onEngineFailed(String message) async {
+    if (_disposed) return;
+    // Error repetido de la misma pista (stream + rechazo de play()) o error
+    // que llega mientras ya se gestiona un fallo.
+    if (_handlingFailure || currentFailed) return;
+    _cancelLoadTimer();
+    final cur = currentSongOrNull;
+    if (cur == null) {
+      _error = message;
+      _isPlaying = false;
+      _isBuffering = false;
+      notifyListeners();
+      return;
+    }
+    _failedIds.add(_idOf(cur));
+    final next = _nextPlayable(_currentSongIndex);
+    final title = (cur.title ?? '').isEmpty ? 'esta pista' : cur.title!;
+
+    _isPlaying = false;
+    _isBuffering = false;
+    if (next == null) {
+      _error = 'No se pudo reproducir "$title": $message.';
+      debugPrint('SongModel: $_error');
+      notifyListeners();
+      return;
+    }
+
+    _handlingFailure = true;
+    final gen = _generation;
+    try {
+      _error = 'No se pudo reproducir "$title" ($message). Pasando a la siguiente…';
+      debugPrint('SongModel: $_error');
+      notifyListeners();
+      await Future<void>.delayed(autoSkipDelay);
+      if (_disposed) return;
+      // Si mientras tanto el usuario eligió otra cosa, no interferimos.
+      if (gen != _generation || currentSongOrNull != cur) return;
+      await _openAt(next);
+    } finally {
+      _handlingFailure = false;
+    }
   }
 
   // ---- control -----------------------------------------------------------
 
-  bool get isPlaying =>
-      player.playing && player.processingState != ProcessingState.completed;
-
-  LoopMode get loopMode => player.loopMode;
-
-  /// Abre la cola actual en [startIndex] (o el índice actual) y reproduce.
-  Future<void> open({int? startIndex, bool autoPlay = true}) async {
-    if (_sources.isEmpty) return;
-    if (startIndex != null) _currentSongIndex = startIndex;
-    _lastError = null;
-    await _ready;
+  Future<void> _guard(Future<void> Function() action) async {
     try {
-      await player.setAudioSources(_sources,
-          initialIndex: _currentSongIndex.clamp(0, _sources.length - 1), preload: true);
+      await action();
     } catch (e) {
-      _lastError = _describe(e);
+      _error = 'No se pudo completar la acción';
       notifyListeners();
-      return;
     }
-    if (autoPlay) unawaited(player.play());
+  }
+
+  Future<void> playOrPause() async {
+    if (!hasSongs) return;
+    if (currentFailed) return retry();
+    if (_isPlaying) {
+      await _guard(engine.pause);
+    } else {
+      _startPlayback();
+    }
+  }
+
+  Future<void> play() => playOrPause();
+  Future<void> pause() => _guard(engine.pause);
+  Future<void> seek(Duration position) => _guard(() => engine.seek(position));
+
+  Future<void> stop() async {
+    _cancelLoadTimer();
+    await _guard(engine.stop);
+    _isPlaying = false;
+    _isBuffering = false;
+    _position = Duration.zero;
     notifyListeners();
   }
 
-  Future<void> playOrPause() => isPlaying ? player.pause() : player.play();
-  Future<void> play() => player.play();
-  Future<void> pause() => player.pause();
-  Future<void> stop() => player.stop();
-  Future<void> seek(Duration position) => player.seek(position);
-
   Future<void> playAt(int index) async {
-    if (index < 0 || index >= _sources.length) return;
+    if (index < 0 || index >= _songs.length) return;
+    if (currentFailed) {
+      _failedIds.remove(_idOf(_songs[index]));
+      await _openAt(index);
+      return;
+    }
     _currentSongIndex = index;
-    await player.seek(Duration.zero, index: index);
-    unawaited(player.play());
     notifyListeners();
+    await _guard(() async {
+      await engine.seekToIndex(index);
+      _startPlayback();
+    });
   }
 
   /// Compatibilidad con el código anterior (`playlistPlayAtIndex`).
   void playNowIndex() => playAt(_currentSongIndex);
 
   Future<void> next() async {
-    if (_isShuffle) return playAt(randomIndex);
-    if (player.hasNext) await player.seekToNext();
+    if (!canGoNext) return;
+    if (_isShuffle) {
+      final others = _playableIndices.where((i) => i != _currentSongIndex).toList();
+      return playAt(others[Random().nextInt(others.length)]);
+    }
+    if (currentFailed) {
+      final n = _nextPlayable(_currentSongIndex);
+      if (n != null) await _openAt(n);
+      return;
+    }
+    await _guard(engine.next);
   }
 
   Future<void> previous() async {
-    if (player.position > const Duration(seconds: 3) || !player.hasPrevious) {
-      await player.seek(Duration.zero);
-    } else {
-      await player.seekToPrevious();
+    if (!canGoPrevious) return;
+    if (currentFailed) {
+      final p = _previousPlayable(_currentSongIndex);
+      if (p != null) await _openAt(p);
+      return;
     }
+    await _guard(engine.previous);
   }
 
   /// off → all → one → off
-  Future<void> toggleLoop() async {
-    final nextMode = switch (player.loopMode) {
-      LoopMode.off => LoopMode.all,
-      LoopMode.all => LoopMode.one,
-      LoopMode.one => LoopMode.off,
+  Future<void> toggleLoop() {
+    final nextMode = switch (_repeat) {
+      RepeatMode.off => RepeatMode.all,
+      RepeatMode.all => RepeatMode.one,
+      RepeatMode.one => RepeatMode.off,
     };
-    await player.setLoopMode(nextMode);
-    notifyListeners();
+    return _guard(() => engine.setRepeat(nextMode));
   }
 
   /// Compatibilidad: antes `changeRepeat` alternaba el bucle.
@@ -234,28 +477,19 @@ class SongModel with ChangeNotifier {
     notifyListeners();
   }
 
-  static String _describe(Object e) {
-    final text = e.toString();
-    final http = RegExp(r'Response code:\s*(\d{3})').firstMatch(text);
-    if (http != null) {
-      final code = http.group(1)!;
-      if (code == '404') return 'El archivo no existe en el servidor (404)';
-      return 'El servidor respondió $code';
-    }
-    final t = text.toLowerCase();
-    if (t.contains('unable to resolve host') || t.contains('unknownhost')) {
-      return 'Sin conexión con el servidor';
-    }
-    if (t.contains('timeout') || t.contains('timed out')) return 'El servidor tardó demasiado';
-    return 'No se pudo reproducir la canción';
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
+    _cancelLoadTimer();
     for (final s in _subs) {
       s.cancel();
     }
-    player.dispose();
+    engine.dispose();
     super.dispose();
   }
 }
