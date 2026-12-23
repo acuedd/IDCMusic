@@ -86,6 +86,34 @@ void main() {
     expect(model.isBuffering, isTrue);
   });
 
+  test('tocar otra canción mientras suena una abre la elegida, aunque el motor siga avisando de la anterior', () async {
+    model.setQueue(songs);
+    await model.open(startIndex: 0);
+    await tick();
+    engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 0, position: Duration(seconds: 5)));
+    await tick();
+    expect(model.currentSongIndex, 0);
+
+    // La lista llama a setSongs + setCurrentIndex y el reproductor abre un
+    // frame después; entre medias el motor sigue emitiendo la pista 0.
+    model.setQueue(songs);
+    model.setCurrentIndex(2);
+    engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 0, position: Duration(seconds: 6)));
+    await tick();
+    expect(model.currentSongIndex, 2, reason: 'la instantánea vieja no debe pisar la elección');
+
+    await model.open();
+    await tick();
+    expect(engine.calls.last, 'play');
+    expect(engine.calls[engine.calls.length - 2], 'setQueue:3:2');
+    expect(model.currentSongIndex, 2);
+
+    // Ya abierta: el motor vuelve a mandar y se le hace caso.
+    engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 2, position: Duration(seconds: 1)));
+    await tick();
+    expect(model.currentSongIndex, 2);
+  });
+
   test('open con cola vacía no hace nada', () async {
     await model.open();
     expect(engine.calls, isEmpty);
