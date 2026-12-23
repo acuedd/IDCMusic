@@ -11,6 +11,7 @@ import 'package:church_of_christ/ui/widgets/song_list_carrousel.dart';
 import 'package:church_of_christ/utils/anims/player_anim.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
@@ -92,6 +93,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
       screenAspectRatio = 0.01;
     }
 
+    final muted = AppPalette.mutedOf(context);
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -115,7 +117,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                     onPressed: () => favouriteModel.collect(song),
                     icon: favouriteModel.isCollect(song)
                         ? Icon(Icons.favorite, size: 25.0, color: accent)
-                        : const Icon(Icons.favorite_border, size: 25.0, color: Colors.grey),
+                        : Icon(Icons.favorite_border, size: 25.0, color: muted),
                   ),
                   if (!Platform.isIOS)
                     IconButton(
@@ -125,21 +127,21 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                               width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                           : downloadModel.isDownload(song)
                               ? Icon(Icons.cloud_done, size: 25.0, color: accent)
-                              : const Icon(Icons.cloud_download, size: 25.0, color: Colors.grey),
+                              : Icon(Icons.cloud_download, size: 25.0, color: muted),
                     ),
                   IconButton(
                     tooltip: 'Agregar a lista',
                     onPressed: () => AddToPlaylistSheet.show(context, song),
-                    icon: const Icon(Icons.playlist_add, size: 25.0, color: Colors.grey),
+                    icon: Icon(Icons.playlist_add, size: 25.0, color: muted),
                   ),
                   IconButton(
                     onPressed: () => Utils.share(song),
-                    icon: const Icon(Icons.share_rounded, size: 25.0, color: Colors.grey),
+                    icon: Icon(Icons.share_rounded, size: 25.0, color: muted),
                   ),
                 ],
               ),
               SizedBox(height: screenHeight * 0.02),
-              Text(song.author ?? '', style: const TextStyle(color: Colors.grey, fontSize: 15.0)),
+              Text(song.author ?? '', style: TextStyle(color: muted, fontSize: 15.0)),
               SizedBox(height: screenHeight * 0.01),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -164,25 +166,36 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                   final annotation = data["first_annotation"].toString().replaceAll("\\n", "\n");
                   final theme = Theme.of(context);
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     child: Container(
-                      height: 300,
-                      width: 300,
-                      color: theme.colorScheme.surface,
-                      child: Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Markdown(
-                          data: annotation,
-                          styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                            blockSpacing: 12,
-                            h2: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: theme.textTheme.titleLarge?.color,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: AppPalette.surface2Of(context),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('LETRA',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1,
+                                  color: muted)),
+                          MarkdownBody(
+                            data: annotation,
+                            styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                              blockSpacing: 10,
+                              h2: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: theme.textTheme.titleLarge?.color,
+                              ),
+                              p: TextStyle(fontSize: 15, height: 1.45, color: theme.textTheme.bodyMedium?.color),
                             ),
-                            p: TextStyle(fontSize: 15, color: theme.textTheme.bodySmall?.color),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   );
@@ -224,7 +237,7 @@ class ModalTrigger extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       onPressed: () => _showModalBottomSheet(context),
-      icon: const Icon(Icons.list, size: 25.0, color: Colors.grey),
+      icon: Icon(Icons.list, size: 25.0, color: AppPalette.mutedOf(context)),
     );
   }
 }

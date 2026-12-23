@@ -56,11 +56,22 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.6
 
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
   image_path: "assets/icons/acamusic.png"
+
+flutter_native_splash:
+  color: "#121A26"
+  image: assets/icons/acamusic.png
+  android_12:
+    color: "#121A26"
+    image: assets/icons/acamusic.png
+  ios: true
+  android: true
+  web: false
 
 flutter:
   uses-material-design: true

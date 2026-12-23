@@ -9,6 +9,7 @@ import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -57,7 +58,7 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Text(text),
           const SizedBox(width: 4),
-          Text('($n)', style: const TextStyle(fontSize: 11)),
+          Text('$n', style: TextStyle(fontSize: 11, color: AppPalette.mutedOf(context))),
         ]),
       );
 
