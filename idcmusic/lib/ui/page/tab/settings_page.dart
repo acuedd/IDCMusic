@@ -20,7 +20,8 @@ class SettingsPage extends StatefulWidget {
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClientMixin {
+class _SettingsPageState extends State<SettingsPage>
+    with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
@@ -35,7 +36,9 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
+      bottomNavigationBar: songModel.hasSongs
+          ? BottomAppBar(child: PlayerWidget(songModel))
+          : null,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.only(bottom: 24),
@@ -46,20 +49,25 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
             ),
             SettingsGroup(title: 'Apariencia', children: [
               SwitchListTile(
-                secondary: LeadIcon(isDark ? Icons.dark_mode : Icons.light_mode, const Color(0xFF6C7BD9)),
+                secondary: LeadIcon(isDark ? Icons.dark_mode : Icons.light_mode,
+                    const Color(0xFF6C7BD9)),
                 title: const Text('Modo oscuro'),
-                subtitle: MediaQuery.platformBrightnessOf(context) == Brightness.dark
-                    ? const Text('Sigue el modo oscuro del teléfono')
-                    : null,
+                subtitle:
+                    MediaQuery.platformBrightnessOf(context) == Brightness.dark
+                        ? const Text('Sigue el modo oscuro del teléfono')
+                        : null,
                 value: isDark,
-                onChanged: MediaQuery.platformBrightnessOf(context) == Brightness.dark
-                    ? null
-                    : (v) => theme.switchTheme(useDarkMode: v),
+                onChanged:
+                    MediaQuery.platformBrightnessOf(context) == Brightness.dark
+                        ? null
+                        : (v) => theme.switchTheme(useDarkMode: v),
               ),
               ListTile(
-                leading: const LeadIcon(Icons.palette_outlined, AppPalette.accent),
+                leading:
+                    const LeadIcon(Icons.palette_outlined, AppPalette.accent),
                 title: const Text('Color de acento'),
-                subtitle: const Text('El naranja de Acaplayer es el predeterminado'),
+                subtitle:
+                    const Text('El naranja de Acaplayer es el predeterminado'),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -79,7 +87,9 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                   showSelectedIcon: false,
                   segments: [
                     for (var i = 0; i < ThemeModel.fontValueList.length; i++)
-                      ButtonSegment(value: i, label: Text(ThemeModel.fontName(i, context))),
+                      ButtonSegment(
+                          value: i,
+                          label: Text(ThemeModel.fontName(i, context))),
                   ],
                   selected: {theme.fontIndex},
                   onSelectionChanged: (s) => theme.switchFont(s.first),
@@ -90,19 +100,26 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
               ValueListenableBuilder<Duration?>(
                 valueListenable: songModel.sleepRemaining,
                 builder: (context, left, _) => ListTile(
-                  leading: const LeadIcon(Icons.bedtime_outlined, Color(0xFF9C6ADE)),
+                  leading:
+                      const LeadIcon(Icons.bedtime_outlined, Color(0xFF9C6ADE)),
                   title: const Text('Temporizador de apagado'),
-                  subtitle: Text(left == null ? 'Pausar la música después de un rato' : 'Se pausa en ${_fmt(left)}'),
+                  subtitle: Text(left == null
+                      ? 'Pausar la música después de un rato'
+                      : 'Se pausa en ${_fmt(left)}'),
                   trailing: left == null
                       ? const Icon(Icons.chevron_right)
-                      : TextButton(onPressed: songModel.cancelSleepTimer, child: const Text('Cancelar')),
+                      : TextButton(
+                          onPressed: songModel.cancelSleepTimer,
+                          child: const Text('Cancelar')),
                   onTap: () => SleepTimerSheet.show(context),
                 ),
               ),
               SwitchListTile(
-                secondary: const LeadIcon(Icons.headphones_outlined, Color(0xFFE2B93B)),
+                secondary: const LeadIcon(
+                    Icons.headphones_outlined, Color(0xFFE2B93B)),
                 title: const Text('Pausar al quitar los auriculares'),
-                subtitle: const Text('Las llamadas siempre pausan la música y se retoma al colgar'),
+                subtitle: const Text(
+                    'Las llamadas siempre pausan la música y se retoma al colgar'),
                 value: songModel.pauseOnUnplug,
                 onChanged: songModel.setPauseOnUnplug,
               ),
@@ -110,7 +127,8 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
             if (!Platform.isIOS)
               SettingsGroup(title: 'Descargas', children: [
                 ListTile(
-                  leading: const LeadIcon(Icons.cloud_done_outlined, AppPalette.success),
+                  leading: const LeadIcon(
+                      Icons.cloud_done_outlined, AppPalette.success),
                   title: const Text('Canciones descargadas'),
                   subtitle: Text(_downloadsSummary(downloads)),
                   trailing: downloads.downloadSong.isEmpty
@@ -121,7 +139,8 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                         ),
                 ),
                 ListTile(
-                  leading: const LeadIcon(Icons.sd_storage_outlined, Color(0xFF8D6E63)),
+                  leading: const LeadIcon(
+                      Icons.sd_storage_outlined, Color(0xFF8D6E63)),
                   title: const Text('Archivos locales'),
                   subtitle: Text(_localsSummary(locals)),
                   trailing: locals.songs.isEmpty
@@ -134,7 +153,8 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                 SwitchListTile(
                   secondary: const LeadIcon(Icons.wifi, Color(0xFF26A69A)),
                   title: const Text('Solo con wifi'),
-                  subtitle: const Text('Evita gastar datos móviles al descargar'),
+                  subtitle:
+                      const Text('Evita gastar datos móviles al descargar'),
                   value: downloads.wifiOnly,
                   onChanged: (v) => downloads.wifiOnly = v,
                 ),
@@ -147,7 +167,8 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                 onTap: () => Navigator.of(context).pushNamed('/about'),
               ),
               ListTile(
-                leading: const LeadIcon(Icons.new_releases_outlined, Color(0xFFEF5350)),
+                leading: const LeadIcon(
+                    Icons.new_releases_outlined, Color(0xFFEF5350)),
                 title: const Text('Novedades de esta versión'),
                 trailing: Icon(Icons.chevron_right, color: muted),
                 onTap: () => Navigator.of(context).pushNamed('/changelog'),
@@ -156,7 +177,8 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
               child: Text('Hecho con ♥ por Ed Acu 👽',
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: muted)),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: muted)),
             ),
           ],
         ),
@@ -191,18 +213,24 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Borrar archivos locales'),
-        content: Text('Se quitarán $n ${n == 1 ? 'canción importada' : 'canciones importadas'} de la app. '
+        content: Text(
+            'Se quitarán $n ${n == 1 ? 'canción importada' : 'canciones importadas'} de la app. '
             'Los archivos originales de tu teléfono no se tocan.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Borrar')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Borrar')),
         ],
       ),
     );
     if (ok != true) return;
     await lm.removeMany(List.of(lm.songs));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Archivos locales eliminados')));
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Archivos locales eliminados')));
   }
 
   Future<void> _clearDownloads(BuildContext context, DownloadModel dm) async {
@@ -211,18 +239,24 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Borrar todas las descargas'),
-        content: Text('Se eliminarán $n ${n == 1 ? 'canción descargada' : 'canciones descargadas'}. '
+        content: Text(
+            'Se eliminarán $n ${n == 1 ? 'canción descargada' : 'canciones descargadas'}. '
             'Seguirán disponibles en línea.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Borrar')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Borrar')),
         ],
       ),
     );
     if (ok != true) return;
     await dm.removeMany(List.of(dm.downloadSong));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Descargas eliminadas')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Descargas eliminadas')));
   }
 }
 
@@ -230,25 +264,57 @@ class _Swatch extends StatelessWidget {
   final MaterialColor color;
   final bool selected;
   final VoidCallback onTap;
-  const _Swatch({required this.color, required this.selected, required this.onTap});
+  const _Swatch(
+      {required this.color, required this.selected, required this.onTap});
+
+  static const _names = <int, String>{
+    0xFFF26B1D: 'Naranja Acaplayer',
+    0xFFF44336: 'Rojo',
+    0xFFE91E63: 'Rosa',
+    0xFF9C27B0: 'Morado',
+    0xFF673AB7: 'Violeta',
+    0xFF3F51B5: 'Índigo',
+    0xFF2196F3: 'Azul',
+    0xFF03A9F4: 'Azul claro',
+    0xFF00BCD4: 'Cian',
+    0xFF009688: 'Verde azulado',
+    0xFF4CAF50: 'Verde',
+    0xFF8BC34A: 'Verde claro',
+    0xFFCDDC39: 'Lima',
+    0xFFFFEB3B: 'Amarillo',
+    0xFFFFC107: 'Ámbar',
+    0xFFFF9800: 'Naranja',
+    0xFFFF5722: 'Naranja oscuro',
+    0xFF795548: 'Marrón',
+    0xFF607D8B: 'Gris azulado',
+  };
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: selected ? Border.all(color: Colors.white, width: 3) : null,
+    final name = _names[color.toARGB32()] ?? 'Color';
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: name,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: selected ? Border.all(color: Colors.white, width: 3) : null,
+          ),
+          child: selected
+              ? const Icon(Icons.check, size: 18, color: Colors.white)
+              : null,
         ),
-        child: selected ? const Icon(Icons.check, size: 18, color: Colors.white) : null,
       ),
     );
   }
 }
 
-String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+String _fmt(Duration d) =>
+    '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';

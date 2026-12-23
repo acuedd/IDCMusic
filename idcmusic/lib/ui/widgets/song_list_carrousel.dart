@@ -171,11 +171,14 @@ class _SongListCarouselState extends State<SongListCarousel> {
                             icon: Icon(Icons.close, size: 18, color: muted),
                             onPressed: () => _remove(songModel, index),
                           ),
-                          ReorderableDragStartListener(
-                            index: index,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                              child: Icon(Icons.drag_handle, color: muted),
+                          Semantics(
+                            label: 'Arrastrar para reordenar',
+                            child: ReorderableDragStartListener(
+                              index: index,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                child: Icon(Icons.drag_handle, color: muted),
+                              ),
                             ),
                           ),
                         ]),

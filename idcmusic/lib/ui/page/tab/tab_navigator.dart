@@ -20,14 +20,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-class Tabnavigator extends StatefulWidget{
+class Tabnavigator extends StatefulWidget {
   const Tabnavigator({super.key});
 
   @override
   _TabNavigatorState createState() => _TabNavigatorState();
 }
 
-class _TabNavigatorState extends State<Tabnavigator>{
+class _TabNavigatorState extends State<Tabnavigator> {
   var _pageController = PageController();
   int _selectedIndex = 0;
   StreamSubscription<String>? _noticeSub;
@@ -42,7 +42,8 @@ class _TabNavigatorState extends State<Tabnavigator>{
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 4)));
+        ..showSnackBar(
+            SnackBar(content: Text(msg), duration: const Duration(seconds: 4)));
     });
     _deepLinks = context.read<DeepLinkHandler>();
     _deepLinks!.attach(_openSharedSong);
@@ -78,7 +79,8 @@ class _TabNavigatorState extends State<Tabnavigator>{
     songModel.setCurrentIndex(target.index);
     // PlayPage con nowPlay abre la cola en la pista actual (igual que al tocar
     // una canción de una lista); abrirla aquí también la interrumpiría.
-    Navigator.of(context).push(SlideUpRouteBuilder(const PlayPage(nowPlay: true)));
+    Navigator.of(context)
+        .push(SlideUpRouteBuilder(const PlayPage(nowPlay: true)));
   }
 
   /// Espera a que el catálogo tenga datos o a que la carga acabe sin ellos
@@ -87,9 +89,11 @@ class _TabNavigatorState extends State<Tabnavigator>{
     final done = Completer<void>();
     void check() {
       if (done.isCompleted) return;
-      final finished = home.viewState == ViewState.error || home.viewState == ViewState.empty;
+      final finished = home.viewState == ViewState.error ||
+          home.viewState == ViewState.empty;
       if (home.hasData || finished) done.complete();
     }
+
     home.addListener(check);
     check();
     return done.future
@@ -103,8 +107,10 @@ class _TabNavigatorState extends State<Tabnavigator>{
     final done = Completer<void>();
     void check() {
       if (done.isCompleted) return;
-      if (!home.fromCache || home.offline || home.viewState == ViewState.error) done.complete();
+      if (!home.fromCache || home.offline || home.viewState == ViewState.error)
+        done.complete();
     }
+
     home.addListener(check);
     check();
     return done.future
@@ -130,82 +136,100 @@ class _TabNavigatorState extends State<Tabnavigator>{
 
   @override
   Widget build(BuildContext context) {
-    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle( 
-      statusBarColor: Colors.transparent, 
-      statusBarBrightness: Theme.of(context).brightness == Brightness.dark 
-        ? Brightness.dark 
-        : Brightness.light
-    ));
+    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarBrightness: Theme.of(context).brightness == Brightness.dark
+            ? Brightness.dark
+            : Brightness.light));
 
     FavoriteModel favoriteModel = Provider.of(context);
     DownloadModel downloadModel = Provider.of(context);
-    
-    return Scaffold(
-      body: ProviderWidget2<FavoriteListModel, DownloadListModel>( 
-        onModelReady: (favoriteListModel, downloadListModel) async {
-            await favoriteListModel.initData();
-            await downloadListModel.initData();
-          },
-        model1: FavoriteListModel(favoriteModel: favoriteModel),
-        model2: DownloadListModel(downloadModel: downloadModel),
-        builder: (context, model1, model2, child) {
-            return PageView.builder(
-              itemBuilder: (ctx, index) => pages[index],
-              itemCount: pages.length,
-              controller: _pageController,
-              physics: NeverScrollableScrollPhysics(),
-              onPageChanged: (index) {
-                setState(() {
-                  _selectedIndex = index;
-                });
-              },
-            );
-          }),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.only(top: 6.0, bottom: 2.0),
-        decoration: BoxDecoration(
-          color: AppPalette.isDark(context) ? AppPalette.nav : AppPalette.surfaceLight,
-          border: Border(top: BorderSide(color: AppPalette.isDark(context) ? AppPalette.divider : AppPalette.dividerLight)),
-        ),
-        child: BottomNavigationBar(
-          type: BottomNavigationBarType.fixed,
-          currentIndex: _selectedIndex,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          selectedItemColor: AppPalette.isDark(context) ? AppPalette.text : Theme.of(context).colorScheme.secondary,
-          unselectedItemColor: AppPalette.isDark(context) ? AppPalette.muted : AppPalette.mutedOf(context),
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          onTap: (int index){
-            _pageController.jumpToPage(index);
-          },
-          items: <BottomNavigationBarItem>[
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined, size: 25.0),
-              activeIcon: _Pill(Icons.home),
-              label: "Inicio",
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.library_music_outlined, size: 25.0),
-              activeIcon: _Pill(Icons.library_music),
-              label: "Biblioteca",
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.favorite, size: 25.0),
-              activeIcon: _Pill(Icons.favorite),
-              label: "Favoritas",
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.queue_music, size: 25.0),
-              activeIcon: _Pill(Icons.queue_music),
-              label: "Listas",
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.settings, size: 25.0),
-              activeIcon: _Pill(Icons.settings),
-              label: "General",
-            ),
-          ],
+
+    // «Atrás» en una pestaña distinta de Inicio vuelve a Inicio; desde
+    // Inicio sale de la app sin preguntar (la navegación por gestos de
+    // Android hace innecesario el doble toque).
+    return PopScope(
+      canPop: _selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _pageController.jumpToPage(0);
+      },
+      child: Scaffold(
+        body: ProviderWidget2<FavoriteListModel, DownloadListModel>(
+            onModelReady: (favoriteListModel, downloadListModel) async {
+              await favoriteListModel.initData();
+              await downloadListModel.initData();
+            },
+            model1: FavoriteListModel(favoriteModel: favoriteModel),
+            model2: DownloadListModel(downloadModel: downloadModel),
+            builder: (context, model1, model2, child) {
+              return PageView.builder(
+                itemBuilder: (ctx, index) => pages[index],
+                itemCount: pages.length,
+                controller: _pageController,
+                physics: NeverScrollableScrollPhysics(),
+                onPageChanged: (index) {
+                  setState(() {
+                    _selectedIndex = index;
+                  });
+                },
+              );
+            }),
+        bottomNavigationBar: Container(
+          padding: const EdgeInsets.only(top: 6.0, bottom: 2.0),
+          decoration: BoxDecoration(
+            color: AppPalette.isDark(context)
+                ? AppPalette.nav
+                : AppPalette.surfaceLight,
+            border: Border(
+                top: BorderSide(
+                    color: AppPalette.isDark(context)
+                        ? AppPalette.divider
+                        : AppPalette.dividerLight)),
+          ),
+          child: BottomNavigationBar(
+            type: BottomNavigationBarType.fixed,
+            currentIndex: _selectedIndex,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            selectedItemColor: AppPalette.isDark(context)
+                ? AppPalette.text
+                : Theme.of(context).colorScheme.secondary,
+            unselectedItemColor: AppPalette.isDark(context)
+                ? AppPalette.muted
+                : AppPalette.mutedOf(context),
+            selectedFontSize: 12,
+            unselectedFontSize: 12,
+            onTap: (int index) {
+              _pageController.jumpToPage(index);
+            },
+            items: <BottomNavigationBarItem>[
+              BottomNavigationBarItem(
+                icon: Icon(Icons.home_outlined, size: 25.0),
+                activeIcon: _Pill(Icons.home),
+                label: "Inicio",
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.library_music_outlined, size: 25.0),
+                activeIcon: _Pill(Icons.library_music),
+                label: "Biblioteca",
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.favorite, size: 25.0),
+                activeIcon: _Pill(Icons.favorite),
+                label: "Favoritas",
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.queue_music, size: 25.0),
+                activeIcon: _Pill(Icons.queue_music),
+                label: "Listas",
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.settings, size: 25.0),
+                activeIcon: _Pill(Icons.settings),
+                label: "General",
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -225,10 +249,15 @@ class _Pill extends StatelessWidget {
       height: 30,
       margin: const EdgeInsets.only(bottom: 2),
       decoration: BoxDecoration(
-        color: dark ? AppPalette.accent.withAlpha(115) : Theme.of(context).colorScheme.secondary.withAlpha(36),
+        color: dark
+            ? AppPalette.accent.withAlpha(115)
+            : Theme.of(context).colorScheme.secondary.withAlpha(36),
         borderRadius: BorderRadius.circular(15),
       ),
-      child: Icon(icon, size: 22, color: dark ? AppPalette.text : Theme.of(context).colorScheme.secondary),
+      child: Icon(icon,
+          size: 22,
+          color:
+              dark ? AppPalette.text : Theme.of(context).colorScheme.secondary),
     );
   }
 }

@@ -85,6 +85,7 @@ class _SearchPageState extends State<SearchPage> {
                     suffixIcon: _query.isEmpty
                         ? null
                         : IconButton(
+                            tooltip: 'Borrar búsqueda',
                             icon: const Icon(Icons.clear),
                             onPressed: () => setState(() {
                               _controller.clear();

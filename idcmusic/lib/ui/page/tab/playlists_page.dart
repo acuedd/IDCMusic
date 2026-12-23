@@ -40,6 +40,7 @@ class PlaylistsPage extends StatelessWidget {
                 children: [
                   if (showBack)
                     IconButton(
+                      tooltip: 'Atrás',
                       icon: Icon(Icons.arrow_back, color: AppPalette.mutedOf(context)),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
