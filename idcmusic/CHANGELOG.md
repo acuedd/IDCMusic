@@ -1,6 +1,10 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [Sin publicar]
+* Ajustes › Reproducción muestra el estado de los controles de reproducción: si las notificaciones de Acaplayer o su categoría «Reproducción» están desactivadas avisa y un botón abre el ajuste exacto; si están activas, una guía explica dónde salen en el panel rápido, la pantalla de bloqueo y la Now Bar de Samsung. Al empezar a sonar música con los controles ocultos, la app lo avisa una vez con acceso directo para activarlos.
+* El permiso de notificaciones se vuelve a pedir mientras el sistema lo permita, en lugar de una sola vez.
+
 ## [3.7.0] - 23 de diciembre de 2026
 * «Invítame un café»: en Ajustes › Apoya Acaplayer (y en Información) puedes colaborar con 1, 3 o 5 cafés como pago único por Google Play. No es una suscripción y no desbloquea nada; ayuda a pagar los servidores de la música. Tras colaborar aparece la insignia «Colaborador» en Información, y cada 30 días de uso Inicio muestra un recordatorio discreto que puedes cerrar.
 * Letras sin conexión: al descargar una canción también se guarda su letra, y la que ya viste con internet queda disponible aunque después no tengas red.

@@ -23,6 +23,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:church_of_christ/service/playback_controls_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
@@ -96,20 +97,43 @@ class _MyAppState extends State<MyApp> {
 
   /// Android 13+ exige el permiso POST_NOTIFICATIONS. Android puro muestra los
   /// controles de reproducción aunque se deniegue, pero One UI (Samsung) los
-  /// oculta si la app tiene las notificaciones bloqueadas. Se pide una sola vez.
+  /// oculta si la app tiene las notificaciones bloqueadas. Se pide mientras el
+  /// sistema lo permita (Android deja de mostrar el diálogo tras dos negativas);
+  /// cuando ya no se puede pedir, Ajustes y el aviso al reproducir llevan al
+  /// ajuste del sistema.
   Future<void> _requestNotificationPermission() async {
     if (!Platform.isAndroid) return;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      const key = 'notif_permission_asked';
-      if (prefs.getBool(key) == true) return;
       final status = await Permission.notification.status;
-      if (status.isGranted) return;
+      if (status.isGranted || status.isPermanentlyDenied) return;
       await Permission.notification.request();
-      await prefs.setBool(key, true);
     } catch (e) {
       debugPrint('no se pudo pedir el permiso de notificaciones: $e');
     }
+  }
+
+  final _controls = PlaybackControlsService();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  bool _hiddenControlsWarned = false;
+
+  /// Al empezar a sonar la primera canción con los controles ocultos (One UI
+  /// los esconde si la app o la categoría están bloqueadas), avisa una vez por
+  /// sesión con acceso directo al ajuste que los activa.
+  Future<void> _warnIfControlsHidden() async {
+    if (_hiddenControlsWarned || !_controls.isSupported) return;
+    final status = await _controls.status();
+    if (!status.controlsHidden) return;
+    _hiddenControlsWarned = true;
+    _messengerKey.currentState?.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 8),
+      content: const Text('Los controles de reproducción están ocultos: activa las notificaciones de Acaplayer'),
+      action: SnackBarAction(
+        label: 'Activar',
+        onPressed: () => status.channelBlocked
+            ? _controls.openChannelSettings()
+            : _controls.openNotificationSettings(),
+      ),
+    ));
   }
 
   void _restoreSession(BuildContext context) {
@@ -120,6 +144,7 @@ class _MyAppState extends State<MyApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _clearLegacySession();
       await _requestNotificationPermission();
+      songModel.songStarted.listen((_) => _warnIfControlsHidden());
       try {
         await downloads.load();
       } catch (e) {
@@ -159,6 +184,9 @@ class _MyAppState extends State<MyApp> {
           create: (_) => DeepLinkHandler()..start(),
           dispose: (_, h) => h.dispose(),
         ),
+        // Estado de los controles de reproducción y acceso a los ajustes del
+        // sistema que los activan (Ajustes › Reproducción).
+        Provider<PlaybackControlsService>.value(value: _controls),
       ],
       child: Consumer<ThemeModel>(
         builder: (context, themeModel, child) {
@@ -167,6 +195,7 @@ class _MyAppState extends State<MyApp> {
             hideFooterWhenNotFull: true,
             child: MaterialApp(
               navigatorKey: navigatorKey,
+              scaffoldMessengerKey: _messengerKey,
               debugShowCheckedModeBanner: false,
               theme: themeModel.themeData(),
               darkTheme: themeModel.themeData(platformDarkMode: true),
