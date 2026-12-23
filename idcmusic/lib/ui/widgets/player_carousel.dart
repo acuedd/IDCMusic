@@ -43,7 +43,11 @@ class PlayerState extends State<Player> {
     // se abre la cola en la canción actual.
     if (!_songData.isPlaying || widget.nowPlay) {
       _songData.setPlayNow(widget.nowPlay);
-      _songData.open();
+      // Después del primer frame: abrir notifica a los oyentes y hacerlo en
+      // pleno build lanza "setState() called during build".
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _songData.open();
+      });
     }
   }
 
