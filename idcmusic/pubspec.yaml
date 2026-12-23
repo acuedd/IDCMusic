@@ -96,3 +96,4 @@ flutter:
     - assets/icons/
     - assets/icons/splash/
     - assets/images/
+    - CHANGELOG.md

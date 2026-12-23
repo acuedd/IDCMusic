@@ -3,6 +3,7 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 
 ## [Sin publicar]
 * Pantalla de inicio renovada con el logo nuevo: el emblema (audífonos con clave de sol, cruz y paloma) aparece desde el arranque nativo, luego entran el nombre «AcaPlayer» y el lema «A capela, para la gloria de Dios», con barras de voz mientras carga. Se adapta al modo claro u oscuro, sin el recuadro gris del logo anterior, y ya no hay botón «Saltar»: pasa sola a la app a los 1,8 s (1,2 s y sin animación si el sistema tiene «reducir movimiento»).
+* «Novedades» (Ajustes › Acerca de) ahora se lee del propio paquete de la app: siempre corresponde a la versión instalada y funciona sin conexión. Antes se descargaba de GitHub y mostraba una lista atrasada.
 * Botones para retroceder y avanzar 10 segundos en el reproductor, útiles para repetir un pasaje mientras ensayas.
 * Velocidad más fina: de 0.5× a 2× en pasos de 0.05, desde una hoja con botones −/+, control deslizante y accesos rápidos (0.75×, Normal, 1.25×, 1.5×). Se recuerda la última velocidad elegida.
 * Ajustes › Reproducción › «Fundido entre canciones» (apagado, 2, 4 o 6 s): baja el volumen al final de cada canción y lo sube al empezar la siguiente. Las canciones ya se encadenan sin silencios aunque esté apagado.
