@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/song_notes_model.dart';
 
 /// El archivo no es un respaldo de Acaplayer válido.
 class BackupFormatException implements Exception {
@@ -16,19 +17,24 @@ class BackupFormatException implements Exception {
 class BackupData {
   final List<Song> favorites;
   final List<Playlist> playlists;
+  final List<SongNote> notes;
   final DateTime? exportedAt;
 
   const BackupData({
     this.favorites = const [],
     this.playlists = const [],
+    this.notes = const [],
     this.exportedAt,
   });
+
+  bool get isEmpty => favorites.isEmpty && playlists.isEmpty && notes.isEmpty;
 }
 
 /// Resultado de combinar un respaldo con los datos del teléfono.
 class BackupMerge {
   final List<Song> favorites;
   final List<Playlist> playlists;
+  final List<SongNote> notes;
 
   /// Favoritas que no estaban.
   final int addedFavorites;
@@ -36,15 +42,20 @@ class BackupMerge {
   /// Listas nuevas más listas existentes que recibieron canciones.
   final int importedPlaylists;
 
+  /// Notas nuevas o más recientes que las del teléfono.
+  final int importedNotes;
+
   const BackupMerge({
     required this.favorites,
     required this.playlists,
+    this.notes = const [],
     required this.addedFavorites,
     required this.importedPlaylists,
+    this.importedNotes = 0,
   });
 }
 
-/// Respaldo local de favoritas y listas en un archivo JSON. Como la app no
+/// Respaldo local de favoritas, listas y notas personales en un archivo JSON. Como la app no
 /// tiene cuentas, es la forma de llevar esos datos a otro teléfono.
 class BackupService {
   BackupService._();
@@ -61,6 +72,7 @@ class BackupService {
   static String encode({
     required List<Song> favorites,
     required List<Playlist> playlists,
+    List<SongNote> notes = const [],
     DateTime? now,
   }) {
     return const JsonEncoder.withIndent('  ').convert({
@@ -69,6 +81,7 @@ class BackupService {
       'exportedAt': (now ?? DateTime.now()).toIso8601String(),
       'favorites': favorites.map((s) => s.toJson()).toList(),
       'playlists': playlists.map((p) => p.toJson()).toList(),
+      'notes': notes.map((n) => n.toJson()).toList(),
     });
   }
 
@@ -114,20 +127,35 @@ class BackupService {
         } catch (_) {}
       }
     }
+    // Respaldos anteriores no traen notas: queda la lista vacía.
+    final rawNotes = json['notes'];
+    final notes = <SongNote>[];
+    if (rawNotes is List) {
+      for (final m in rawNotes.whereType<Map>()) {
+        try {
+          final n = SongNote.fromJson(Map<String, dynamic>.from(m));
+          if (n != null) notes.removeWhere((e) => e.songId == n.songId);
+          if (n != null) notes.add(n);
+        } catch (_) {}
+      }
+    }
     return BackupData(
       favorites: favorites,
       playlists: playlists,
+      notes: notes,
       exportedAt: DateTime.tryParse('${json['exportedAt'] ?? ''}'),
     );
   }
 
   /// Combina sin borrar nada: agrega las favoritas que faltan y las listas
-  /// del respaldo. Una lista con el mismo id y nombre se completa con las
+  /// del respaldo; las notas se fusionan por canción y gana la más reciente.
+  /// Una lista con el mismo id y nombre se completa con las
   /// canciones que le faltan; cualquier otra entra como lista nueva (con
   /// nombre libre si choca con una existente).
   static BackupMerge merge({
     required List<Song> favorites,
     required List<Playlist> playlists,
+    List<SongNote> notes = const [],
     required BackupData incoming,
     String Function()? newId,
   }) {
@@ -165,11 +193,14 @@ class BackupService {
       ));
       imported++;
     }
+    final mergedNotes = SongNotesModel.merge(notes, incoming.notes);
     return BackupMerge(
       favorites: favs,
       playlists: lists,
+      notes: mergedNotes.notes,
       addedFavorites: addedFavs,
       importedPlaylists: imported,
+      importedNotes: mergedNotes.changed,
     );
   }
 
