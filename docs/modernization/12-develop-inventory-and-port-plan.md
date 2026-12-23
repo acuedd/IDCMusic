@@ -172,3 +172,20 @@ gris. La canción descargada siguió sonando desde el archivo local (0 GET al mo
 
 Evidencia en `evidence/develop/09..12`: hoja de agregar, pestaña Listas, detalle tras agregar
 dos canciones desde el selector, reproducción desde la lista.
+
+## 8. Fase 3 realizada (2026-12-23)
+
+- `Connection` acepta un `Dio` inyectable; `test/network/connection_test.dart` cubre la
+  llamada a `webservice.php` (o/f/m y filtros en query string), JSON servido como
+  `text/html`, HTML del desafío anti-bot (vuelve como texto) y HTTP != 200.
+- `test/model/catalog_parsing_test.dart`: conversión de `resources` a `Song` (URLs absolutas,
+  sin imagen no se pide la raíz, URLs absolutas intactas, tags nulos), ida y vuelta de
+  `Song.toJson`, igualdad por `songid`, `CollectionModel` y `AuthorModel`.
+- `test/widgets/playlists_smoke_test.dart`: pestaña Listas vacía, diálogo de nueva lista con
+  validación, detalle con Reproducir (arma la cola en `SongModel` y abre el reproductor con
+  `FakeEngine`), lista inexistente. Este test destapó un bug: el reproductor abría la cola en
+  `initState` y notificaba durante el build; ahora lo hace tras el primer frame.
+- El mock ya respondía todas las operaciones desde la fase 0; no hizo falta ampliarlo. El
+  diálogo de versión no se fuerza porque `versionApp` del mock devuelve la versión instalada.
+
+`fvm flutter test`: 41 tests en verde.
