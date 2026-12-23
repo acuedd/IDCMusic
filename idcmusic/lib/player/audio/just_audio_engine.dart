@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
+import 'package:church_of_christ/player/audio/crossfade.dart';
+import 'package:church_of_christ/player/audio/equalizer.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:rxdart/rxdart.dart';
@@ -32,11 +35,29 @@ class JustAudioEngine implements AudioEngine {
   StreamSubscription? _interruptionSub;
   bool _pausedByInterruption = false;
 
+  /// Ecualizador nativo; solo se crea en Android (en iOS no hay efecto).
+  final AndroidEqualizer? _androidEq;
+  @override
+  late final EqualizerController? equalizer =
+      _androidEq == null ? null : _JustAudioEqualizer(_androidEq);
+
   JustAudioEngine({AudioPlayer? player, Future<void>? ready, bool Function()? shouldPauseOnUnplug})
-      : _player = player ?? AudioPlayer(handleInterruptions: false),
+      : this._(player, ready, shouldPauseOnUnplug,
+            player == null && Platform.isAndroid ? AndroidEqualizer() : null);
+
+  JustAudioEngine._(AudioPlayer? player, Future<void>? ready, bool Function()? shouldPauseOnUnplug,
+      AndroidEqualizer? eq)
+      : _androidEq = eq,
+        _player = player ??
+            AudioPlayer(
+              handleInterruptions: false,
+              audioPipeline: eq == null ? null : AudioPipeline(androidAudioEffects: [eq]),
+            ),
         _ready = ready ?? Future.value(),
         _shouldPauseOnUnplug = shouldPauseOnUnplug ?? (() => true) {
     if (player == null) _listenAudioSession();
+    _fadeSubs.add(_player.positionStream.listen(_onFadePosition));
+    _fadeSubs.add(_player.currentIndexStream.listen(_onFadeIndex));
     // just_audio >= 0.10 entrega los errores de carga por errorStream (p. ej.
     // un 404 en la siguiente pista de la cola); sin esto el reproductor se
     // queda "sonando" en una pista que nunca va a cargar.
@@ -58,13 +79,17 @@ class JustAudioEngine implements AudioEngine {
       _interruptionSub = session.interruptionEventStream.listen((event) {
         if (event.begin) {
           if (event.type == AudioInterruptionType.duck) {
-            _player.setVolume(0.3);
+            _ducked = true;
+            _applyVolume();
           } else if (_player.playing) {
             _pausedByInterruption = true;
             _player.pause();
           }
         } else {
-          if (event.type == AudioInterruptionType.duck) _player.setVolume(1.0);
+          if (event.type == AudioInterruptionType.duck) {
+            _ducked = false;
+            _applyVolume();
+          }
           if (_pausedByInterruption && event.type == AudioInterruptionType.pause) _player.play();
           _pausedByInterruption = false;
         }
@@ -72,6 +97,69 @@ class JustAudioEngine implements AudioEngine {
     } catch (e) {
       debugPrintSession(e);
     }
+  }
+
+  // ---- fundido entre pistas ----------------------------------------------
+
+  final List<StreamSubscription> _fadeSubs = [];
+  int _fadeSeconds = 0;
+  bool _ducked = false;
+  bool _fadingIn = false;
+  bool _wasFadingOut = false;
+  int? _fadeIndex;
+  Duration _fadePos = Duration.zero;
+  double _fadeLevel = 1.0;
+  double? _appliedVolume;
+
+  @override
+  Future<void> setCrossfade(int seconds) async {
+    _fadeSeconds = seconds < 0 ? 0 : seconds;
+    _fadingIn = false;
+    _wasFadingOut = false;
+    _fadeLevel = 1.0;
+    _applyVolume();
+  }
+
+  /// Una acción del usuario (seek, saltar, cargar cola) cancela el fundido:
+  /// el volumen vuelve a 1.0 salvo que la nueva posición caiga en la zona.
+  void _cancelFade() {
+    _fadingIn = false;
+    _wasFadingOut = false;
+    if (_fadeLevel != 1.0) {
+      _fadeLevel = 1.0;
+      _applyVolume();
+    }
+  }
+
+  void _onFadeIndex(int? index) {
+    if (index != _fadeIndex && _wasFadingOut) _fadingIn = true;
+    _fadeIndex = index;
+    _wasFadingOut = false;
+  }
+
+  void _onFadePosition(Duration position) {
+    if (_fadeSeconds <= 0) return;
+    // Con repetir una, la pista vuelve a 0 sin cambiar de índice.
+    if (_wasFadingOut && position < _fadePos && position.inSeconds < _fadeSeconds) {
+      _fadingIn = true;
+      _wasFadingOut = false;
+    }
+    _fadePos = position;
+    final duration = _player.duration;
+    if (inFadeOutZone(position, duration, _fadeSeconds)) _wasFadingOut = true;
+    if (_fadingIn && position.inSeconds >= _fadeSeconds) _fadingIn = false;
+    _fadeLevel = fadeVolumeFor(position, duration, _fadeSeconds, fadingIn: _fadingIn);
+    _applyVolume();
+  }
+
+  /// Combina el fundido con el "duck" de interrupciones (techo 0.3).
+  void _applyVolume() {
+    final target = _ducked ? (_fadeLevel < 0.3 ? _fadeLevel : 0.3) : _fadeLevel;
+    final last = _appliedVolume;
+    if (last != null && (last - target).abs() < 0.01 && target != 1.0) return;
+    if (last == target) return;
+    _appliedVolume = target;
+    _player.setVolume(target);
   }
 
   static void debugPrintSession(Object e) {
@@ -167,6 +255,7 @@ class JustAudioEngine implements AudioEngine {
   Future<void> setQueue(List<Song> songs,
       {int startIndex = 0, LocalPathResolver? localPathOf, Duration? initialPosition}) async {
     _lastStreamError = null;
+    _cancelFade();
     try {
       await _ready;
       await _player.setAudioSources(
@@ -201,18 +290,26 @@ class JustAudioEngine implements AudioEngine {
   Future<void> stop() => _player.stop();
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<void> seek(Duration position) {
+    _cancelFade();
+    return _player.seek(position);
+  }
 
   @override
-  Future<void> seekToIndex(int index) => _player.seek(Duration.zero, index: index);
+  Future<void> seekToIndex(int index) {
+    _cancelFade();
+    return _player.seek(Duration.zero, index: index);
+  }
 
   @override
   Future<void> next() async {
+    _cancelFade();
     if (_player.hasNext) await _player.seekToNext();
   }
 
   @override
   Future<void> previous() async {
+    _cancelFade();
     // Si llevamos más de 3 s, "anterior" reinicia la pista actual.
     if (_player.position > const Duration(seconds: 3) || !_player.hasPrevious) {
       await _player.seek(Duration.zero);
@@ -255,10 +352,39 @@ class JustAudioEngine implements AudioEngine {
 
   @override
   Future<void> dispose() async {
+    for (final sub in _fadeSubs) {
+      await sub.cancel();
+    }
     await _noisySub?.cancel();
     await _interruptionSub?.cancel();
     await _errorSub?.cancel();
     await _errors.close();
     await _player.dispose();
+  }
+}
+
+/// Adaptador del ecualizador nativo de Android a nuestro [EqualizerController].
+class _JustAudioEqualizer implements EqualizerController {
+  final AndroidEqualizer _eq;
+  _JustAudioEqualizer(this._eq);
+
+  @override
+  Future<EqualizerParams> get parameters async {
+    final p = await _eq.parameters;
+    return EqualizerParams(
+      minDb: p.minDecibels,
+      maxDb: p.maxDecibels,
+      centerHz: [for (final b in p.bands) b.centerFrequency],
+    );
+  }
+
+  @override
+  Future<void> setEnabled(bool enabled) => _eq.setEnabled(enabled);
+
+  @override
+  Future<void> setBandGain(int index, double gainDb) async {
+    final p = await _eq.parameters;
+    if (index < 0 || index >= p.bands.length) return;
+    await p.bands[index].setGain(gainDb);
   }
 }
