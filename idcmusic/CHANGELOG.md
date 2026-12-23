@@ -13,6 +13,7 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * Pantallas de carga con esqueletos y mensajes claros cuando no hay conexión.
 * Limpieza interna: se retiraron pantallas y componentes que ya no se usaban.
 * Se eliminó por completo el inicio de sesión con Google: la app no pide ni guarda cuenta; favoritas y listas viven solo en el dispositivo.
+* Se retiran las notificaciones push y Firebase: la app ya no usa ningún servicio de Google.
 
 ## [3.5.8] - 14 de mayo de 2022
 * Migración a Flutter 2.10.3 y SDK de Android más reciente, con soporte para versiones nuevas del sistema.

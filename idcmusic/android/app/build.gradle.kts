@@ -7,14 +7,6 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Firebase (notificaciones push) solo se configura si el archivo de
-// Google Services está presente; así el proyecto compila sin él.
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-} else {
-    logger.warn("android/app/google-services.json no encontrado: Firebase no se inicializará en esta build")
-}
-
 android {
     namespace = "gt.com.acuedd.idcmusic"
     // Fijado explícito: Play exige API 36 para publicar/actualizar desde agosto 2026.
