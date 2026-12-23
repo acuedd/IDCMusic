@@ -15,6 +15,8 @@ import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'dart:io';
+
+import 'package:audio_session/audio_session.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 
@@ -36,6 +38,15 @@ void main() async {
   // Portada de respaldo para la notificación y la pantalla de bloqueo cuando
   // la canción no trae imagen: el logo de la app copiado a un archivo local.
   JustAudioEngine.fallbackArtUri = await _copyLogoForArtwork();
+  // Sesión de audio "música": pausa al desconectar auriculares y cede/retoma
+  // el foco en llamadas o avisos (just_audio gestiona las interrupciones con
+  // esta configuración).
+  try {
+    final session = await AudioSession.instance;
+    await session.configure(const AudioSessionConfiguration.music());
+  } catch (e) {
+    debugPrint('audio_session no disponible: $e');
+  }
 
   await SystemChrome.setPreferredOrientations(
       [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
