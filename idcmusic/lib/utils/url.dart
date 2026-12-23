@@ -14,7 +14,6 @@ class Url {
   
   
   // About page
-  static const String changelog = 'https://raw.githubusercontent.com/acuedd/IDCMusic/main/idcmusic/CHANGELOG.md';
   static const String authorStore = 'https://play.google.com/store/apps/developer?id=acuedd';
   static const String authorAppStore = "https://apps.apple.com/gt/developer/edward-guillermo-lopez/id1482988460";
   static const String playStore = 'https://play.google.com/store/apps/details?id=gt.com.acuedd.idcmusic';

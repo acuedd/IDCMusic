@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Carga el CHANGELOG.md desde GitHub y lo muestra como una tarjeta de Markdown.
+/// Muestra el CHANGELOG.md empaquetado con la app como una tarjeta de Markdown.
 class ChangelogList extends StatelessWidget {
   const ChangelogList({super.key});
 
@@ -37,13 +37,7 @@ class ChangelogList extends StatelessWidget {
                   );
                 }
                 if (!model.idle) return const ViewStateBusyWidget();
-                return RefreshIndicator(
-                  onRefresh: () async {
-                    await model.refresh();
-                    if (context.mounted) model.showErrorMessage(context);
-                  },
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
+                return ListView(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
                     children: [
                       Material(
@@ -62,8 +56,7 @@ class ChangelogList extends StatelessWidget {
                         ),
                       ),
                     ],
-                  ),
-                );
+                  );
               },
             ),
           ),
