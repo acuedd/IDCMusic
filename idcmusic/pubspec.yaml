@@ -65,7 +65,11 @@ dev_dependencies:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/icons/acamusic.png"
+  remove_alpha_ios: true
+  image_path: "assets/icons/launcher/icon_1024.png"
+  adaptive_icon_background: "#17151A"
+  adaptive_icon_foreground: "assets/icons/launcher/adaptive_foreground.png"
+  adaptive_icon_monochrome: "assets/icons/launcher/adaptive_monochrome.png"
 
 flutter_native_splash:
   color: "#FBF7F0"
