@@ -5,7 +5,8 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/widgets/album_carousel.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
-import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -37,31 +38,31 @@ class _AlbumsPageState extends State<AlbumsPage>{
             Expanded( 
               child: ListView(  
                 children: <Widget>[
-                  Center( 
-                    child: Container( 
-                      width: MediaQuery.of(context).size.width * 0.5,
-                      height: MediaQuery.of(context).size.width * 0.5,
-                      child: ClipRRect( 
-                        borderRadius: BorderRadius.circular(30.0),
-                        child: (widget.image != null)
-                          ? widget.image
-                          : Container(child: Utils.image(widget.album.path_image),),
-                      ),
-                    ),
-                  ), 
-                  SizedBox(height: 20.0,), 
-                  Center( 
-                    child: Text( 
-                      widget.album.name_collection ?? '',
-                      style: TextStyle(fontSize: 18.0),
+                  Center(
+                    child: CoverArt(
+                      imageUrl: widget.album.path_image,
+                      label: widget.album.name_collection ?? '',
+                      seed: widget.album.id,
+                      size: MediaQuery.of(context).size.width * 0.5,
+                      radius: 20,
+                      fontSize: 48,
                     ),
                   ),
-                  Center( 
-                    child: Text( 
-                      widget.album.fullname ?? '',
-                      style: TextStyle(fontSize: 12.0),
+                  const SizedBox(height: 18),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      widget.album.name_collection ?? '',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                     ),
-                  ),                  
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.album.fullname ?? '',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, color: AppPalette.mutedOf(context)),
+                  ),
                   AlbumCarousel(input: widget.album.id?.toString()),
                 ],
               ),

@@ -254,3 +254,17 @@ controles anterior / play-pausa / siguiente con el acento claro. Anterior y sigu
 deshabilitan cuando no hay a dónde ir; con la pista fallida el centro muestra "reintentar".
 Se redibuja con `ListenableBuilder` sobre `SongModel`, igual que el reproductor completo.
 Evidencia: `evidence/develop/26-mini-reproductor.png`.
+
+## 12. Pulido visual (2026-12-24)
+
+- Splash nativo oscuro (`flutter_native_splash`, fondo `#121A26`, logo centrado; en Android 12+
+  se usa `assets/icons/splash_android12.png`, el logo con margen para que la máscara no lo
+  recorte; generado con `tool/pad_splash.dart`). La ventana de Flutter también arranca oscura.
+- `album_carousel` y `artist_carousel`: el botón "Play" con degradado azul se reemplaza por la
+  fila Reproducir / Aleatorio de Biblioteca (`SongListPage.play`).
+- `album_page`: portada con `CoverArt` (respaldo generado), título 22/w800 y artista en muted.
+- `player_page`: iconos en muted; la letra va en una tarjeta "LETRA" de altura natural
+  (`MarkdownBody`), quitando el encabezado "Letra" duplicado del markdown.
+- Biblioteca: contadores de pestaña en muted, sin paréntesis.
+- Evidencia: `evidence/develop/27-splash.png`, `28-album.png`, `29-biblioteca.png`,
+  `30-reproductor-letra.png`.
