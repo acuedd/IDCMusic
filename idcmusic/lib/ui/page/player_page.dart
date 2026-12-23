@@ -163,7 +163,11 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                   if (data == null || data["valido"] != 1 || data["first_annotation"] == null) {
                     return const SizedBox.shrink();
                   }
-                  final annotation = data["first_annotation"].toString().replaceAll("\\n", "\n");
+                  final annotation = data["first_annotation"]
+                      .toString()
+                      .replaceAll("\\n", "\n")
+                      .replaceFirst(RegExp(r'^\s*#{1,3}\s*Letra\s*\n', caseSensitive: false), '')
+                      .trim();
                   final theme = Theme.of(context);
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -183,6 +187,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 1,
                                   color: muted)),
+                          const SizedBox(height: 6),
                           MarkdownBody(
                             data: annotation,
                             styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(

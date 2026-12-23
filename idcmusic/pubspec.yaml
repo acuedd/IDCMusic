@@ -68,7 +68,7 @@ flutter_native_splash:
   image: assets/icons/acamusic.png
   android_12:
     color: "#121A26"
-    image: assets/icons/acamusic.png
+    image: assets/icons/splash_android12.png
   ios: true
   android: true
   web: false
