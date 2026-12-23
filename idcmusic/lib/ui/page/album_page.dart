@@ -62,7 +62,7 @@ class _AlbumsPageState extends State<AlbumsPage>{
                       style: TextStyle(fontSize: 12.0),
                     ),
                   ),                  
-                  AlbumCarousel(input: widget.album.id),
+                  AlbumCarousel(input: widget.album.id?.toString()),
                 ],
               ),
             ),
