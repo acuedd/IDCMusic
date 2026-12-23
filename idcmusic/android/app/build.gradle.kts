@@ -9,8 +9,10 @@ plugins {
 
 android {
     namespace = "gt.com.acuedd.idcmusic"
-    // Fijado explícito: Play exige API 36 para publicar/actualizar desde agosto 2026.
-    compileSdk = 36
+    // Compilación contra API 37: la exigen flutter_local_notifications 23 y
+    // androidx.core 1.19 (AAR metadata). No cambia el comportamiento: lo fija
+    // targetSdk, que sigue en 36 (lo que Play exige desde agosto 2026).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
