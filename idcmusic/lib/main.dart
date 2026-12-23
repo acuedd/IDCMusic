@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:audio_session/audio_session.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
@@ -82,6 +83,24 @@ class _MyAppState extends State<MyApp> {
     }
   }
 
+  /// Android 13+ exige el permiso POST_NOTIFICATIONS. Android puro muestra los
+  /// controles de reproducción aunque se deniegue, pero One UI (Samsung) los
+  /// oculta si la app tiene las notificaciones bloqueadas. Se pide una sola vez.
+  Future<void> _requestNotificationPermission() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      const key = 'notif_permission_asked';
+      if (prefs.getBool(key) == true) return;
+      final status = await Permission.notification.status;
+      if (status.isGranted) return;
+      await Permission.notification.request();
+      await prefs.setBool(key, true);
+    } catch (e) {
+      debugPrint('no se pudo pedir el permiso de notificaciones: $e');
+    }
+  }
+
   void _restoreSession(BuildContext context) {
     if (_restoreStarted) return;
     _restoreStarted = true;
@@ -89,6 +108,7 @@ class _MyAppState extends State<MyApp> {
     final downloads = context.read<DownloadModel>();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _clearLegacySession();
+      await _requestNotificationPermission();
       try {
         await downloads.load();
       } catch (e) {
