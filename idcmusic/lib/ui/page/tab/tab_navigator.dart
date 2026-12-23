@@ -4,6 +4,8 @@ import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
+import 'package:church_of_christ/model/playlists_model.dart';
+import 'package:church_of_christ/ui/page/playlists/playlist_page.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
@@ -45,16 +47,84 @@ class _TabNavigatorState extends State<Tabnavigator> {
             SnackBar(content: Text(msg), duration: const Duration(seconds: 4)));
     });
     _deepLinks = context.read<DeepLinkHandler>();
-    _deepLinks!.attach(_openSharedSong);
+    _deepLinks!.attach(_onDeepLink);
+  }
+
+  Future<void> _onDeepLink(DeepLinkTarget target) => switch (target) {
+        SongLink(:final songId) => _openSharedSong(songId),
+        PlaylistLink() => _importSharedPlaylist(target),
+      };
+
+  /// Catálogo listo para resolver enlaces (espera la carga inicial).
+  Future<HomeModel> _readyCatalog() async {
+    final home = context.read<HomeModel>();
+    await home.ensureLoaded();
+    // ensureLoaded no espera si otra pantalla ya inició la carga.
+    if (!home.hasData) await _waitForCatalog(home);
+    return home;
+  }
+
+  void _toast(String msg, {SnackBarAction? action}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(msg),
+        action: action,
+        duration: const Duration(seconds: 4),
+      ));
+  }
+
+  /// Una lista compartida: se resuelven sus canciones en el catálogo (en el
+  /// orden del enlace, omitiendo las que no existen) y se ofrece importarla.
+  Future<void> _importSharedPlaylist(PlaylistLink link) async {
+    final home = await _readyCatalog();
+    if (!mounted) return;
+    var songs = DeepLinks.songsFor(home.catalog, link.songIds);
+    if (songs.length < link.songIds.length && home.fromCache) {
+      await _waitForRefresh(home);
+      if (!mounted) return;
+      songs = DeepLinks.songsFor(home.catalog, link.songIds);
+    }
+    if (songs.isEmpty) {
+      _toast('No se encontró ninguna canción de esta lista');
+      return;
+    }
+    final n = songs.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Importar lista «${link.name}» ($n ${n == 1 ? 'canción' : 'canciones'})'),
+        content: songs.length < link.songIds.length
+            ? Text('${link.songIds.length - n} de las canciones del enlace ya no están en el catálogo.')
+            : null,
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Importar')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final playlists = context.read<PlaylistsModel>();
+    if (!playlists.isLoaded) await playlists.load();
+    final created = await playlists.createUnique(link.name, songs: songs);
+    if (!mounted || created == null) return;
+    _toast('Lista «${created.name}» importada',
+        action: SnackBarAction(
+          label: 'Abrir',
+          onPressed: () {
+            if (mounted) PlaylistPage.open(context, created.id);
+          },
+        ));
   }
 
   /// Una canción compartida (`https://acaplayer.info/s/<id>`): se busca en el
   /// catálogo, se pone su colección en cola y se abre el reproductor.
   Future<void> _openSharedSong(String songId) async {
-    final home = context.read<HomeModel>();
-    await home.ensureLoaded();
-    // ensureLoaded no espera si otra pantalla ya inició la carga.
-    if (!home.hasData) await _waitForCatalog(home);
+    final home = await _readyCatalog();
     if (!mounted) return;
     var target = DeepLinks.queueFor(home.catalog, songId);
     if (target == null && home.fromCache) {

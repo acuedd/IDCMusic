@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
@@ -48,6 +49,7 @@ class PlaylistPage extends StatelessWidget {
               onSelected: (v) => _onMenu(context, playlist, v),
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'add', child: Text('Agregar canciones')),
+                PopupMenuItem(value: 'share', child: Text('Compartir lista')),
                 PopupMenuItem(value: 'rename', child: Text('Renombrar')),
                 PopupMenuItem(value: 'delete', child: Text('Eliminar lista')),
               ],
@@ -64,6 +66,15 @@ class PlaylistPage extends StatelessWidget {
     switch (action) {
       case 'add':
         await SongPickerSheet.show(context, playlist);
+      case 'share':
+        final ok = await Utils.sharePlaylist(playlist);
+        if (!ok && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(playlist.songs.isEmpty
+                ? 'Agrega canciones antes de compartir la lista'
+                : 'La lista es muy larga para compartirla: máximo ${DeepLinks.maxPlaylistIds} canciones'),
+          ));
+        }
       case 'rename':
         final name = await PlaylistDialogs.askName(context, title: 'Renombrar lista', initial: playlist.name);
         if (name != null) await model.rename(playlist.id, name);

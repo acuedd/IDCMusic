@@ -1,13 +1,17 @@
 <?php
-// Página de aterrizaje de https://acaplayer.info/s/<id>.
+// Página de aterrizaje de https://acaplayer.info/s/<id> y de las listas
+// https://acaplayer.info/s/<id1>,<id2>,…?l=<nombre>.
 // Si Acaplayer está instalada, Android abre la app sin pasar por aquí
 // (App Links). Si no, esta página intenta abrirla por el esquema
 // acaplayer:// y, si no responde, lleva a la tienda.
-$id = isset($_GET['id']) ? preg_replace('/[^A-Za-z0-9_-]/', '', $_GET['id']) : '';
+$id = isset($_GET['id']) ? preg_replace('/[^A-Za-z0-9_,-]/', '', $_GET['id']) : '';
+$name = isset($_GET['l']) ? mb_substr(trim((string) $_GET['l']), 0, 40) : '';
+// El nombre de la lista viaja hasta la app sin cambios.
+$query = $name !== '' ? '?l=' . rawurlencode($name) : '';
 $play = 'https://play.google.com/store/apps/details?id=gt.com.acuedd.idcmusic';
 $ios  = 'https://apps.apple.com/gt/app/acapella-music-idc/id1564129767';
-$deep = 'acaplayer://s/' . $id;
-$intent = 'intent://s/' . $id . '#Intent;scheme=acaplayer;package=gt.com.acuedd.idcmusic;S.browser_fallback_url=' . rawurlencode($play) . ';end';
+$deep = 'acaplayer://s/' . $id . $query;
+$intent = 'intent://s/' . $id . $query . '#Intent;scheme=acaplayer;package=gt.com.acuedd.idcmusic;S.browser_fallback_url=' . rawurlencode($play) . ';end';
 ?>
 <!doctype html>
 <html lang="es">

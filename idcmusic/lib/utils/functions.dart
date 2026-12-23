@@ -6,6 +6,7 @@ import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
+import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:share_plus/share_plus.dart';
 import "dart:math";
@@ -90,6 +91,20 @@ class Utils {
         : 'Escucha *${s.title}* de ${s.author} en ${Url.appName}\n$link\n\n¿No tienes la app? $store';
 
     await SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
+  }
+
+  /// Comparte una lista con su enlace; quien tenga la app la importa con un
+  /// toque. Devuelve false si la lista no se puede compartir por enlace
+  /// (vacía o con más de [DeepLinks.maxPlaylistIds] canciones).
+  static Future<bool> sharePlaylist(Playlist p) async {
+    final link = DeepLinks.playlistShareUri(p);
+    if (link == null) return false;
+    final store = (Platform.isIOS) ? Url.appStore : Url.playStore;
+    final n = p.songs.length;
+    final text = 'Escucha mi lista *${p.name}* ($n ${n == 1 ? 'canción' : 'canciones'}) '
+        'en ${Url.appName}\n$link\n\n¿No tienes la app? $store';
+    await SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
+    return true;
   }
 
   static List shuffle(List items) {
