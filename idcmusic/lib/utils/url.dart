@@ -28,7 +28,7 @@ class Url {
     'subject': "Acapella music app",
     "address": "acuedd@gmail.com",
   };
-  static const String appName = "Acapella Music App";
+  static const String appName = "Acaplayer";
 
   static var isDebug = false;
 
