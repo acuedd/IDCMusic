@@ -2,6 +2,10 @@
 Música cristiana a capela, sin cuenta y sin anuncios.
 
 ## [Sin publicar]
+* Botones para retroceder y avanzar 10 segundos en el reproductor, útiles para repetir un pasaje mientras ensayas.
+* Velocidad más fina: de 0.5× a 2× en pasos de 0.05, desde una hoja con botones −/+, control deslizante y accesos rápidos (0.75×, Normal, 1.25×, 1.5×). Se recuerda la última velocidad elegida.
+* Ajustes › Reproducción › «Fundido entre canciones» (apagado, 2, 4 o 6 s): baja el volumen al final de cada canción y lo sube al empezar la siguiente. Las canciones ya se encadenan sin silencios aunque esté apagado.
+* Ecualizador en Android (menú ⋮ del reproductor o Ajustes › Reproducción): activa y elige entre Plano, Voces, Graves, Agudos y Coro, o ajusta cada banda a mano. Se recuerda al volver a abrir la app.
 * Ajustes › Reproducción muestra el estado de los controles de reproducción: si las notificaciones de Acaplayer o su categoría «Reproducción» están desactivadas avisa y un botón abre el ajuste exacto; si están activas, una guía explica dónde salen en el panel rápido, la pantalla de bloqueo y la Now Bar de Samsung. Al empezar a sonar música con los controles ocultos, la app lo avisa una vez con acceso directo para activarlos.
 * El permiso de notificaciones se vuelve a pedir mientras el sistema lo permita, en lugar de una sola vez.
 
