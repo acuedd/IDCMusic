@@ -254,6 +254,7 @@ class _SettingsPageState extends State<SettingsPage>
     );
     if (ok != true) return;
     await dm.removeMany(List.of(dm.downloadSong));
+    await dm.clearLyrics();
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Descargas eliminadas')));

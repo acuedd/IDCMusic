@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
-import 'package:church_of_christ/service/base_repository.dart';
+import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
@@ -113,14 +113,27 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
     });
   }
 
-  /// Las anotaciones se piden una vez por canción, no en cada rebuild.
+  /// Las anotaciones se piden una vez por canción, no en cada rebuild. Con
+  /// red se guardan en disco; sin red se muestra la copia guardada.
   Future<Map<dynamic, dynamic>> _annotationsOf(Song song) {
     final id = '${song.songid}';
     if (_annotations == null || _annotationsFor != id) {
       _annotationsFor = id;
-      _annotations = BaseRepository.fetchAnnotations(idResource: id);
+      _annotations = _lyricsRepository().annotationsFor(id);
     }
     return _annotations!;
+  }
+
+  static LyricsRepository? _fallbackLyrics;
+
+  /// El de la app (main.dart); si no hay proveedor (p. ej. en tests de
+  /// widgets) se usa uno propio con la misma caché en disco.
+  LyricsRepository _lyricsRepository() {
+    try {
+      return context.read<LyricsRepository>();
+    } on ProviderNotFoundException {
+      return _fallbackLyrics ??= LyricsRepository();
+    }
   }
 
   @override

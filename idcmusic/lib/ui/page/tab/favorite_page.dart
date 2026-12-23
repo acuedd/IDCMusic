@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -104,6 +106,10 @@ class _FavoritePageState extends State<FavoritePage> with AutomaticKeepAliveClie
                     label: const Text('Aleatorio'),
                   ),
                 ),
+                if (!Platform.isIOS) ...[
+                  const SizedBox(width: 12),
+                  DownloadAllButton(songs: () async => songs, outlined: true),
+                ],
               ]),
             ),
             Expanded(
