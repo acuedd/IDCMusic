@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/home_model.dart';
+import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
 import 'package:church_of_christ/ui/page/library/library_tabs.dart';
@@ -16,7 +17,8 @@ import 'package:provider/provider.dart';
 
 import 'package:church_of_christ/model/download_model.dart';
 
-/// Biblioteca: álbumes, artistas, canciones y descargas en un solo lugar.
+/// Biblioteca: álbumes, artistas, canciones, descargas y archivos locales en
+/// un solo lugar. Descargadas (3) y Locales (4) solo existen en Android.
 class LibraryPage extends StatefulWidget {
   final int initialTab;
   final bool showBack;
@@ -34,7 +36,7 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
   late final TabController _tabs;
   final bool _hasDownloads = !Platform.isIOS;
 
-  int get _tabCount => _hasDownloads ? 4 : 3;
+  int get _tabCount => _hasDownloads ? 5 : 3;
 
   @override
   void initState() {
@@ -68,6 +70,7 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
     final home = context.watch<HomeModel>();
     final songModel = context.watch<SongModel>();
     final downloads = context.watch<DownloadModel>();
+    final locals = context.watch<LocalSongsModel>();
     final catalog = home.catalog;
     final accent = Theme.of(context).colorScheme.secondary;
 
@@ -104,6 +107,7 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
               _label('Artistas', catalog.artistsWithSongs.length),
               _label('Canciones', catalog.songs.length),
               if (_hasDownloads) _label('Descargadas', downloads.downloadSong.length),
+              if (_hasDownloads) _label('Locales', locals.songs.length),
             ],
           ),
           Expanded(
@@ -112,6 +116,7 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
               guarded((c) => ArtistsTab(catalog: c)),
               guarded((c) => SongsTab(catalog: c)),
               if (_hasDownloads) const DownloadsTab(),
+              if (_hasDownloads) const LocalTab(),
             ]),
           ),
         ]),

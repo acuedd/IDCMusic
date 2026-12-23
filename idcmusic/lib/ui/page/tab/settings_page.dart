@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
@@ -27,6 +28,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
     final songModel = context.watch<SongModel>();
     final theme = context.watch<ThemeModel>();
     final downloads = context.watch<DownloadModel>();
+    final locals = context.watch<LocalSongsModel>();
     final muted = AppPalette.mutedOf(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -115,6 +117,17 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                           child: const Text('Borrar todas'),
                         ),
                 ),
+                ListTile(
+                  leading: const _LeadIcon(Icons.sd_storage_outlined, Color(0xFF8D6E63)),
+                  title: const Text('Archivos locales'),
+                  subtitle: Text(_localsSummary(locals)),
+                  trailing: locals.songs.isEmpty
+                      ? null
+                      : TextButton(
+                          onPressed: () => _clearLocals(context, locals),
+                          child: const Text('Borrar todos'),
+                        ),
+                ),
                 SwitchListTile(
                   secondary: const _LeadIcon(Icons.wifi, Color(0xFF26A69A)),
                   title: const Text('Solo con wifi'),
@@ -161,6 +174,32 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
       }
     }
     return '${songs.length} ${songs.length == 1 ? 'canción' : 'canciones'} · ${(bytes / (1024 * 1024)).toStringAsFixed(0)} MB';
+  }
+
+  String _localsSummary(LocalSongsModel lm) {
+    final n = lm.songs.length;
+    if (n == 0) return 'Ninguno todavía';
+    return '$n ${n == 1 ? 'canción' : 'canciones'} · ${(lm.totalBytes / (1024 * 1024)).toStringAsFixed(0)} MB';
+  }
+
+  Future<void> _clearLocals(BuildContext context, LocalSongsModel lm) async {
+    final n = lm.songs.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Borrar archivos locales'),
+        content: Text('Se quitarán $n ${n == 1 ? 'canción importada' : 'canciones importadas'} de la app. '
+            'Los archivos originales de tu teléfono no se tocan.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Borrar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await lm.removeMany(List.of(lm.songs));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Archivos locales eliminados')));
   }
 
   Future<void> _clearDownloads(BuildContext context, DownloadModel dm) async {
