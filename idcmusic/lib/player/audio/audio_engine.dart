@@ -54,5 +54,12 @@ abstract class AudioEngine {
   Future<void> previous();
   Future<void> setShuffle(bool enabled);
   Future<void> setRepeat(RepeatMode mode);
+
+  /// Quita de la cola cargada la pista en [index] (sin recargar la cola).
+  Future<void> removeAt(int index);
+
+  /// Mueve la pista [from] a la posición [to] dentro de la cola cargada.
+  Future<void> move(int from, int to);
+
   Future<void> dispose();
 }

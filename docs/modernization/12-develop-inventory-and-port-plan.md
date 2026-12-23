@@ -268,3 +268,29 @@ Evidencia: `evidence/develop/26-mini-reproductor.png`.
 - Biblioteca: contadores de pestaña en muted, sin paréntesis.
 - Evidencia: `evidence/develop/27-splash.png`, `28-album.png`, `29-biblioteca.png`,
   `30-reproductor-letra.png`.
+## 13. Mejoras funcionales (2026-12-24)
+
+- **Descargas**: `DownloadModel` descarga en streaming a `<songid>.part` y renombra al
+  terminar (sin archivos a medias); expone `progressOf(song)` (0..1 o `null` si no hay
+  `Content-Length`), `downloadMany` y `removeMany`. La fila de canción muestra un anillo de
+  progreso mientras baja. La pestaña Descargadas tiene **Administrar**: selección múltiple,
+  Todas/Ninguna y "Eliminar N seleccionadas" con confirmación. Tests: `test/model/download_model_test.dart`
+  (servidor HTTP local; el binding de tests bloquea HTTP, se desactiva con `HttpOverrides.global = null`).
+- **Cola**: `SongModel.removeFromQueue` y `moveInQueue` (ajustan el índice actual y llaman a
+  `AudioEngine.removeAt/move`, nuevos en la interfaz; en just_audio `removeAudioSourceAt` /
+  `moveAudioSource`). La hoja `SongListCarousel` es ahora `ReorderableListView` con arrastre,
+  deslizar/X para quitar, pista actual resaltada y pistas fallidas en rojo. Tests en
+  `test/model/song_model_queue_test.dart`.
+- **Temporizador de apagado**: menú "⋮" del reproductor (15/30/45/60 min, cancelar); el icono
+  pasa a luna con la cuenta regresiva en `SongModel.sleepRemaining` (ValueNotifier, no redibuja
+  toda la pantalla). Al vencer pausa y avisa.
+- **Interrupciones**: `AudioSession` configurada como música en `main` (just_audio pausa al
+  desconectar auriculares y gestiona el foco en llamadas con esa configuración).
+- **Aviso de pista rota**: `SongModel.notices` (stream) emite al saltar una pista fallida; el
+  `Tabnavigator` lo muestra como snackbar en la raíz.
+- **Búsqueda global**: `SearchPage` busca en el catálogo local mientras se escribe, agrupando
+  Temas / Artistas / Álbumes / Canciones (con "Ver las N"); la barra del Inicio la abre al tocar.
+- Fuera de alcance por decisión del usuario: sincronización con cuenta (el login se retirará) y
+  pruebas en iOS.
+- Evidencia: `evidence/develop/31-cola.png`, `32-busqueda.png`, `33-descargas-administrar.png`,
+  `34-aviso-pista-rota.png`, `35-temporizador.png`.

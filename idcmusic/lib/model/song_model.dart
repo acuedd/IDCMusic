@@ -71,6 +71,11 @@ class SongModel with ChangeNotifier {
   final List<StreamSubscription> _subs = [];
   bool _disposed = false;
 
+  /// Avisos puntuales para la UI (p. ej. "se saltó una pista rota"), aparte
+  /// del estado: quien los escuche puede mostrar un snackbar.
+  final _notices = StreamController<String>.broadcast();
+  Stream<String> get notices => _notices.stream;
+
   // ---- estado del motor ---------------------------------------------------
 
   bool _isPlaying = false;
@@ -185,6 +190,86 @@ class SongModel with ChangeNotifier {
 
   void addSongs(List<Song> songs, BuildContext context) {
     _songs.addAll(songs);
+    notifyListeners();
+  }
+
+  /// Quita la pista [index] de la cola. Si es la que suena, pasa a la
+  /// siguiente reproducible (o se detiene si no queda ninguna).
+  Future<void> removeFromQueue(int index) async {
+    if (index < 0 || index >= _songs.length) return;
+    final removingCurrent = index == _currentSongIndex;
+    final removed = _songs.removeAt(index);
+    _failedIds.remove(_idOf(removed));
+    if (_songs.isEmpty) {
+      _currentSongIndex = 0;
+      _cancelLoadTimer();
+      await _guard(engine.stop);
+      _isPlaying = false;
+      _isBuffering = false;
+      _position = Duration.zero;
+      notifyListeners();
+      return;
+    }
+    if (removingCurrent) {
+      // La cola del motor pierde el índice: reabrimos en la pista que ocupa
+      // ahora ese lugar (la que seguía), o en la última si era la final.
+      final next = index < _songs.length ? index : _songs.length - 1;
+      await _openAt(next);
+      return;
+    }
+    if (index < _currentSongIndex) _currentSongIndex--;
+    notifyListeners();
+    await _guard(() => engine.removeAt(index));
+  }
+
+  /// Mueve la pista [from] a [to] (semántica de `ReorderableListView`, ya
+  /// corregido el desplazamiento al arrastrar hacia abajo).
+  Future<void> moveInQueue(int from, int to) async {
+    if (from < 0 || from >= _songs.length || to < 0 || to >= _songs.length || from == to) return;
+    final song = _songs.removeAt(from);
+    _songs.insert(to, song);
+    if (from == _currentSongIndex) {
+      _currentSongIndex = to;
+    } else if (from < _currentSongIndex && to >= _currentSongIndex) {
+      _currentSongIndex--;
+    } else if (from > _currentSongIndex && to <= _currentSongIndex) {
+      _currentSongIndex++;
+    }
+    notifyListeners();
+    await _guard(() => engine.move(from, to));
+  }
+
+  // ---- temporizador de apagado -------------------------------------------
+
+  /// Tiempo restante del temporizador de apagado, o `null` si no hay uno.
+  /// Es un `ValueNotifier` aparte para que el contador no redibuje todo.
+  final ValueNotifier<Duration?> sleepRemaining = ValueNotifier<Duration?>(null);
+  Timer? _sleepTicker;
+
+  bool get hasSleepTimer => sleepRemaining.value != null;
+
+  /// Pausa la reproducción cuando pase [duration].
+  void startSleepTimer(Duration duration) {
+    _sleepTicker?.cancel();
+    var left = duration;
+    sleepRemaining.value = left;
+    _sleepTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      left -= const Duration(seconds: 1);
+      if (left <= Duration.zero) {
+        cancelSleepTimer();
+        if (_isPlaying) pause();
+        _notices.add('Temporizador: reproducción pausada');
+        return;
+      }
+      sleepRemaining.value = left;
+    });
+    notifyListeners();
+  }
+
+  void cancelSleepTimer() {
+    _sleepTicker?.cancel();
+    _sleepTicker = null;
+    if (sleepRemaining.value != null) sleepRemaining.value = null;
     notifyListeners();
   }
 
@@ -351,6 +436,7 @@ class SongModel with ChangeNotifier {
     try {
       _error = 'No se pudo reproducir "$title" ($message). Pasando a la siguiente…';
       debugPrint('SongModel: $_error');
+      _notices.add('No se pudo reproducir "$title": $message. Saltando a la siguiente.');
       notifyListeners();
       await Future<void>.delayed(autoSkipDelay);
       if (_disposed) return;
@@ -486,6 +572,9 @@ class SongModel with ChangeNotifier {
   void dispose() {
     _disposed = true;
     _cancelLoadTimer();
+    _sleepTicker?.cancel();
+    sleepRemaining.dispose();
+    _notices.close();
     for (final s in _subs) {
       s.cancel();
     }

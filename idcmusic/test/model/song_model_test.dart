@@ -41,6 +41,10 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> setRepeat(RepeatMode m) async => calls.add('repeat:${m.name}');
   @override
+  Future<void> removeAt(int i) async => calls.add('removeAt:$i');
+  @override
+  Future<void> move(int from, int to) async => calls.add('move:$from:$to');
+  @override
   Future<void> dispose() async {
     await snaps.close();
     await errs.close();

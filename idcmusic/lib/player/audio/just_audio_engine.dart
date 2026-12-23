@@ -187,6 +187,19 @@ class JustAudioEngine implements AudioEngine {
   Future<void> setRepeat(RepeatMode mode) => _player.setLoopMode(_toLoop(mode));
 
   @override
+  Future<void> removeAt(int index) async {
+    if (index < 0 || index >= _player.audioSources.length) return;
+    await _player.removeAudioSourceAt(index);
+  }
+
+  @override
+  Future<void> move(int from, int to) async {
+    final n = _player.audioSources.length;
+    if (from < 0 || from >= n || to < 0 || to >= n || from == to) return;
+    await _player.moveAudioSource(from, to);
+  }
+
+  @override
   Future<void> dispose() async {
     await _errorSub?.cancel();
     await _errors.close();

@@ -131,16 +131,27 @@ class SongItem extends StatelessWidget{
               onPressed: () async{
                 await downloadModel.download(song);
               }, 
-              icon: downloadModel.isDownload(song)
-                ? Icon(
-                Icons.cloud_done,
-                color: Theme.of(context).colorScheme.secondary,
-                size: 20.0,
-                )
+              icon: downloadModel.isDownloading(song)
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      value: downloadModel.progressOf(song),
+                      color: Theme.of(context).colorScheme.secondary,
+                      backgroundColor: Theme.of(context).colorScheme.secondary.withAlpha(60),
+                    ),
+                  )
+                : downloadModel.isDownload(song)
+                    ? Icon(
+                        Icons.cloud_done,
+                        color: Theme.of(context).colorScheme.secondary,
+                        size: 20.0,
+                      )
                     : Icon(
-                Icons.cloud_download,
-                size: 20.0,
-                )
+                        Icons.cloud_download,
+                        size: 20.0,
+                      ),
             ),
         ],
       ),
