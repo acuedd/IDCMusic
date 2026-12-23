@@ -17,7 +17,8 @@ if (file("google-services.json").exists()) {
 
 android {
     namespace = "gt.com.acuedd.idcmusic"
-    compileSdk = flutter.compileSdkVersion
+    // Fijado explícito: Play exige API 36 para publicar/actualizar desde agosto 2026.
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -30,8 +31,8 @@ android {
         applicationId = "gt.com.acuedd.idcmusic"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        minSdk = 24
+        targetSdk = 36
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
