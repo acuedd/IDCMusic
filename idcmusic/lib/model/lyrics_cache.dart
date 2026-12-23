@@ -68,6 +68,17 @@ class LyricsCache {
     return entry is Map && hasLyrics(entry) ? entry : null;
   }
 
+  /// Texto de la letra (`first_annotation`) de cada canción guardada, por
+  /// `songid`. Para buscar dentro de las letras sin red.
+  Future<Map<String, String>> allTexts() async {
+    await _queue;
+    final all = await _readAll();
+    return {
+      for (final e in all.entries)
+        if (e.value is Map && hasLyrics(e.value as Map)) e.key: '${(e.value as Map)['first_annotation']}',
+    };
+  }
+
   /// Guarda [annotations] de [songId] solo si traen letra.
   Future<void> write(String songId, Map<dynamic, dynamic> annotations) {
     if (!hasLyrics(annotations)) return Future.value();

@@ -4,6 +4,10 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 ## [Sin publicar]
 * Ajustes › Reproducción muestra el estado de los controles de reproducción: si las notificaciones de Acaplayer o su categoría «Reproducción» están desactivadas avisa y un botón abre el ajuste exacto; si están activas, una guía explica dónde salen en el panel rápido, la pantalla de bloqueo y la Now Bar de Samsung. Al empezar a sonar música con los controles ocultos, la app lo avisa una vez con acceso directo para activarlos.
 * El permiso de notificaciones se vuelve a pedir mientras el sistema lo permita, en lugar de una sola vez.
+* Orden y filtros en las listas de canciones (temas, artistas, todas las canciones, Favoritas, Descargas y tus listas): ordena por título, artista o lo más reciente y muestra solo las descargadas o las favoritas. Cada pantalla recuerda el último orden.
+* Búsqueda más tolerante: encuentra la canción aunque escribas sin acentos o con un error («alelulla» encuentra «Aleluya»), agrupa canciones, artistas y álbumes, y con «Buscar en letras» busca también dentro de las letras guardadas en el teléfono, mostrando la línea que coincide.
+* Búsquedas recientes: al abrir el buscador aparecen tus últimas 10 búsquedas; puedes quitar cada una o borrar el historial.
+* Mis notas por canción: valoración de 1 a 5 estrellas, tono, la voz que cantas y una nota libre, desde el menú de la canción o el reproductor. Las estrellas se ven en las listas y las notas entran en el respaldo.
 
 ## [3.7.0] - 23 de diciembre de 2026
 * «Invítame un café»: en Ajustes › Apoya Acaplayer (y en Información) puedes colaborar con 1, 3 o 5 cafés como pago único por Google Play. No es una suscripción y no desbloquea nada; ayuda a pagar los servidores de la música. Tras colaborar aparece la insignia «Colaborador» en Información, y cada 30 días de uso Inicio muestra un recordatorio discreto que puedes cerrar.
