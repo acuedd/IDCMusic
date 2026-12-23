@@ -118,3 +118,38 @@ Descargas con una canción descargada, y reproducción en modo avión tras reini
 al mock). Google Sign-In, push, compartir, reseña y la build de iOS no se han probado en
 dispositivo. `fvm flutter analyze`: 0 errores (quedan avisos de imports sin uso y deprecaciones
 de `material.dart`).
+
+## 6. Fase 1 realizada (2026-12-23)
+
+Hecho en `feature/v0.1-from-develop`, verificado en el emulador contra el mock.
+
+- **Puerto `AudioEngine`** (`lib/player/audio/audio_engine.dart`): `EngineSnapshot`, `RepeatMode`,
+  `EngineFailure` y `LocalPathResolver`. `JustAudioEngine` lo implementa sobre just_audio +
+  just_audio_background: cola con `MediaItem` (notificación y pantalla de bloqueo con título,
+  autor y álbum), `AudioSource.file` cuando el resolutor devuelve ruta local, errores de
+  `errorStream` y del rechazo de `play()` traducidos a mensajes cortos (404, sin red, formato).
+  El `RepeatMode` propio choca con el que exporta `material.dart` en Flutter 3.50: se importa
+  material con `hide RepeatMode` donde se usa.
+- **`SongModel`** sigue siendo `ChangeNotifier` con provider (no se trajo el bloc: la UI de
+  develop consume `SongModel` en 12 archivos), pero absorbe la lógica del `AudioPlayerBloc`
+  de la rama vieja: guardia de generación, `_handlingFailure` contra errores duplicados,
+  `failedIds`/`currentFailed`, temporizador de carga de 12 s, salto automático tras 1,5 s de
+  aviso, `canGoNext`/`canGoPrevious` (fallidas no cuentan; anterior se habilita pasados 3 s;
+  con aleatorio o repetir todo basta otra pista), `next`/`previous`/`playAt` reabren la cola
+  si la actual falló, `playOrPause` reintenta la fallida. `setQueue(songs, localPathOf:)` es la
+  versión sin `BuildContext`; `setSongs(songs, context)` se mantiene. Las notificaciones no se
+  disparan por cada avance de posición: la barra de progreso escucha `snapshots`.
+- **UI**: `player_carousel.dart` deshabilita anterior/siguiente (gris claro) cuando no hay a
+  dónde ir, muestra spinner mientras carga, icono de reintentar si la pista falló y una fila
+  roja con el motivo y el botón "Saltar"; iconos de bucle por `RepeatMode`. `player_widget.dart`
+  ya no escucha `player.playingStream`. El placeholder de imagen apuntaba a un asset que no
+  existe en develop (`place_holder.jpg`); ahora usa `assets/icons/acamusic.png`.
+- **Tests**: `test/model/song_model_test.dart` con un `FakeEngine` (18 casos: carga, fallo
+  único, salto automático, error duplicado sin doble salto, apertura durante el aviso,
+  última pista fallida, reintento, `canGoNext`/`canGoPrevious`, previous sobre fallida,
+  cambio de cola olvida fallidas, sin notificaciones por posición). `fvm flutter test` en verde.
+
+Evidencia en `evidence/develop/05..08`: aviso rojo con "Saltar" al fallar la pista 404, salto
+automático a la siguiente, primera pista con Anterior en gris, última pista con Siguiente en
+gris. La canción descargada siguió sonando desde el archivo local (0 GET al mock) y
+`dumpsys media_session` muestra la sesión con título, autor y álbum.
