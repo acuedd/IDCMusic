@@ -7,7 +7,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Firebase (push y login con Google) solo se configura si el archivo de
+// Firebase (notificaciones push) solo se configura si el archivo de
 // Google Services está presente; así el proyecto compila sin él.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")

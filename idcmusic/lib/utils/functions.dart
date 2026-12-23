@@ -757,10 +757,6 @@ List<Song>  convertResponseToListSong(dynamic data){
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData sync_icon = IconData(59098,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
-  static const IconData login = IconData(58967,
-      fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
-  static const IconData logout = IconData(58970,
-      fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData reload1 = IconData(58902,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData message1 = IconData(59051,
@@ -790,8 +786,6 @@ List<Song>  convertResponseToListSong(dynamic data){
   static const IconData warning = IconData(59799,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData table = IconData(59800,
-      fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
-  static const IconData profile = IconData(59801,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData dashboard = IconData(59802,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
