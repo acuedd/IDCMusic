@@ -14,6 +14,9 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications (mensaje del día) usa APIs de java.time
+        // que en Android < 8 se resuelven con desugaring.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -75,4 +78,6 @@ flutter {
 dependencies {
     // Ajustes de notificaciones y estado de los controles de reproducción (MainActivity).
     implementation("androidx.core:core-ktx:1.15.0")
+    // Requerido por flutter_local_notifications (notificación del mensaje del día).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

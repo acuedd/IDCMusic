@@ -51,6 +51,9 @@ dependencies:
 
   # Apoyo (Google Play Billing)
   in_app_purchase: ^3.3.2
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
 
 dev_dependencies:
   flutter_test:
