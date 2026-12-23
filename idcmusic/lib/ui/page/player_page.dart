@@ -126,7 +126,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                           ? const SizedBox(
                               width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                           : downloadModel.isDownload(song)
-                              ? Icon(Icons.cloud_done, size: 25.0, color: accent)
+                              ? Icon(Icons.cloud_done, size: 25.0, color: AppPalette.successOf(context))
                               : Icon(Icons.cloud_download, size: 25.0, color: muted),
                     ),
                   IconButton(

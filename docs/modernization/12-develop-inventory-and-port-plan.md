@@ -316,3 +316,22 @@ Evidencia: `evidence/develop/26-mini-reproductor.png`.
 - No se añadió "Canciones populares" en artista: no hay conteo de reproducciones en el catálogo.
 - Evidencia: `evidence/develop/36-inicio-accesos.png`, `37-favoritas.png`, `38-listas.png`,
   `39-ajustes.png`, `40-inicio-claro.png`, `41-favoritas-claro.png`.
+
+## 15. Paleta de marca naranja (2026-12-24)
+
+Decisión del usuario: propuesta A. `AppPalette` deja el navy genérico y toma colores del logo:
+- **Oscuro**: carbón cálido `#17151A`, superficies `#201D23` / `#2A262E`, acento `#F26B1D`
+  (naranja de la clave) con `#FFA66B` para textos e iconos, verde `#7CB342` solo para
+  "descargado", texto `#F3EEE8`, gris `#A49C96`.
+- **Claro**: fondo crema `#FBF7F0` (el del logo), superficies blancas, acento `#E25A0E`, texto
+  `#1D1A1F`, grises cálidos; barra inferior blanca con el acento.
+- `ThemeModel`: el acento predeterminado es `AppPalette.brandSwatch` (un `MaterialColor` del
+  naranja). La preferencia pasa a `kThemeColorIndex2` (-1 = marca), de modo que quien tenía el
+  azul Material guardado ve la marca; los demás acentos de `Colors.primaries` siguen disponibles
+  en Ajustes, con el de marca primero.
+- Splash y `windowBackground` en `#17151A`; notificación de reproducción con el acento.
+- Ajustes: cada fila lleva un icono con su propio color sobre un círculo tenue (pedido del
+  usuario), y "Color de acento" marca el naranja.
+- Evidencia: `42-inicio-naranja.png`, `43-biblioteca-naranja.png`, `44-reproductor-naranja.png`,
+  `45-ajustes-naranja.png`, `46-ajustes-claro-naranja.png`, `47-inicio-claro-naranja.png`,
+  `48-biblioteca-claro-naranja.png`.

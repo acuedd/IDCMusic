@@ -91,8 +91,8 @@ class _TabNavigatorState extends State<Tabnavigator>{
       bottomNavigationBar: Container(
         padding: const EdgeInsets.only(top: 6.0, bottom: 2.0),
         decoration: BoxDecoration(
-          color: AppPalette.isDark(context) ? AppPalette.nav : Colors.white,
-          border: Border(top: BorderSide(color: AppPalette.isDark(context) ? AppPalette.divider : Colors.black12)),
+          color: AppPalette.isDark(context) ? AppPalette.nav : AppPalette.surfaceLight,
+          border: Border(top: BorderSide(color: AppPalette.isDark(context) ? AppPalette.divider : AppPalette.dividerLight)),
         ),
         child: BottomNavigationBar(
           type: BottomNavigationBarType.fixed,

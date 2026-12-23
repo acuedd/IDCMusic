@@ -7,7 +7,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class ThemeModel with ChangeNotifier {
-  static const kThemeColorIndex = 'kThemeColorIndex';
+  /// v2: -1 (o ausente) es el naranja de marca; 0.. indexa `Colors.primaries`.
+  static const kThemeColorIndex = 'kThemeColorIndex2';
   static const kThemeUserDarkMode = 'kThemeUserDarkMode';
   static const kFontIndex = 'kFontIndex';
 
@@ -20,10 +21,14 @@ class ThemeModel with ChangeNotifier {
 
   ThemeModel()
       : _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? true,
-        _themeColor = Colors.primaries[
-            (StorageManager.sharedPreferences.getInt(kThemeColorIndex) ?? 5)
-                .clamp(0, Colors.primaries.length - 1)],
+        _themeColor = _colorFromIndex(StorageManager.sharedPreferences.getInt(kThemeColorIndex) ?? -1),
         _fontIndex = StorageManager.sharedPreferences.getInt(kFontIndex) ?? 1;
+
+  static MaterialColor _colorFromIndex(int index) =>
+      index < 0 || index >= Colors.primaries.length ? AppPalette.brandSwatch : Colors.primaries[index];
+
+  /// Acentos disponibles en Ajustes: el de marca primero.
+  static List<MaterialColor> get accentChoices => [AppPalette.brandSwatch, ...Colors.primaries];
 
   int get fontIndex => _fontIndex;
   bool get userDarkMode => _userDarkMode;
@@ -75,13 +80,15 @@ class ThemeModel with ChangeNotifier {
     final brightness = isDark ? Brightness.dark : Brightness.light;
 
     final themeColor = _themeColor;
-    // En oscuro, el azul por defecto usa la paleta sobria del mockup; un color
-    // elegido por el usuario se respeta.
-    final defaultBlue = Colors.primaries.indexOf(themeColor) == 5;
-    final Color accentColor = isDark ? (defaultBlue ? AppPalette.accent : themeColor[700]!) : _themeColor;
-    final scaffoldBackgroundColor = isDark ? AppPalette.bg : Colors.white;
-    final onBackground = isDark ? AppPalette.text : Colors.black87;
-    final accentOn = isDark ? (defaultBlue ? AppPalette.accentOn : themeColor[200]!) : _themeColor;
+    // El naranja de marca usa la paleta de AppPalette; un color elegido por
+    // el usuario en Ajustes se respeta en ambos modos.
+    final brand = identical(themeColor, AppPalette.brandSwatch);
+    final Color accentColor = isDark
+        ? (brand ? AppPalette.accent : themeColor[700]!)
+        : (brand ? AppPalette.accentLight : themeColor);
+    final scaffoldBackgroundColor = isDark ? AppPalette.bg : AppPalette.bgLight;
+    final onBackground = isDark ? AppPalette.text : AppPalette.textLight;
+    final accentOn = isDark ? (brand ? AppPalette.accentOn : themeColor[200]!) : accentColor;
 
     final colorScheme = ColorScheme(
       brightness: brightness,
@@ -91,10 +98,10 @@ class ThemeModel with ChangeNotifier {
       onSecondary: Colors.white,
       error: Colors.red,
       onError: Colors.white,
-      surface: isDark ? AppPalette.surface : scaffoldBackgroundColor,
+      surface: isDark ? AppPalette.surface : AppPalette.surfaceLight,
       onSurface: onBackground,
       primaryContainer: themeColor,
-      secondaryContainer: isDark ? accentColor.withAlpha(72) : themeColor[100]!,
+      secondaryContainer: isDark ? accentColor.withAlpha(72) : (brand ? AppPalette.brandSwatch[50]! : themeColor[100]!),
       onSecondaryContainer: accentOn,
     );
 
@@ -112,9 +119,9 @@ class ThemeModel with ChangeNotifier {
       textTheme: themeData.textTheme.copyWith(
         titleMedium: themeData.textTheme.titleMedium?.copyWith(textBaseline: TextBaseline.alphabetic),
       ),
-      cardColor: isDark ? AppPalette.surface2 : Colors.grey.shade100,
-      dividerColor: isDark ? AppPalette.divider : Colors.grey.shade300,
-      hintColor: isDark ? AppPalette.muted : themeData.hintColor.withAlpha(90),
+      cardColor: isDark ? AppPalette.surface2 : AppPalette.surfaceLight,
+      dividerColor: isDark ? AppPalette.divider : AppPalette.dividerLight,
+      hintColor: isDark ? AppPalette.muted : AppPalette.mutedLight,
       iconTheme: themeData.iconTheme.copyWith(color: isDark ? AppPalette.muted : null),
       chipTheme: themeData.chipTheme.copyWith(
         pressElevation: 0,
@@ -123,19 +130,19 @@ class ThemeModel with ChangeNotifier {
         secondaryLabelStyle: themeData.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13, color: onBackground),
         backgroundColor: Colors.transparent,
         selectedColor: accentColor.withAlpha(isDark ? 115 : 50),
-        side: BorderSide(color: isDark ? AppPalette.outline : Colors.grey.shade400),
+        side: BorderSide(color: isDark ? AppPalette.outline : AppPalette.dividerLight),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         showCheckmark: true,
         checkmarkColor: accentOn,
       ),
       tabBarTheme: themeData.tabBarTheme.copyWith(
         labelColor: accentOn,
-        unselectedLabelColor: isDark ? AppPalette.muted : Colors.grey.shade600,
+        unselectedLabelColor: isDark ? AppPalette.muted : AppPalette.mutedLight,
         indicatorColor: accentOn,
-        dividerColor: isDark ? AppPalette.divider : Colors.grey.shade300,
+        dividerColor: isDark ? AppPalette.divider : AppPalette.dividerLight,
       ),
       bottomAppBarTheme: themeData.bottomAppBarTheme.copyWith(
-        color: isDark ? AppPalette.mini : Colors.grey.shade100,
+        color: isDark ? AppPalette.mini : AppPalette.surfaceLight,
         elevation: 0,
       ),
       filledButtonTheme: FilledButtonThemeData(

@@ -145,7 +145,7 @@ class SongItem extends StatelessWidget{
                 : downloadModel.isDownload(song)
                     ? Icon(
                         Icons.cloud_done,
-                        color: Theme.of(context).colorScheme.secondary,
+                        color: AppPalette.successOf(context),
                         size: 20.0,
                       )
                     : Icon(
