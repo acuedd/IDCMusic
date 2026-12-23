@@ -8,6 +8,8 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * Historial de escucha en el teléfono: la tarjeta «Recientes» de Inicio ahora muestra lo que escuchaste (lista «Escuchado recientemente») y aparece la sección «Tus más escuchadas» cuando ya repites canciones. Nada se envía al servidor.
 * La tarjeta que mostraba lo último publicado en el catálogo se llama ahora «Nuevas».
 * Ajustes › Reproducción: opción «Borrar historial de escucha», con confirmación.
+* Comparte una lista completa con un enlace (acaplayer.info/s/…): quien lo abre con la app ve las canciones encontradas en el catálogo y la importa con un toque. Hasta 200 canciones por enlace.
+* Respaldo de favoritas y listas: en Ajustes > Datos exporta un archivo para guardarlo donde quieras y luego impórtalo en otro teléfono, combinándolo con lo que ya tienes o reemplazándolo.
 
 ## [3.6.1] - 23 de diciembre de 2026
 * La app pide una vez el permiso de notificaciones en Android 13+ para que los controles de reproducción aparezcan también en teléfonos Samsung.

@@ -104,4 +104,15 @@ void main() {
     expect(m.playlists, isEmpty);
     expect(jsonDecode((await stored())!), isEmpty);
   });
+
+  test('createUnique no repite el nombre y replaceAll restaura todo', () async {
+    final m = PlaylistsModel();
+    await m.create('Culto');
+    final dup = await m.createUnique('Culto', songs: songs);
+    expect(dup!.name, 'Culto (2)');
+    expect(dup.songs.length, 3);
+    await m.replaceAll([dup]);
+    expect(m.playlists.map((p) => p.name), ['Culto (2)']);
+    expect((jsonDecode((await stored())!) as List).length, 1);
+  });
 }
