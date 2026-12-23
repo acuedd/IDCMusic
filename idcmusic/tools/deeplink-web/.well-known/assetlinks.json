@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "gt.com.acuedd.idcmusic",
+      "sha256_cert_fingerprints": [
+        "E0:68:05:02:B1:D8:84:63:AD:A8:80:9E:56:9D:F9:CF:3D:79:8C:C1:02:7A:B9:A3:3D:25:8A:67:7C:D0:4D:37",
+        "REEMPLAZAR_POR_LA_HUELLA_SHA256_DE_PLAY_APP_SIGNING"
+      ]
+    }
+  }
+]

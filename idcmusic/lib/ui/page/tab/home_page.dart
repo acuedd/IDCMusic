@@ -23,13 +23,14 @@ import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/utils/app_version.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
 import 'package:in_app_review/in_app_review.dart';
+import 'package:in_app_update/in_app_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Inicio: todo se deriva del catálogo cargado por [HomeModel], sin pedir
 /// nada extra al backend. Secciones: accesos rápidos, mixes diarios, temas,
@@ -56,38 +57,62 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
     Future.delayed(Duration.zero, _checkVersion);
   }
 
+  /// Aviso de actualización. En Android la fuente es Play (in-app updates):
+  /// solo avisa si Play tiene una versión más nueva instalable. Si la app no
+  /// viene de Play (APK suelto, emulador), se consulta el backend y se avisa
+  /// solo cuando informa una versión mayor que la instalada. Una respuesta
+  /// "versión desconocida" del backend ya no se interpreta como "actualiza".
   Future<void> _checkVersion() async {
     final packageInfo = await PackageInfo.fromPlatform();
     final version = packageInfo.version;
     final packageName = packageInfo.packageName;
     final appName = packageInfo.appName;
     final os = Platform.operatingSystem;
-    final prefs = await SharedPreferences.getInstance();
-    // Primera vez que arranca la app.
-    if (prefs.getBool('register_seen') == null) prefs.setBool('register_seen', false);
-    if (prefs.getString('register_date') == null) {
-      prefs.setString('register_date', DateTime.now().toIso8601String());
+
+    void askUpdate(Future<void> Function() update) {
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (context) => PresentationDialog.goStore(context, update, "Actualizar", appName, false),
+      );
     }
 
-    BaseRepository.getLastVersionApp(os, packageName, version: version).then((value) {
-      if (!mounted) return;
-      void askUpdate() => showDialog(
-            context: context,
-            builder: (context) => PresentationDialog.goStore(
-                context, () => InAppReview.instance.openStoreListing(appStoreId: Url.appStoreID), "Actualizar", appName, false),
-          );
-      if (value["valido"] != null && value["valido"] == 1) {
-        if (version != value["version"]) {
-          final datecheck = DateTime.parse(prefs.getString('register_date') ?? DateTime.now().toIso8601String());
-          if (DateTime.now().difference(datecheck).inDays >= 7) askUpdate();
+    Future<void> openStore() => InAppReview.instance.openStoreListing(appStoreId: Url.appStoreID);
+
+    if (Platform.isAndroid) {
+      try {
+        final info = await InAppUpdate.checkForUpdate();
+        if (!mounted) return;
+        if (info.updateAvailability == UpdateAvailability.updateAvailable) {
+          askUpdate(() async {
+            try {
+              if (info.immediateUpdateAllowed) {
+                await InAppUpdate.performImmediateUpdate();
+              } else {
+                await openStore();
+              }
+            } catch (e) {
+              debugPrint('in-app update: $e');
+              await openStore();
+            }
+          });
         }
-      } else {
-        askUpdate();
+        return; // Play respondió: es la fuente de verdad.
+      } catch (e) {
+        debugPrint('in-app update no disponible (¿instalación fuera de Play?): $e');
       }
-    }).catchError((Object e) {
+    }
+
+    try {
+      final value = await BaseRepository.getLastVersionApp(os, packageName, version: version);
+      if (!mounted) return;
+      if (value["valido"] == 1 && AppVersion.isNewer('${value["version"]}', version)) {
+        askUpdate(openStore);
+      }
+    } catch (e) {
       // Sin red no hay comprobación de versión; no es un error para el usuario.
       debugPrint('versionApp no disponible: $e');
-    });
+    }
   }
 
   @override
