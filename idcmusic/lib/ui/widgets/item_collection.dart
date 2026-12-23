@@ -2,6 +2,7 @@
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/ui/page/album_page.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
+import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart';
 
@@ -38,7 +39,7 @@ class itemCollection extends StatelessWidget{
       }      
     }
 
-    final albumImage = Utils.image(album.path_image, width: screenAspectRatio, height: screenAspectRatio, fit: BoxFit.cover);
+    final albumImage = CoverArt(imageUrl: album.path_image, label: album.name_collection ?? '', seed: album.id, size: screenAspectRatio, radius: 20);
     
     return InkWell(
       onTap: () => {
