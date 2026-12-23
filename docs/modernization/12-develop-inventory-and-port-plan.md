@@ -83,3 +83,38 @@ artistas, búsqueda y daily mixes existentes, y dónde encajan Biblioteca y Desc
 Pendientes que dependen del usuario: `google-services.json` para compilar Android con
 Firebase; confirmar si Firebase/Google login siguen vigentes o se retiran; acceso al backend
 real sin el anti-bot para la prueba final.
+
+## 5. Fase 0 realizada (2026-12-23)
+
+Hecho en `feature/v0.1-from-develop`, verificado en el emulador Android contra el mock
+(`--dart-define=API_BASE=http://10.0.2.2:8787`):
+
+- Toolchain: Flutter 3.50.4 (fvm), Dart 3.14, null safety en los 77 archivos, AGP 9 / Gradle 9,
+  compileSdk de Flutter, iOS 13 mínimo. Firebase se aplica en Gradle solo si existe
+  `android/app/google-services.json`; sin él la app compila y arranca, y push y login quedan
+  desactivados con un aviso en el log.
+- Dependencias según la tabla 3. `localstorage` se retiró: favoritas y descargas pasan a
+  `SharedPreferences` como JSON y la primera vez se migra el archivo que escribía `localstorage`
+  en documentos de la app (`StorageManager.readList`).
+- Motor de audio: `SongModel` sobre `just_audio` + `just_audio_background` (notificación y
+  pantalla de bloqueo), con `AudioSource.file` cuando la canción está descargada. Las pistas
+  que no cargan se saltan y se muestra el motivo bajo la barra de progreso. Esto adelanta la
+  parte mínima de la fase 1; el `AudioPlayerBloc` con guardia de generación y los botones
+  anterior/siguiente bloqueados siguen pendientes.
+- Descargas: sin permiso de almacenamiento (los archivos van a documentos de la app, mismo
+  nombre `<songid>` que antes), con indicador de progreso en el botón y reconciliación con el
+  disco al arrancar.
+- Cambios de comportamiento forzados por la migración: barra inferior Material en lugar de
+  `bubble_bottom_bar` (sin animación de burbuja); compartir con `share_plus`; reseña con
+  `in_app_review`; enlaces con `url_launcher`; `device_id` enviado al backend pasa de
+  `androidId` (ya no existe) a `Build.id`; `register_date` nulo cae a hoy; la comprobación de
+  versión ya no revienta sin red; "Para ti" ya no falla con menos de 5 canciones; imágenes sin
+  ruta usan el placeholder en vez de pedir la raíz del servidor.
+- Mock: parsea parámetros en query string y cuerpo, y responde `authors`, `versionApp`,
+  `registerUser`/`login`/`login_uid`, `checkUpDateFavoriteList` y `getAnnotations`.
+
+Evidencia en `evidence/develop/`: Inicio con mixes y 4 pestañas, reproductor, pestaña
+Descargas con una canción descargada, y reproducción en modo avión tras reinicio (0 peticiones
+al mock). Google Sign-In, push, compartir, reseña y la build de iOS no se han probado en
+dispositivo. `fvm flutter analyze`: 0 errores (quedan avisos de imports sin uso y deprecaciones
+de `material.dart`).

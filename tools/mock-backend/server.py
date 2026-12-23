@@ -16,7 +16,7 @@ import re
 import sys
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8787
@@ -27,7 +27,7 @@ def load_ops():
     ops = {}
     try:
         text = open(src, encoding="utf-8").read()
-        for name, uuid in re.findall(r'"(songs|collections)":\s*"([0-9a-f-]+)"', text):
+        for name, uuid in re.findall(r'"([A-Za-z_]+)":\s*"([0-9a-f-]{36})"', text):
             ops[uuid] = name
     except OSError:
         pass
@@ -35,6 +35,17 @@ def load_ops():
 
 
 OPS = load_ops()
+
+AUTHORS = [
+    {"id": 1, "nickname": "coro-idc", "fullname": "Coro IDC", "firstname": "Coro", "lastname": "IDC",
+     "path_image": "media/cover.png", "biography_author": "Coro de la Iglesia de Cristo."},
+    {"id": 2, "nickname": "invitados", "fullname": "Invitados", "firstname": "", "lastname": "",
+     "path_image": "", "biography_author": ""},
+    {"id": 9, "nickname": "tic", "fullname": "Tic por segundo", "firstname": "Tic", "lastname": "Segundo",
+     "path_image": "media/cover.png", "biography_author": "Pistas sintéticas para pruebas del reproductor."},
+]
+
+ANNOTATION = "## Letra\n\nSublime gracia del Señor\nque a un infeliz salvó;\n\nFui ciego mas hoy miro yo,\nperdido y Él me halló."
 
 COLLECTIONS = [
     {"id": 9, "name_collection": "Pistas de prueba", "release_date": "2026-12-22",
@@ -50,34 +61,49 @@ COLLECTIONS = [
 SONGS = [
     # Pistas sintéticas: tono base + tic cada segundo (doble en múltiplos de 10).
     {"id_resource": 901, "title_resource": "Prueba 20 s · 220 Hz", "fullname": "Tic por segundo",
-     "name_collection": "Pistas de prueba", "id_collection": 9, "path": "media/test_20s_220hz.m4a",
+     "name_collection": "Pistas de prueba", "id_collection": 9, "id_author": 9, "path": "media/test_20s_220hz.m4a",
      "path_image": "media/cover.png", "duration": "0:20", "sourcetype": "m4a", "active": "Y", "tags": []},
     {"id_resource": 905, "title_resource": "Prueba rota (404)", "fullname": "Tic por segundo",
-     "name_collection": "Pistas de prueba", "id_collection": 9, "path": "media/no_existe.m4a",
+     "name_collection": "Pistas de prueba", "id_collection": 9, "id_author": 9, "path": "media/no_existe.m4a",
      "path_image": "media/cover.png", "duration": "0:10", "sourcetype": "m4a", "active": "Y", "tags": []},
     {"id_resource": 902, "title_resource": "Prueba 45 s · 330 Hz", "fullname": "Tic por segundo",
-     "name_collection": "Pistas de prueba", "id_collection": 9, "path": "media/test_45s_330hz.m4a",
+     "name_collection": "Pistas de prueba", "id_collection": 9, "id_author": 9, "path": "media/test_45s_330hz.m4a",
      "path_image": "media/cover.png", "duration": "0:45", "sourcetype": "m4a", "active": "Y", "tags": []},
     {"id_resource": 903, "title_resource": "Prueba 90 s · 440 Hz", "fullname": "Tic por segundo",
-     "name_collection": "Pistas de prueba", "id_collection": 9, "path": "media/test_90s_440hz.m4a",
+     "name_collection": "Pistas de prueba", "id_collection": 9, "id_author": 9, "path": "media/test_90s_440hz.m4a",
      "path_image": "media/cover.png", "duration": "1:30", "sourcetype": "m4a", "active": "Y", "tags": []},
     {"id_resource": 101, "title_resource": "Sublime gracia", "fullname": "Coro IDC",
-     "name_collection": "Himnos Vol. 1", "id_collection": 1, "path": "media/country.mp3",
+     "name_collection": "Himnos Vol. 1", "id_collection": 1, "id_author": 1, "path": "media/country.mp3",
      "path_image": "media/cover.png", "duration": "0:30", "sourcetype": "mp3", "active": "Y",
      "tags": [{"id_tag": 1, "name_tag": "himno"}]},
     {"id_resource": 102, "title_resource": "Cuán grande es Él", "fullname": "Coro IDC",
-     "name_collection": "Himnos Vol. 1", "id_collection": 1, "path": "media/country_2.mp3",
+     "name_collection": "Himnos Vol. 1", "id_collection": 1, "id_author": 1, "path": "media/country_2.mp3",
      "path_image": "media/cover.png", "duration": "0:30", "sourcetype": "mp3", "active": "Y",
      "tags": []},
     {"id_resource": 201, "title_resource": "Alabaré", "fullname": "Coro IDC",
-     "name_collection": "Alabanzas", "id_collection": 2, "path": "media/country.mp3",
+     "name_collection": "Alabanzas", "id_collection": 2, "id_author": 1, "path": "media/country.mp3",
      "path_image": "", "duration": "0:30", "sourcetype": "mp3", "active": "Y",
      "tags": None},
     {"id_resource": 202, "title_resource": "Pista rota (404)", "fullname": "Coro IDC",
-     "name_collection": "Alabanzas", "id_collection": 2, "path": "media/missing.mp3",
+     "name_collection": "Alabanzas", "id_collection": 2, "id_author": 1, "path": "media/missing.mp3",
      "path_image": "media/cover.png", "duration": "0:30", "sourcetype": "mp3", "active": "Y",
      "tags": []},
 ]
+
+
+def _page(items, form):
+    """random_sort / limit_from / limit_to como en el backend real."""
+    import random
+    out = list(items)
+    if form.get("random_sort") == "true":
+        random.Random(len(out)).shuffle(out)
+    try:
+        lo = int(form.get("limit_from", 0))
+        hi = int(form["limit_to"]) if "limit_to" in form else None
+        out = out[lo:hi] if hi is not None else out[lo:]
+    except ValueError:
+        pass
+    return out
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -98,8 +124,18 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if not self.path.startswith("/webservice.php"):
             return self._send(404, '{"valido":0,"razon":"ruta"}')
+        # La app manda los parámetros en la query string (Dio queryParameters)
+        # o en el cuerpo (form); se aceptan ambos.
         n = int(self.headers.get("Content-Length") or 0)
-        form = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode()).items()}
+        form = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+        body = self.rfile.read(n).decode() if n else ""
+        if body.startswith("{"):
+            try:
+                form.update({k: str(v) for k, v in json.loads(body).items()})
+            except ValueError:
+                pass
+        else:
+            form.update({k: v[0] for k, v in parse_qs(body).items()})
         self.log_message("POST webservice.php %s", json.dumps(form, ensure_ascii=False))
 
         fail = form.get("__fail")
@@ -118,20 +154,46 @@ class Handler(SimpleHTTPRequestHandler):
             op = "collections" if any(k in form for k in ("releaseDate", "lowerReleaseDate")) \
                 or form.get("f") == "json" and "active" not in form else "songs"
 
+        if op == "authors":
+            items = AUTHORS
+            q = form.get("nameCollection") or form.get("nameAuthor")
+            if q:
+                items = [a for a in items if q.lower() in a["fullname"].lower()]
+            return self._send(200, json.dumps({"valido": 1, "razon": "", "detailAuthors": _page(items, form)}))
+        if op == "versionApp":
+            # Misma versión que manda la app => no hay diálogo de actualización.
+            return self._send(200, json.dumps({"valido": 1, "razon": "", "version": form.get("versionapp", "0")}))
+        if op in ("registerUser", "login", "login_uid"):
+            return self._send(200, json.dumps({"valido": 1, "razon": "", "userid": "42", "udid": "mock-token"}))
+        if op == "checkUpDateFavoriteList":
+            return self._send(200, json.dumps({"valido": 1, "razon": "", "needUpdate": False}))
+        if op == "getAnnotations":
+            rid = form.get("id-resource", "")
+            if rid in ("101", "901"):
+                return self._send(200, json.dumps({"valido": 1, "razon": "", "first_annotation": ANNOTATION}))
+            return self._send(200, json.dumps({"valido": 0, "razon": "Sin anotaciones"}))
+
         if op == "collections":
             items = COLLECTIONS
             q = form.get("nameCollection")
             if q:
                 items = [c for c in items if q.lower() in c["name_collection"].lower()]
-            return self._send(200, json.dumps({"valido": 1, "razon": "", "detailCollections": items}))
+            return self._send(200, json.dumps({"valido": 1, "razon": "", "detailCollections": _page(items, form)}))
 
         items = SONGS
         if "idCollection" in form:
             items = [s for s in items if str(s["id_collection"]) == form["idCollection"]]
+        if "id_author" in form:
+            items = [s for s in items if str(s.get("id_author")) == form["id_author"]]
+        q = form.get("nameAuthor")
+        if q:
+            items = [s for s in items if q.lower() in s["fullname"].lower()]
         q = form.get("titleResource")
         if q:
             items = [s for s in items if q.lower() in s["title_resource"].lower()]
-        return self._send(200, json.dumps({"valido": 1, "razon": "", "resources": items}))
+        if form.get("recently") == "Y":
+            items = items[:3]
+        return self._send(200, json.dumps({"valido": 1, "razon": "", "resources": _page(items, form)}))
 
 
 if __name__ == "__main__":
