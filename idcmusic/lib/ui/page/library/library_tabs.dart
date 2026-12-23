@@ -10,6 +10,7 @@ import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -29,7 +30,8 @@ Widget _search(String hint, ValueChanged<String> onChanged) => Padding(
           hintText: hint,
           prefixIcon: const Icon(Icons.search),
           isDense: true,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+          filled: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
         ),
       ),
     );
@@ -37,7 +39,7 @@ Widget _search(String hint, ValueChanged<String> onChanged) => Padding(
 Widget _header(BuildContext context, String text) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Row(children: [
-        Text(text, style: GetTextStyle.S(context)?.copyWith(color: Colors.grey)),
+        Text(text.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppPalette.mutedOf(context))),
         const SizedBox(width: 12),
         const Expanded(child: Divider(height: 1)),
       ]),
@@ -306,7 +308,7 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.cloud_download_outlined, size: 48, color: Colors.grey),
+            Icon(Icons.cloud_download_outlined, size: 48, color: AppPalette.mutedOf(context)),
             const SizedBox(height: 12),
             Text('No tienes descargas', style: GetTextStyle.L(context)),
             const SizedBox(height: 6),

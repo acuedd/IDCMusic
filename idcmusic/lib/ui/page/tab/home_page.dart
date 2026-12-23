@@ -16,13 +16,13 @@ import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/welcome_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
-import 'package:church_of_christ/ui/widgets/dailymix_widget.dart';
 import 'package:church_of_christ/ui/widgets/dialog_presentation.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/recently_songs.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
 import 'package:in_app_review/in_app_review.dart';
@@ -135,16 +135,16 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_greeting, style: GetTextStyle.S(context)),
-                    Text('IDC Music', style: GetTextStyle.XL(context)),
+                    Text(_greeting, style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+                    Text('Acaplayer', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
                   ],
                 ),
               ),
               IconButton(
                 tooltip: 'Acerca de la app',
                 icon: const Icon(Icons.help_outline),
-                color: accent,
-                iconSize: 28,
+                color: AppPalette.mutedOf(context),
+                iconSize: 26,
                 onPressed: () => Navigator.push(context, SlideTopRouteBuilder(const WelcomeScreen(popRoute: true))),
               ),
             ],
@@ -152,7 +152,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
           const SizedBox(height: 6),
           Container(
             margin: const EdgeInsets.only(right: 10),
-            decoration: BoxDecoration(color: accent.withAlpha(50), borderRadius: BorderRadius.circular(30.0)),
+            decoration: BoxDecoration(color: accent.withAlpha(AppPalette.isDark(context) ? 56 : 50), borderRadius: BorderRadius.circular(23.0)),
             child: TextField(
               style: const TextStyle(fontSize: 15.0),
               controller: _inputController,
@@ -162,12 +162,13 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
                   Navigator.push(context, MaterialPageRoute(builder: (_) => SearchPage(input: value.trim())));
                 }
               },
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                prefixIcon: Icon(Icons.search, color: Colors.grey),
+                prefixIcon: Icon(Icons.search),
                 hintText: 'Buscar canción, artista, álbum o tema',
+                hintStyle: TextStyle(color: AppPalette.mutedOf(context), fontSize: 14),
               ),
             ),
           ),
@@ -199,8 +200,6 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
         children: <Widget>[
           const SizedBox(height: 8),
           _QuickAccess(catalog: catalog),
-          const SizedBox(height: 16),
-          DailyMixes(mixes: catalog.dailyMixes()),
           if (themes.isNotEmpty) ...[
             _SectionTitle(title: 'Temas'),
             Padding(
@@ -248,11 +247,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
               child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.secondary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-                  minimumSize: const Size.fromHeight(44),
-                ),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
                 onPressed: () => LibraryPage.open(context, initialTab: 2),
                 child: Text('Ver las ${catalog.songs.length} canciones'),
               ),
@@ -275,11 +270,11 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(title, style: GetTextStyle.XL(context)),
+          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           if (subtitle != null) ...[
             const SizedBox(width: 10),
             Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(subtitle!, style: GetTextStyle.S(context))),
@@ -290,7 +285,7 @@ class _SectionTitle extends StatelessWidget {
               onTap: onAction,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 2),
-                child: Text(action!, style: GetTextStyle.M(context)),
+                child: Text(action!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppPalette.accentOnOf(context))),
               ),
             ),
         ],
@@ -349,10 +344,10 @@ class _QuickCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.secondary;
+    final accent = AppPalette.accentOnOf(context);
     return Expanded(
       child: Material(
-        color: accent.withAlpha(28),
+        color: AppPalette.surface2Of(context),
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -364,8 +359,8 @@ class _QuickCard extends StatelessWidget {
               children: [
                 Icon(icon, color: accent, size: 22),
                 const SizedBox(height: 6),
-                Text(title, style: GetTextStyle.M(context), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(subtitle, style: GetTextStyle.S(context), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(subtitle, style: TextStyle(fontSize: 11, color: AppPalette.mutedOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
               ],
             ),
           ),

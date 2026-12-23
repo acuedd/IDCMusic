@@ -191,6 +191,10 @@ class _Actions extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
+              ),
               onPressed: () => SongListPage.play(context, songs, shuffle: true),
               icon: const Icon(Icons.shuffle),
               label: const Text('Aleatorio'),
