@@ -181,6 +181,8 @@ class SongModel with ChangeNotifier {
       final ms = prefs.getInt(kLastQueuePosition) ?? 0;
       setQueue(songs, localPathOf: localPathOf);
       _currentSongIndex = index;
+      // No es una elección del usuario: `_restoredPending` ya protege el índice.
+      _pendingIndex = null;
       _pendingSeek = ms > 0 ? Duration(milliseconds: ms) : null;
       _position = _pendingSeek ?? Duration.zero;
       final durMs = prefs.getInt(kLastQueueDuration) ?? 0;
@@ -376,6 +378,12 @@ class SongModel with ChangeNotifier {
   bool get hasSongs => _songs.isNotEmpty;
 
   int _currentSongIndex = 0;
+
+  /// Pista que el usuario eligió y que todavía no se ha abierto en el motor.
+  /// Mientras exista, las instantáneas del motor (que siguen describiendo la
+  /// pista anterior) no pueden pisar el índice: si lo hicieran, `open()`
+  /// volvería a reproducir la canción que ya sonaba.
+  int? _pendingIndex;
   int get currentSongIndex => _currentSongIndex;
   int get songNumber => _currentSongIndex + 1;
   Song get currentSong => _songs[_currentSongIndex];
@@ -414,6 +422,7 @@ class SongModel with ChangeNotifier {
 
   void setCurrentIndex(int index) {
     _currentSongIndex = index;
+    _pendingIndex = index;
     _saveIndex();
     notifyListeners();
   }
@@ -428,7 +437,11 @@ class SongModel with ChangeNotifier {
   /// Fija la cola sin abrirla. Si es la misma cola, se conservan las pistas
   /// marcadas como fallidas; si cambia, se olvidan.
   void setQueue(List<Song> songs, {LocalPathResolver? localPathOf}) {
-    if (!_sameQueue(_songs, songs)) _failedIds.clear();
+    if (!_sameQueue(_songs, songs)) {
+      _failedIds.clear();
+      // El motor aún tiene la cola anterior: su índice ya no describe esta.
+      _pendingIndex = _currentSongIndex;
+    }
     _songs = List.of(songs);
     _localPathOf = localPathOf ?? _localPathOf;
     if (_currentSongIndex >= _songs.length) _currentSongIndex = 0;
@@ -645,6 +658,7 @@ class SongModel with ChangeNotifier {
     _generation++;
     final gen = _generation;
     _currentSongIndex = index.clamp(0, _songs.length - 1);
+    _pendingIndex = _currentSongIndex;
     // Primera apertura de una sesión restaurada: retoma donde se quedó.
     final initial = _restoredPending ? _pendingSeek : null;
     _restoredPending = false;
@@ -661,12 +675,14 @@ class SongModel with ChangeNotifier {
       await engine.setQueue(_songs,
           startIndex: _currentSongIndex, localPathOf: _localPathOf, initialPosition: initial);
       if (gen != _generation) return; // llegó otra apertura mientras tanto
+      _pendingIndex = null; // desde aquí el motor ya describe esta pista
       if (_speed != 1.0) await _guard(() => engine.setSpeed(_speed));
       if (gen != _generation) return;
       _startPlayback();
     } catch (_) {
       // El motor ya emitió el error por su stream; aquí solo garantizamos
       // que el estado no quede "cargando".
+      if (gen == _generation) _pendingIndex = null;
       if (gen == _generation && _isBuffering && !_handlingFailure) {
         _onEngineFailed('no se pudo cargar');
       }
@@ -677,7 +693,7 @@ class SongModel with ChangeNotifier {
   /// usuario pide explícitamente una pista que había fallado, se reintenta.
   Future<void> open({int? startIndex}) async {
     if (_songs.isEmpty) return;
-    final index = (startIndex ?? _currentSongIndex).clamp(0, _songs.length - 1);
+    final index = (startIndex ?? _pendingIndex ?? _currentSongIndex).clamp(0, _songs.length - 1);
     _failedIds.remove(_idOf(_songs[index]));
     await _openAt(index);
   }
@@ -688,7 +704,8 @@ class SongModel with ChangeNotifier {
     // Con una sesión restaurada sin abrir, el motor está vacío: lo que mande
     // no describe la cola que se muestra.
     if (_songs.isEmpty || _restoredPending) return;
-    final index = s.currentIndex ?? _currentSongIndex;
+    // Con una elección pendiente, el índice del motor es el de la pista vieja.
+    final index = _pendingIndex != null ? _currentSongIndex : (s.currentIndex ?? _currentSongIndex);
     final stillLoading = s.isBuffering && s.position == Duration.zero;
     if (stillLoading) {
       _armLoadTimer(index);
@@ -865,9 +882,11 @@ class SongModel with ChangeNotifier {
       return;
     }
     _currentSongIndex = index;
+    _pendingIndex = index;
     notifyListeners();
     await _guard(() async {
       await engine.seekToIndex(index);
+      _pendingIndex = null;
       _startPlayback();
     });
   }
