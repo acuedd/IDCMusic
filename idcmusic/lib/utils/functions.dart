@@ -37,7 +37,7 @@ class Utils {
               height: height,
               width: width,
               fit: fit,
-              errorBuilder: (_, __, ___) => Image.asset('assets/images/place_holder.jpg',
+              errorBuilder: (_, __, ___) => Image.asset('assets/icons/acamusic.png',
                   height: height, width: width, fit: fit));
           }          
         }
@@ -45,11 +45,11 @@ class Utils {
           return Image.asset(src, height: height, width: width, fit: fit);
         }
       }else{
-        return Image.asset('assets/images/place_holder.jpg');
+        return Image.asset('assets/icons/acamusic.png');
       }
 
     }catch(e){
-      return Image.asset('assets/images/place_holder.jpg');
+      return Image.asset('assets/icons/acamusic.png');
     }
   }
 
