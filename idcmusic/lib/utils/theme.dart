@@ -15,7 +15,7 @@ final appThemeData = {
   AppTheme.darkTheme: buildDarkTheme(),
 };
 
-ThemeData buildLightTheme([Color color]) {
+ThemeData buildLightTheme([Color? color]) {
   final ColorScheme colorScheme = const ColorScheme.light().copyWith(
     primary: primaryColor,
     secondary: secondaryColor,
@@ -28,19 +28,20 @@ ThemeData buildLightTheme([Color color]) {
 
   final ThemeData base = ThemeData(
     brightness: Brightness.light,
-    accentColorBrightness: Brightness.dark,  
-    colorScheme: colorScheme,
+    colorScheme: colorScheme.copyWith(
+      secondary: myCustomAccentColor,
+      surface: Colors.white,
+      error: const Color(0xFFB00020),
+    ),
     primaryColor: primaryColor,
-    buttonColor: primaryColor,
     indicatorColor: Colors.white,
-    toggleableActiveColor: secondaryColor,
+    checkboxTheme: CheckboxThemeData(fillColor: _selectedSecondary()),
+    switchTheme: _switchTheme(),
+    radioTheme: _radioTheme(),
     splashColor: Colors.white24,
     splashFactory: InkRipple.splashFactory,
-    accentColor: myCustomAccentColor,
     canvasColor: Colors.white,
     scaffoldBackgroundColor: Colors.white,
-    backgroundColor: Colors.white,
-    errorColor: const Color(0xFFB00020),
     buttonTheme: ButtonThemeData(
       colorScheme: colorScheme,
       textTheme: ButtonTextTheme.primary,
@@ -49,7 +50,7 @@ ThemeData buildLightTheme([Color color]) {
   return base;
 }
 
-ThemeData buildDarkTheme([Color color]) {
+ThemeData buildDarkTheme([Color? color]) {
   final ColorScheme colorScheme = const ColorScheme.dark().copyWith(
     primary: primaryColor,
     secondary: secondaryColor,
@@ -62,19 +63,21 @@ ThemeData buildDarkTheme([Color color]) {
 
   final ThemeData base = ThemeData(
     brightness: Brightness.dark,
-    accentColorBrightness: Brightness.dark,
+    colorScheme: colorScheme.copyWith(
+      secondary: myCustomAccentColor,
+      surface: const Color(0xFF0D1520),
+      error: const Color(0xFFB00020),
+    ),
     primaryColor: primaryColor,
     cardColor: Color(0xFF121A26),
     primaryColorDark: const Color(0xFF0050a0),
     primaryColorLight: secondaryColor,
-    buttonColor: darkPrimaryColor,
     indicatorColor: Colors.white,
-    toggleableActiveColor: secondaryColor,
-    accentColor: myCustomAccentColor,
+    checkboxTheme: CheckboxThemeData(fillColor: _selectedSecondary()),
+    switchTheme: _switchTheme(),
+    radioTheme: _radioTheme(),
     canvasColor: const Color(0xFF2A4058),
     scaffoldBackgroundColor: const Color(0xFF121A26),
-    backgroundColor: const Color(0xFF0D1520),
-    errorColor: const Color(0xFFB00020),
     buttonTheme: ButtonThemeData(
       colorScheme: colorScheme,
       textTheme: ButtonTextTheme.primary,
@@ -84,3 +87,17 @@ ThemeData buildDarkTheme([Color color]) {
 }
 
 
+
+// Replacement for the removed ThemeData.toggleableActiveColor.
+WidgetStateProperty<Color?> _selectedSecondary() =>
+    WidgetStateProperty.resolveWith<Color?>(
+        (states) => states.contains(WidgetState.selected) ? secondaryColor : null);
+
+SwitchThemeData _switchTheme() => SwitchThemeData(
+    thumbColor: _selectedSecondary(),
+    trackColor: WidgetStateProperty.resolveWith<Color?>((states) =>
+        states.contains(WidgetState.selected)
+            ? secondaryColor.withValues(alpha: 0.5)
+            : null));
+
+RadioThemeData _radioTheme() => RadioThemeData(fillColor: _selectedSecondary());

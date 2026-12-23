@@ -6,10 +6,8 @@ import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/utils/functions.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/song_model.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
 class SongItem extends StatelessWidget{
@@ -18,11 +16,11 @@ class SongItem extends StatelessWidget{
   final List<Song> songs;
   final bool notShowImage;
 
-  const SongItem({this.song, this.songs, this.index = 0, this.notShowImage = false });
+  const SongItem({super.key, required this.song, required this.songs, this.index = 0, this.notShowImage = false });
 
   Widget _buildSongItem(BuildContext context){
-    FavoriteModel favoriteModel = Provider.of(context);
-    DownloadModel downloadModel = Provider.of(context);
+    FavoriteModel favoriteModel = Provider.of<FavoriteModel>(context);
+    DownloadModel downloadModel = Provider.of<DownloadModel>(context);
     int showIndex = index+1;
     
     return Padding( 
@@ -35,7 +33,7 @@ class SongItem extends StatelessWidget{
             child: InkWell( 
               onTap: (){
                 if(null != song.url){
-                  SongModel songModel = Provider.of(context, listen: false);
+                  SongModel songModel = Provider.of<SongModel>(context, listen: false);
                   songModel.setSongs(songs, context);
                   songModel.setCurrentIndex(index);
                   Navigator.push(
@@ -86,12 +84,12 @@ class SongItem extends StatelessWidget{
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text( 
-                            song.title, 
+                            song.title ?? '', 
                             style: GetTextStyle.M(context),
                           ), 
                           SizedBox(height: 8.0,),
                           Text( 
-                            song.author, 
+                            song.author ?? '', 
                             style: GetTextStyle.S(context),
                           )
                         ],
@@ -124,30 +122,7 @@ class SongItem extends StatelessWidget{
           if(!Platform.isIOS)
             IconButton(
               onPressed: () async{
-                var status = await Permission.storage.request();
-                if (status.isGranted) {
-                  await downloadModel.download(song);
-                }
-                else{
-                  showDialog(
-                    context: context,
-                    builder: (BuildContext context) => CupertinoAlertDialog(
-                          title: Text('Permiso de almacenamiento'),
-                          content: Text(
-                              'El app necesita permiso para poder guardar las canciones descargadas en el almacenamiento del dispositivo.'),
-                          actions: <Widget>[
-                            CupertinoDialogAction(
-                              child: Text('Deny'),
-                              onPressed: () => Navigator.of(context).pop(),
-                            ),
-                            CupertinoDialogAction(
-                              child: Text('Settings'),
-                              onPressed: () => openAppSettings(),
-                            ),
-                          ],
-                        )
-                    );
-                }       
+                await downloadModel.download(song);
               }, 
               icon: downloadModel.isDownload(song)
                 ? Icon(

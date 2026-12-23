@@ -1,17 +1,17 @@
 import 'package:church_of_christ/utils/functions.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:church_of_christ/config/routes.dart';
 
 class SplashPage extends StatefulWidget{
   static const String image = 'ic_splash.png';
 
+  const SplashPage({super.key});
+
   @override
-  _SplashPageState createState() => _SplashPageState();
+  State<SplashPage> createState() => _SplashPageState();
 }
 
 class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin{
-  AnimationController _countdownController;
+  late AnimationController _countdownController;
 
   @override
   void initState() {
@@ -29,8 +29,8 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin{
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: WillPopScope( 
-        onWillPop: () => Future.value(false),
+      body: PopScope( 
+        canPop: false,
         child: Stack(fit: StackFit.expand, children: <Widget>[
           Container( 
             padding: EdgeInsets.all(40),
@@ -80,9 +80,9 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin{
 class AnimatedCountdown extends AnimatedWidget{
   final Animation<int> animation;
 
-  AnimatedCountdown({key, this.animation, context})
-    : super(key: key, listenable: animation){
-      this.animation.addStatusListener((status) {
+  AnimatedCountdown({super.key, required this.animation, required BuildContext context})
+    : super(listenable: animation){
+      animation.addStatusListener((status) {
         if(status == AnimationStatus.completed){
           goToIndex(context);
         }

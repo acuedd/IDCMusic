@@ -90,15 +90,15 @@ List itemsIOS = [
 
 class WelcomeScreen extends StatefulWidget{
   final bool popRoute;
-  WelcomeScreen({this.popRoute = false});
+  const WelcomeScreen({super.key, this.popRoute = false});
   
   @override
-  _WelcomeScreen createState() => _WelcomeScreen();
+  State<WelcomeScreen> createState() => _WelcomeScreen();
 }
 
 class _WelcomeScreen extends State<WelcomeScreen>{
   double currentPage = 0.0;
-  final _pageViewController = new PageController(); 
+  final _pageViewController = PageController(); 
 
   
 
@@ -111,7 +111,7 @@ class _WelcomeScreen extends State<WelcomeScreen>{
       decoration: BoxDecoration(  
         color: currentPage.round() == index 
           ? Color(0XFF256075)
-          : Color(0XFF256075).withOpacity(0.2), 
+          : Color(0XFF256075).withValues(alpha: 0.2), 
         borderRadius: BorderRadius.circular(10.0)
       ),
     )
@@ -156,7 +156,7 @@ class _WelcomeScreen extends State<WelcomeScreen>{
                   itemBuilder: (BuildContext context, int index) {
                     _pageViewController.addListener(() {
                       setState(() {
-                        currentPage = _pageViewController.page;
+                        currentPage = _pageViewController.page ?? 0.0;
                       });
                     });
                     

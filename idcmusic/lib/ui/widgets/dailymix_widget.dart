@@ -6,11 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 class DailyMixes extends StatefulWidget{
-  List mixes;
-  DailyMixes({this.mixes});
+  final List mixes;
+  const DailyMixes({super.key, required this.mixes});
 
-   @override
-  _DailyMixesState createState() => _DailyMixesState();
+  @override
+  State<DailyMixes> createState() => _DailyMixesState();
 }
 
 class _DailyMixesState extends State<DailyMixes>{

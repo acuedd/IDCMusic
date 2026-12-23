@@ -13,16 +13,17 @@ import 'package:church_of_christ/model/song_model.dart';
 
 class AlbumGridCarousel extends StatefulWidget{
 
-  AlbumGridCarousel();
+  const AlbumGridCarousel({super.key});
 
-  _AlbumGridCarouselState createState() => _AlbumGridCarouselState();
+  @override
+  State<AlbumGridCarousel> createState() => _AlbumGridCarouselState();
 }
 
 class _AlbumGridCarouselState extends State<AlbumGridCarousel>{
 
   @override
   Widget build(BuildContext context) {
-    SongModel songModel = Provider.of(context);
+    SongModel songModel = Provider.of<SongModel>(context);
     return Scaffold(
       body: SafeArea( 
         child: Column( 
@@ -47,7 +48,7 @@ class _AlbumGridCarouselState extends State<AlbumGridCarousel>{
                     );
                   }
                   else if(model.error && model.list["valido"] == 0){
-                    return ViewStateEmptyWidget(onPressed: model.initData());
+                    return ViewStateEmptyWidget(onPressed: () => model.initData());
                   }
 
                   return SmartRefresher(

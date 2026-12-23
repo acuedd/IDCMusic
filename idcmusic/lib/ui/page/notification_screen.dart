@@ -1,14 +1,11 @@
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/card_notification.dart';
 import 'package:flutter/material.dart';
-import 'package:typicons_flutter/typicons_flutter.dart';
 
 class NotificationScreen extends StatelessWidget{
   final String argumento;
 
-  NotificationScreen({
-    this.argumento
-  });
+  const NotificationScreen({super.key, required this.argumento});
 
   @override
   Widget build(BuildContext context) {

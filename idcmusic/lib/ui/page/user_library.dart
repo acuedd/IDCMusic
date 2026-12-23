@@ -2,14 +2,13 @@
 import 'dart:io';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:intl/intl.dart';
 
 import 'package:church_of_christ/service/authenticate.dart';
 import 'package:church_of_christ/service/base_repository.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:package_info/package_info.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,10 +16,10 @@ class UserLibrary extends StatefulWidget{
   
   final bool login; 
 
-   UserLibrary({this.login});
+  const UserLibrary({super.key, this.login = false});
 
   @override
-  _UserLibraryState createState() => _UserLibraryState();
+  State<UserLibrary> createState() => _UserLibraryState();
 }
 
 class _UserLibraryState extends State<UserLibrary> {
@@ -34,16 +33,15 @@ class _UserLibraryState extends State<UserLibrary> {
 
   Future checkUserLoginGenius() async{
     var sharedPreferences = await SharedPreferences.getInstance();
-    String tokenGenius = sharedPreferences.get("tokenGenius") ?? "";
-    if(tokenGenius != null && tokenGenius.isEmpty){
-      String userid = sharedPreferences.get("userloged") ?? "";
+    String tokenGenius = sharedPreferences.getString("tokenGenius") ?? "";
+    if(tokenGenius.isEmpty){
+      String userid = sharedPreferences.getString("userloged") ?? "";
 
-      if(userid != null && userid.isNotEmpty){
+      if(userid.isNotEmpty){
         PackageInfo packageInfo = await PackageInfo.fromPlatform();
 
         String version = packageInfo.version;
         String packageName = packageInfo.packageName;
-        String appName = packageInfo.appName;
         String os = Platform.operatingSystem;
         String device_id = await _getId();
 
@@ -52,7 +50,7 @@ class _UserLibraryState extends State<UserLibrary> {
           appversion: version, 
           appname: packageName, 
           os: os,
-          device_id: device_id
+          deviceId: device_id
         );
         if(responseLogin["valido"] == 1){
             sharedPreferences.setString("tokenGenius", responseLogin["udid"]); 
@@ -63,23 +61,25 @@ class _UserLibraryState extends State<UserLibrary> {
 
   Future syncSongsPerUser() async{
     var sharedPreferences = await SharedPreferences.getInstance();
-    String tokenGenius = sharedPreferences.get("tokenGenius") ?? "";
-    if(tokenGenius != null && tokenGenius.isNotEmpty){
+    String tokenGenius = sharedPreferences.getString("tokenGenius") ?? "";
+    if(tokenGenius.isNotEmpty){
       DateTime _now = DateTime.now();
-      var formatter = new DateFormat('yyyy-MM-dd');
-      String formattedDate = formatter.format(_now);
-      var formater2 = new DateFormat('hh:mm:ss');
-      String formatterDate = formater2.format(_now);
+      String two(int n) => n.toString().padLeft(2, '0');
+      // Equivale a DateFormat('yyyy-MM-dd') y DateFormat('hh:mm:ss') (intl no es dependencia)
+      String formattedDate = "${_now.year.toString().padLeft(4, '0')}-${two(_now.month)}-${two(_now.day)}";
+      int hour12 = _now.hour % 12 == 0 ? 12 : _now.hour % 12;
+      String formatterDate = "${two(hour12)}:${two(_now.minute)}:${two(_now.second)}";
       Map<dynamic, dynamic> response = await BaseRepository.checkUpDateFavoriteList(
           token: tokenGenius,
           date: formattedDate,
           time: formatterDate,
         );
-      if(response!= null && response["valido"] == 1 && response["needUpdate"] == true){
-        FavoriteModel favoriteModel = Provider.of(context, listen: false);
+      if(response["valido"] == 1 && response["needUpdate"] == true){
+        if(!mounted) return;
+        FavoriteModel favoriteModel = Provider.of<FavoriteModel>(context, listen: false);
         if(favoriteModel.favoriteSong.length > 0){
           debugPrint("fuck ${favoriteModel.favoriteSong.length}");
-          Map<dynamic, dynamic> response = await BaseRepository.saveFavoriteList(
+          await BaseRepository.saveFavoriteList(
             token:tokenGenius, songs: favoriteModel.favoriteSong );
         }
       }
@@ -90,10 +90,10 @@ class _UserLibraryState extends State<UserLibrary> {
     var deviceInfo = DeviceInfoPlugin();
     if (Platform.isIOS) { // import 'dart:io'
       var iosDeviceInfo = await deviceInfo.iosInfo;
-      return iosDeviceInfo.identifierForVendor; 
+      return iosDeviceInfo.identifierForVendor ?? '';
     } else {
       var androidDeviceInfo = await deviceInfo.androidInfo;
-      return androidDeviceInfo.androidId; // unique ID on Android
+      return androidDeviceInfo.id; // androidId ya no existe en device_info_plus 12
     }
   }
 
@@ -116,8 +116,8 @@ class _UserLibraryState extends State<UserLibrary> {
           child: Center(
             child: OutlinedButton(
               style: ButtonStyle(
-                backgroundColor: MaterialStateProperty.all(Colors.white),
-                shape: MaterialStateProperty.all(
+                backgroundColor: WidgetStateProperty.all(Colors.white),
+                shape: WidgetStateProperty.all(
                   RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(40),
                   ),
@@ -173,17 +173,18 @@ class _UserLibraryState extends State<UserLibrary> {
     final myUser = Provider.of<Authentication>(context);
     final keyTooltip = GlobalKey<State<Tooltip>>();
     final String strMessage = "Guarda en línea tus canciones favoritas.";
-    final int intLenName = myUser.user.displayName.length;
+    final String rawName = myUser.user?.displayName ?? '';
+    final int intLenName = rawName.length;
     debugPrint("LEN $intLenName");
     double c_width = MediaQuery.of(context).size.width;
-    String displayName = myUser.user.displayName;
+    String displayName = rawName;
     if(intLenName > 18){
       int limitLen = (screenAspectRatio)?18:12;
-      displayName = myUser.user.displayName.substring(0,limitLen) + "...";
+      displayName = rawName.substring(0,limitLen) + "...";
     }    
 
     return  Card(
-      color: (Theme.of(context).brightness == Brightness.dark)? Colors.grey[600] : Colors.grey[300],
+      color: (Theme.of(context).brightness == Brightness.dark)? Colors.grey.shade600 : Colors.grey.shade300,
       elevation: 8.0,
       margin: EdgeInsets.symmetric(horizontal: 15.0),
       child: Container(
@@ -202,7 +203,7 @@ class _UserLibraryState extends State<UserLibrary> {
                   message: strMessage, 
                   child: CircleAvatar( 
                       radius: 40,
-                      backgroundImage: Utils.image(myUser.user.photoURL, justprovide:true),
+                      backgroundImage: Utils.image(myUser.user?.photoURL ?? '', justprovide:true),
                   ),
                 ),                             
                 const SizedBox( width: 10,),

@@ -1,15 +1,15 @@
-import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart';
 
 class CardNotification extends StatelessWidget{
-  final double height;
-  final double width;
+  final double? height;
+  final double? width;
   final String tTitle;
   final String tContent;
 
-  CardNotification({  
-    this.tTitle,
-    this.tContent,
+  const CardNotification({
+    super.key,
+    required this.tTitle,
+    required this.tContent,
     this.height,
     this.width,
   });
@@ -49,7 +49,7 @@ class CardNotification extends StatelessWidget{
                   right: 10.0,
                 ),
                 child: Icon(
-                  AntDesign.notification,
+                  Icons.notifications_none,
                   color: Colors.grey[700],
                   size: 30,
                 ),

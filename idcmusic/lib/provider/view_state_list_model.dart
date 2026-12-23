@@ -1,33 +1,34 @@
 import 'package:church_of_christ/provider/view_state_model.dart';
 
-abstract class ViewStateListModel<T> extends ViewStateModel{
-  Map<dynamic, dynamic> list = Map<dynamic, dynamic>(); 
+abstract class ViewStateListModel<T> extends ViewStateModel {
+  Map<dynamic, dynamic> list = <dynamic, dynamic>{};
 
-  initData() async{
+  Future<void> initData() async {
     setBusy();
-    await refresh(init:true);
+    await refresh(init: true);
   }
 
-  refresh({bool init = false}) async{
-    try{
-    Map<dynamic, dynamic> data = await loadData();
-      if(data.isEmpty){
+  Future<dynamic> refresh({bool init = false}) async {
+    try {
+      final data = await loadData();
+      if (data.isEmpty) {
         list.clear();
         setEmpty();
-      }
-      else{
+      } else {
         onCompleted(data);
         list.clear();
         list = data;
         setIdle();
-      }      
-    } catch( e,s ){
-      if(init) list.clear();
-      setError(e,s);
+      }
+      return data;
+    } catch (e, s) {
+      if (init) list.clear();
+      setError(e, s);
+      return null;
     }
   }
 
-  Future<Map<dynamic, dynamic>> loadData(); 
+  Future<Map<dynamic, dynamic>> loadData();
 
-  onCompleted(Map<dynamic, dynamic> data){}
+  void onCompleted(Map<dynamic, dynamic> data) {}
 }

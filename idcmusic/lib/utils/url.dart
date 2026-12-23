@@ -1,13 +1,16 @@
-import 'dart:async';
-import 'dart:io';
 import 'dart:convert';
-import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'dart:io';
+
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 class Url {
   static const debug = "https://acaplayer.info";
   static const release = "https://acaplayer.info";
+
+  /// Permite apuntar a otro servidor sin tocar código, p. ej. el mock local:
+  /// `--dart-define=API_BASE=http://10.0.2.2:8787`.
+  static const String _override = String.fromEnvironment('API_BASE', defaultValue: '');
   
   
   // About page
@@ -29,13 +32,17 @@ class Url {
 
   static var isDebug = false;
 
-  static getURL(){
-    if(Url.isDebug){
-      return "${Url.debug}";
-    }
-    else{
-      return "${Url.release}";
-    }    
+  /// URL absoluta de un recurso del servidor (imagen, audio). Vacío si no hay.
+  static String media(dynamic path) {
+    final p = path?.toString() ?? '';
+    if (p.isEmpty || p == 'null') return '';
+    if (p.startsWith('http://') || p.startsWith('https://')) return p;
+    return '${getURL()}/$p';
+  }
+
+  static String getURL() {
+    if (_override.isNotEmpty) return _override;
+    return Url.isDebug ? Url.debug : Url.release;
   }
 
 
@@ -76,48 +83,65 @@ class Connection {
   static const Map<String, String> myOperations = {
     "songs": "b6009cea-0500-11eb-b265-0242ac130002",
     "collections": "f0dd5ef2-04f5-11eb-b265-0242ac130002",
-    "registerUser":"75dc1db0-fe28-11eb-b128-e4434b7bc970",
+    "registerUser": "75dc1db0-fe28-11eb-b128-e4434b7bc970",
     "authors": "2bcaa998-04f1-11eb-b265-0242ac130002",
     "versionApp": "d9236557-3f5e-11ec-8c0c-0242ac120003",
     "login": "42be2e78-69d3-11e8-84ec-286ed488d291",
     "login_uid": "3d600078-53f0-11ec-980c-0242ac190003",
-    "checkUpDateFavoriteList":"583cb499-53d0-11ec-980c-0242ac190003",
+    "checkUpDateFavoriteList": "583cb499-53d0-11ec-980c-0242ac190003",
     "getAnnotations": "0675d959-57c6-11ec-a43c-0242ac190002",
   };
 
-  Future connect(operation, params, {boolIsJson = false}) async {
-    var myParams = Map<String, dynamic>();
-    myParams["o"] = myOperations[operation];
-    myParams["f"] = "json";
-    myParams["m"] = "am";
+  static const Duration timeout = Duration(seconds: 45);
 
-    var allParams = Map<String, dynamic>();
-    allParams.addAll(myParams);
-    allParams.addAll(params);
-    
+  Dio _dio() => Dio(BaseOptions(
+        connectTimeout: timeout,
+        receiveTimeout: timeout,
+        headers: {"X-Requested-With": "XMLHttpRequest"},
+      ));
+
+  /// Llama a una operación de `webservice.php`. Devuelve el JSON decodificado
+  /// (normalmente un `Map` con `valido` y `razon`).
+  Future<dynamic> connect(String operation, Map<dynamic, dynamic> params,
+      {bool boolIsJson = false}) async {
+    final allParams = <String, dynamic>{
+      "o": myOperations[operation],
+      "f": "json",
+      "m": "am",
+      ...params.map((k, v) => MapEntry(k.toString(), v)),
+    };
+
     debugPrint("URL --> ${Url.getURL()}/webservice.php");
-    debugPrint('---api-params----->${allParams}');
-    //http.Response res = await http.post('${Url.getURL()}/webservice.php', body: allParams).timeout(const Duration(seconds: 30));
-    var response;
-    if(boolIsJson){
-      response = await Dio().post('${Url.getURL()}/webservice.php',
-        options: Options(headers: {
-          HttpHeaders.contentTypeHeader: "application/json",
-        }), 
-        data: jsonEncode(params)
-      );
+    debugPrint('---api-params----->$allParams');
+    final Response<dynamic> response;
+    if (boolIsJson) {
+      response = await _dio().post('${Url.getURL()}/webservice.php',
+          options: Options(headers: {HttpHeaders.contentTypeHeader: "application/json"}),
+          data: jsonEncode(params));
+    } else {
+      response = await _dio().post('${Url.getURL()}/webservice.php', queryParameters: allParams);
     }
-    else{
-      response = await Dio().post('${Url.getURL()}/webservice.php', queryParameters: allParams);              
-    }    
-    debugPrint('---api-response----->${response}');
-    return response.data;      
+    debugPrint('---api-response----->$response');
+    return _decode(response.data);
   }
 
-  // Fetches data & returns it
-  Future fetchData(String url, {Map<dynamic, dynamic> parameters}) async {
-    debugPrint("URL --> ${url}");    
-    final response = await Dio().get(url, queryParameters: parameters);
+  /// Descarga un recurso (texto) de una URL cualquiera.
+  Future<dynamic> fetchData(String url, {Map<String, dynamic>? parameters}) async {
+    debugPrint("URL --> $url");
+    final response = await _dio().get(url, queryParameters: parameters);
     return response.data;
+  }
+
+  /// El servidor a veces responde JSON con `Content-Type: text/html`, en cuyo
+  /// caso Dio entrega un String; aquí se decodifica de todos modos.
+  static dynamic _decode(dynamic data) {
+    if (data is String) {
+      try {
+        return jsonDecode(data);
+      } catch (_) {
+        return data;
+      }
+    }
+    return data;
   }
 }

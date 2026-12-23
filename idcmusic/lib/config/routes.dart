@@ -27,7 +27,7 @@ class RouteName{
 class RouteIDC {
   static Route<dynamic> generateRoute(RouteSettings settings) {
     final args = settings.arguments;
-    switch (settings.name) {      
+    switch (settings.name) {
       case RouteName.tab:
         return NoAnimRouteBuilder(Tabnavigator());
       case RouteName.splash:      
@@ -45,10 +45,10 @@ class RouteIDC {
       case RouteName.afterFistLayout: 
         return NoAnimRouteBuilder(AfterFist());
       case '/notifications':
-        if(args is String){
+        if (args is String) {
           return MaterialPageRoute(builder: (_) => NotificationScreen(argumento: args));
         }
-        break;
+        return _errorRoute();
       default:
         return _errorRoute();
     }
@@ -72,20 +72,20 @@ class RouteIDC {
   }
 }
 
-class PopRoute extends PopupRoute {
-  final Duration _duration = Duration(milliseconds: 300);
-  Widget child;
+class PopRoute extends PopupRoute<void> {
+  final Duration _duration = const Duration(milliseconds: 300);
+  final Widget child;
 
-  PopRoute({@required this.child});
+  PopRoute({required this.child});
 
   @override
-  Color get barrierColor => null;
+  Color? get barrierColor => null;
 
   @override
   bool get barrierDismissible => true;
 
   @override
-  String get barrierLabel => null;
+  String? get barrierLabel => null;
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation,

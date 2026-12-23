@@ -10,9 +10,10 @@ class AlbumsCarousel extends StatefulWidget {
   final List<Collection> albums;
   final bool showSeeAll;
 
-  AlbumsCarousel(this.albums, {this.showSeeAll = true});
+  const AlbumsCarousel(this.albums, {super.key, this.showSeeAll = true});
 
-  _AlbumsCarouselState createState() => _AlbumsCarouselState();
+  @override
+  State<AlbumsCarousel> createState() => _AlbumsCarouselState();
 }
 
 class _AlbumsCarouselState extends State<AlbumsCarousel>{

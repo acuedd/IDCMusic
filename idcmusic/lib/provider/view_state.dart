@@ -1,29 +1,21 @@
+enum ViewState { idle, busy, empty, error, unAuthorized }
 
-enum ViewState{
-  idle, busy, empty, error, unAuthorized,
-}
+enum ErrorType { defaultError, networkError }
 
-enum ErrorType{
-  defaultError, 
-  networkError,
-}
+class ViewStateError {
+  final ErrorType errorType;
+  final String? message;
+  final String? errorMessage;
 
-class ViewStateError{
-  ErrorType errorType;
-  String message;
-  String errorMessage;
+  ViewStateError(ErrorType? errorType, {String? message, this.errorMessage})
+      : errorType = errorType ?? ErrorType.defaultError,
+        message = message ?? errorMessage;
 
-  ViewStateError(this.errorType, { this.message, this.errorMessage }){
-    errorType ??= ErrorType.defaultError;
-    message ??= errorMessage;
-  }
-
-  get isNetworkError => errorType == ErrorType.networkError; 
+  bool get isNetworkError => errorType == ErrorType.networkError;
 
   @override
-  String toString() {
-    return 'ViewStateError{ errorType: $errorType, message: $message, errorMessage: $errorMessage }';
-  }
+  String toString() =>
+      'ViewStateError{ errorType: $errorType, message: $message, errorMessage: $errorMessage }';
 }
 
-enum ConnectivityStatus { WiFi, Cellular, Offline }
+enum ConnectivityStatus { wifi, cellular, offline }

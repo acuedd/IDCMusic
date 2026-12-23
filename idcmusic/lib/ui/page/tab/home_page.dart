@@ -23,21 +23,23 @@ import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
-import 'package:package_info/package_info.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:launch_review/launch_review.dart'; 
+import 'package:in_app_review/in_app_review.dart';
 
 class HomePage extends StatefulWidget{
+  const HomePage({super.key});
+
   @override
   _HomePageState createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> with TickerProviderStateMixin, AutomaticKeepAliveClientMixin{
 
-  AnimationController controllerRecord; 
-  Animation<double> animationRecord; 
+  late AnimationController controllerRecord;
+  late Animation<double> animationRecord;
   final _inputController = TextEditingController(); 
   final _commonTween = new Tween<double>(begin: 0.0, end: 1.0); 
 
@@ -79,17 +81,17 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin, Auto
         );
 
       BaseRepository.getLastVersionApp(os, packageName, version: version).then((value){
+        if(!mounted) return;
                 
         if(value["valido"] != null && value["valido"] == 1){
           if(version != value["version"]){
-            final datecheck = DateTime.parse(prefs.getString('register_date'));
+            final datecheck = DateTime.parse(prefs.getString('register_date') ?? DateTime.now().toIso8601String());
             final difference = DateTime.now().difference(datecheck).inDays;
             if (difference >= 7) {
               showDialog(
                 context: context,
-                builder: (context) => PresentationDialog.goStore(context, () => LaunchReview.launch(
-                      androidAppId: packageName, 
-                      iOSAppId: Url.appStoreID
+                builder: (context) => PresentationDialog.goStore(context, () => InAppReview.instance.openStoreListing(
+                      appStoreId: Url.appStoreID
                     ), "Actualizar",appName, false)
               );
             }            
@@ -98,12 +100,14 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin, Auto
         else{
           showDialog(
             context: context,
-            builder: (context) => PresentationDialog.goStore(context, () => LaunchReview.launch(
-                  androidAppId: packageName, 
-                  iOSAppId: Url.appStoreID
+            builder: (context) => PresentationDialog.goStore(context, () => InAppReview.instance.openStoreListing(
+                  appStoreId: Url.appStoreID
                 ), "Actualizar",appName, false)
           );
         }
+      }).catchError((Object e) {
+        // Sin red no hay comprobación de versión; no es un error para el usuario.
+        debugPrint('versionApp no disponible: $e');
       });
     });
 
@@ -146,19 +150,19 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin, Auto
               }
               else if(homeModel.error && homeModel.list.isEmpty){
                 return ViewStateErrorWidget(
-                  error: homeModel.viewStateError, 
+                  error: homeModel.viewStateError!, 
                   onPressed: homeModel.initData
                 );
               }
 
-              CollectionModel albums = homeModel?.albums ?? CollectionModel();
-              CollectionModel albums2 = homeModel?.albums2 ?? CollectionModel();
-              AuthorModel artists = homeModel?.authors ?? AuthorModel();
-              List<Song> foryou = homeModel?.forYou ?? [];
-              List<Song> songsRecently = homeModel?.songsRecently ?? [];
-              List<Song> dailyMix0 = homeModel?.dailyMix0 ?? [];
-              List<Song> dailyMix1 = homeModel?.dailyMix1 ?? [];
-              List<Song> dailyMix2 = homeModel?.dailyMix2 ?? [];
+              CollectionModel albums = homeModel.albums;
+              CollectionModel albums2 = homeModel.albums2;
+              AuthorModel artists = homeModel.authors;
+              List<Song> foryou = homeModel.forYou;
+              List<Song> songsRecently = homeModel.songsRecently;
+              List<Song> dailyMix0 = homeModel.dailyMix0;
+              List<Song> dailyMix1 = homeModel.dailyMix1;
+              List<Song> dailyMix2 = homeModel.dailyMix2;
               List listDailyMix = [dailyMix0, dailyMix1, dailyMix2];
 
               return Column(children: <Widget>[
@@ -199,7 +203,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin, Auto
                                 Icons.search, 
                                 color: Colors.grey,
                               ), 
-                              hintText: songModel.songs != null
+                              hintText: songModel.hasSongs
                                 ? songModel.currentSong.title
                                 : "Track,album,artist,podcast"
                             ),

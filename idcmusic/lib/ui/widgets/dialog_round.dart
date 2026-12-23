@@ -8,8 +8,9 @@ class RoundDialog extends StatelessWidget{
   final List<Widget> children;
 
   const RoundDialog({
-    @required this.title,
-    @required this.children,
+    super.key,
+    required this.title,
+    required this.children,
   });
 
   @override

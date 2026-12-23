@@ -1,15 +1,17 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 
-class RefreshFooter extends StatelessWidget{
+class RefreshFooter extends StatelessWidget {
+  const RefreshFooter({super.key});
+
   @override
   Widget build(BuildContext context) {
-    return ClassicFooter(
-//      failedText: S.of(context).loadMoreFailed,
-//      idleText: S.of(context).loadMoreIdle,
-//      loadingText: S.of(context).loadMoreLoading,
-//      noDataText: S.of(context).loadMoreNoData,
+    return const ClassicFooter(
+      idleText: 'Desliza para cargar más',
+      loadingText: 'Cargando…',
+      noDataText: 'No hay más',
+      failedText: 'No se pudo cargar',
+      canLoadingText: 'Suelta para cargar más',
     );
   }
 }

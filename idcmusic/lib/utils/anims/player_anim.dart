@@ -6,12 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 class RotatePlayer extends AnimatedWidget{
-  RotatePlayer({ Key key, Animation<double> animation })
-    : super(key:key, listenable: animation); 
+  const RotatePlayer({ super.key, required Animation<double> animation })
+    : super(listenable: animation); 
   
+  @override
   Widget build(BuildContext context){
-    final Animation<double> animation = listenable; 
-    SongModel songModel = Provider.of(context, listen: false);
+    final Animation<double> animation = listenable as Animation<double>;
+    SongModel songModel = Provider.of<SongModel>(context, listen: false);
     
     double screenHeight = MediaQuery.of(context).size.height;
     double screenWidth = MediaQuery.of(context).size.width;
@@ -60,7 +61,7 @@ class RotatePlayer extends AnimatedWidget{
           child: ClipRRect( 
             borderRadius: BorderRadius.circular(30.0),
             child: Container(
-              child: Utils.image(songModel.currentSong.pic, 
+              child: Utils.image(songModel.currentSongOrNull?.pic, 
                 width: widthScreenAspectRatio, 
                 height: widthScreenAspectRatio, 
                 fit: BoxFit.cover),

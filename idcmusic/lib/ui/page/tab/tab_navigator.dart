@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:bubble_bottom_bar/bubble_bottom_bar.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
@@ -14,6 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 class Tabnavigator extends StatefulWidget{
+  const Tabnavigator({super.key});
+
   @override
   _TabNavigatorState createState() => _TabNavigatorState();
 }
@@ -75,75 +76,41 @@ class _TabNavigatorState extends State<Tabnavigator>{
         decoration: BoxDecoration( 
           color: Theme.of(context).colorScheme.secondary, 
         ),
-        child: BubbleBottomBar( 
-          currentIndex: _selectedIndex, 
+        child: BottomNavigationBar(
+          type: BottomNavigationBarType.fixed,
+          currentIndex: _selectedIndex,
           backgroundColor: Colors.transparent,
+          elevation: 0,
+          selectedItemColor: Colors.white,
+          unselectedItemColor: Colors.white,
+          selectedLabelStyle: TextStyle(color: Colors.white),
+          unselectedLabelStyle: TextStyle(color: Colors.white),
           onTap: (int index){
             _pageController.jumpToPage(index);
           },
-          items: <BubbleBottomBarItem>[
-            BubbleBottomBarItem(
-              backgroundColor: Theme.of(context).primaryColorDark, 
-              icon: Icon( 
-                Icons.music_note, 
-                size: 25.0,
-              ), 
-              activeIcon: Icon( 
-                Icons.music_note,
-                size: 25.0,
-                color: Colors.white,
-              ), 
-              title: Text( 
-                "En línea", 
-                style: TextStyle(color: Colors.white),
-              ),
+          items: <BottomNavigationBarItem>[
+            BottomNavigationBarItem(
+              icon: Icon(Icons.music_note, size: 25.0),
+              activeIcon: Icon(Icons.music_note, size: 25.0, color: Colors.white),
+              label: "En línea",
             ),
             if(!Platform.isIOS)
-             BubbleBottomBarItem( 
-                backgroundColor: Theme.of(context).primaryColorDark, 
-                icon: Icon(  
-                  Icons.file_download, 
-                  size: 25.0,
-                ), 
-                activeIcon: Icon( 
-                  Icons.file_download,
-                  size: 25.0,
-                  color: Colors.white,
-                ), 
-                title: Text("Descargas", style: TextStyle(color: Colors.white))
+              BottomNavigationBarItem(
+                icon: Icon(Icons.file_download, size: 25.0),
+                activeIcon: Icon(Icons.file_download, size: 25.0, color: Colors.white),
+                label: "Descargas",
               ),
-            BubbleBottomBarItem(
-              backgroundColor: Theme.of(context).primaryColorDark,
-              icon: Icon(
-                Icons.favorite,
-                size: 25.0,
-              ),
-              activeIcon: Icon(
-                Icons.favorite,
-                size: 25.0,
-                color: Colors.white,
-              ),
-              title: Text("Favoritas", style: TextStyle(color: Colors.white)), 
-            ),            
-            BubbleBottomBarItem(
-              backgroundColor: Theme.of(context).primaryColorDark, 
-              icon: Icon(  
-                Icons.settings, 
-                size: 25.0,
-              ), 
-              activeIcon: Icon( 
-                Icons.settings,
-                size: 25.0,
-                color: Colors.white,
-              ), 
-              title: Text( 
-                "General", 
-                style: TextStyle(color: Colors.white),
-              ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.favorite, size: 25.0),
+              activeIcon: Icon(Icons.favorite, size: 25.0, color: Colors.white),
+              label: "Favoritas",
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.settings, size: 25.0),
+              activeIcon: Icon(Icons.settings, size: 25.0, color: Colors.white),
+              label: "General",
             ),
           ],
-          opacity: 1,
-          elevation: 0,
         ),
       ),
     );

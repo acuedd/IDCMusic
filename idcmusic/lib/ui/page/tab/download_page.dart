@@ -10,14 +10,16 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 class MusicPage extends StatefulWidget{
+  const MusicPage({super.key});
+
   @override
   _MusicPageState createState() => _MusicPageState();
 }
 
 class _MusicPageState extends State<MusicPage> with TickerProviderStateMixin, AutomaticKeepAliveClientMixin{
 
-  AnimationController controllerRecord; 
-  Animation<double> animationRecord; 
+  late AnimationController controllerRecord;
+  late Animation<double> animationRecord;
   final _commonTween = new Tween<double>(begin: 0.0, end: 1.0); 
 
   @override

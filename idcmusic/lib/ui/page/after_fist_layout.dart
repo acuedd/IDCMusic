@@ -1,7 +1,6 @@
 
 
 
-import 'package:after_layout/after_layout.dart';
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/ui/page/welcome_page.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
@@ -9,27 +8,33 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AfterFist extends StatefulWidget{
+  const AfterFist({super.key});
 
   @override
-  _AfterFist createState() => _AfterFist();
+  State<AfterFist> createState() => _AfterFist();
 }
 
-class _AfterFist extends State<AfterFist> with AfterLayoutMixin<AfterFist> {
+class _AfterFist extends State<AfterFist> {
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => checkFirstSeen());
+  }
+
 
   Future checkFirstSeen() async {  
     SharedPreferences prefs = await SharedPreferences.getInstance();  
-    bool _seen = (prefs.getBool('seen') ?? false);  
-    if (_seen ) {  
+    if (!mounted) return;
+    bool seen = (prefs.getBool('seen') ?? false);  
+    if (seen) {  
       Navigator.of(context).pushReplacementNamed(RouteName.tab);
     } else {  
       await prefs.setBool('seen', true);  
       Navigator.of(context).pushReplacement(  
-        new MaterialPageRoute(builder: (context) => new WelcomeScreen()));  
+        MaterialPageRoute(builder: (context) => const WelcomeScreen()));  
     }  
   }  
-
-  @override
-  void afterFirstLayout(BuildContext context) => checkFirstSeen();  
 
   @override
   Widget build(BuildContext context) {

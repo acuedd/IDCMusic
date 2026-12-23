@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 class AppBarCarrousel extends StatelessWidget{
   final String title;
   final bool iconBottom;
-  final VoidCallback onPressed;
-  const AppBarCarrousel({Key key, this.title, this.iconBottom = false, this.onPressed,});
+  final VoidCallback? onPressed;
+  const AppBarCarrousel({super.key, required this.title, this.iconBottom = false, this.onPressed});
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +33,7 @@ class AppBarCarrousel extends StatelessWidget{
             ),
             onPressed: () => {
               if(onPressed != null){
-                onPressed()
+                onPressed!()
               }
               else{
                 FocusScope.of(context).unfocus(),

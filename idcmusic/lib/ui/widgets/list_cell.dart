@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:row_collection/row_collection.dart';
 
 /// Widget used in vehicle & launch lists to display items.
 class ListCell extends StatelessWidget {
-  final Widget leading, trailing;
-  final String title, subtitle;
-  final VoidCallback onTap;
+  final Widget? leading, trailing;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
   final EdgeInsets contentPadding;
 
   const ListCell({
+    super.key,
     this.leading,
     this.trailing,
-    @required this.title,
+    required this.title,
     this.subtitle,
     this.onTap,
     this.contentPadding = const EdgeInsets.symmetric(
@@ -21,12 +22,12 @@ class ListCell extends StatelessWidget {
   });
 
   factory ListCell.image({
-    @required BuildContext context,
-    @required String image,
-    Widget trailing,
-    @required String title,
-    String subtitle,
-    VoidCallback onTap,
+    required BuildContext context,
+    required String image,
+    Widget? trailing,
+    required String title,
+    String? subtitle,
+    VoidCallback? onTap,
   }) {
     return ListCell(
       leading: Image.asset(        
@@ -47,12 +48,12 @@ class ListCell extends StatelessWidget {
   }
 
   factory ListCell.icon({
-    @required BuildContext context,
-    @required IconData icon,
-    Widget trailing,
-    @required String title,
-    String subtitle,
-    VoidCallback onTap,
+    required BuildContext context,
+    required IconData icon,
+    Widget? trailing,
+    required String title,
+    String? subtitle,
+    VoidCallback? onTap,
   }) {
     
     var iconColor = Theme.of(context).colorScheme.secondary; 
@@ -82,15 +83,15 @@ class ListCell extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             maxLines: 1,
           ),
-          Separator.spacer(space: 4),
+          SizedBox(height: 4),
         ],
       ),
-      subtitle: Text(
-        subtitle,
+      subtitle: subtitle == null ? null : Text(
+        subtitle!,
         style: TextStyle(
           fontSize: 15,
           fontFamily: 'Lato',
-          color: Theme.of(context).textTheme.caption.color,
+          color: Theme.of(context).textTheme.bodySmall?.color,
         ),
       ),
       trailing: trailing,
@@ -105,7 +106,7 @@ class ListCell extends StatelessWidget {
 class MissionNumber extends StatelessWidget {
   final String number;
 
-  MissionNumber(this.number);
+  const MissionNumber(this.number, {super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +115,7 @@ class MissionNumber extends StatelessWidget {
       style: TextStyle(
         fontSize: 15,
         fontFamily: 'Lato',
-        color: Theme.of(context).textTheme.caption.color,
+        color: Theme.of(context).textTheme.bodySmall?.color,
       ),
       textAlign: TextAlign.end,
     );

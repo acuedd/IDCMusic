@@ -8,17 +8,17 @@ class ArtistsCarousel extends StatefulWidget{
   final List<Author> authors; 
   final bool showSeeAll; 
 
-  ArtistsCarousel(this.authors, {this.showSeeAll = true});
+  const ArtistsCarousel(this.authors, {super.key, this.showSeeAll = true});
 
-  _ArtistsCarouselState createState() => _ArtistsCarouselState();
+  @override
+  State<ArtistsCarousel> createState() => _ArtistsCarouselState();
 }
 
 class _ArtistsCarouselState extends State<ArtistsCarousel>{
 
   @override
   Widget build(BuildContext context) {
-    return (widget.authors!= null) 
-    ?Column(children: <Widget>[
+    return Column(children: <Widget>[
       if(widget.showSeeAll)
       Padding( 
         padding: const EdgeInsets.only(left: 20.0, right: 20.0, bottom: 20.0),
@@ -54,7 +54,6 @@ class _ArtistsCarouselState extends State<ArtistsCarousel>{
           }
         ),
       ),
-    ])
-    : Container();
+    ]);
   }
 }

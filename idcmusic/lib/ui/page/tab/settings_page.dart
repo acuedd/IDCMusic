@@ -5,9 +5,10 @@ import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:toast/toast.dart';
 
 class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key});
+
   @override
   _SettingsPage createState() => _SettingsPage();
 }
@@ -63,7 +64,8 @@ class _SettingsPage extends State<SettingsPage>
 }
 
 class listOptionWidget extends StatelessWidget{ 
-    
+  const listOptionWidget({super.key});
+
   @override
   Widget build(BuildContext context) {
     var iconColor = Theme.of(context).colorScheme.secondary; 
@@ -91,7 +93,7 @@ class listOptionWidget extends StatelessWidget{
               ),
             ),
             trailing: CupertinoSwitch( 
-              activeColor: Theme.of(context).colorScheme.secondary,
+              activeTrackColor: Theme.of(context).colorScheme.secondary,
               value: Theme.of(context).brightness == Brightness.dark,
               onChanged: (value){
                 switchDarkMode(context);
@@ -127,7 +129,12 @@ class listOptionWidget extends StatelessWidget{
 
 void switchDarkMode(BuildContext context){
   if(MediaQuery.of(context).platformBrightness == Brightness.dark){
-    Toast.show("Tienes activado el modo oscuro en tu celular", context, duration: 2, gravity: Toast.BOTTOM);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("Tienes activado el modo oscuro en tu celular"),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
   else{
     Provider.of<ThemeModel>(context, listen: false).switchTheme(
@@ -137,7 +144,7 @@ void switchDarkMode(BuildContext context){
 }
 
 class SettingThemeWidget extends StatelessWidget{
-  SettingThemeWidget();
+  const SettingThemeWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +178,7 @@ class SettingThemeWidget extends StatelessWidget{
                     ),
                   ),
                 );
-              }).toList(),
+              }),
               Material(
                 child: InkWell(
                   onTap: () {

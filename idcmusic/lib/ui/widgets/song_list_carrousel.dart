@@ -5,6 +5,7 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:provider/provider.dart';
 
 class SongListCarousel extends StatefulWidget{
+  const SongListCarousel({super.key});
 
   @override
   _ForYouCarouselState createState() => _ForYouCarouselState();
@@ -12,9 +13,9 @@ class SongListCarousel extends StatefulWidget{
 
 class _ForYouCarouselState extends State<SongListCarousel>{
   Widget _buildSongItem(Song data, int index){
-    FavoriteModel favoriteModel = Provider.of(context);
-    SongModel songModel = Provider.of(context);
-    return data.songid == songModel.currentSong.songid
+    FavoriteModel favoriteModel = Provider.of<FavoriteModel>(context);
+    SongModel songModel = Provider.of<SongModel>(context);
+    return data.songid == songModel.currentSongOrNull?.songid
         ? Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20.0),
             child: ClipRRect(
@@ -38,7 +39,7 @@ class _ForYouCarouselState extends State<SongListCarousel>{
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            data.title,
+                            data.title ?? '',
                             style: data.url == null
                               ? TextStyle(
                                 fontSize: 12.0,
@@ -54,7 +55,7 @@ class _ForYouCarouselState extends State<SongListCarousel>{
                           ),
                           SizedBox(height: 10,),
                           Text(
-                            data.author,
+                            data.author ?? '',
                             style: data.url == null
                                 ? TextStyle(
                               fontSize: 10.0,
@@ -94,7 +95,7 @@ class _ForYouCarouselState extends State<SongListCarousel>{
                       songModel.setCurrentIndex(index);
                       songModel.setPlayNow(true);
                       songModel.playNowIndex();
-                      Future.delayed(new Duration(milliseconds: 100), () {
+                      Future.delayed(Duration(milliseconds: 100), () {
                         songModel.setPlayNow(false);
                       });
                     }
@@ -113,7 +114,7 @@ class _ForYouCarouselState extends State<SongListCarousel>{
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              data.title,
+                              data.title ?? '',
                               style: data.url == null
                                   ? TextStyle(
                                 fontSize: 12.0,
@@ -131,7 +132,7 @@ class _ForYouCarouselState extends State<SongListCarousel>{
                               height: 10,
                             ),
                             Text(
-                              data.author,
+                              data.author ?? '',
                               style: data.url == null
                                   ? TextStyle(
                                 fontSize: 10.0,
@@ -174,7 +175,7 @@ class _ForYouCarouselState extends State<SongListCarousel>{
 
   @override
   Widget build(BuildContext context) {
-    SongModel songModel = Provider.of(context);
+    SongModel songModel = Provider.of<SongModel>(context);
     return Expanded(
       child: ListView.builder(
         scrollDirection: Axis.vertical,

@@ -30,7 +30,7 @@ class FadeRouteBuilder extends PageRouteBuilder {
                 ));
 }
 
-class SlideBottomRouteBuilder extends PageRouteBuilder{
+class SlideBottomRouteBuilder extends PageRouteBuilder {
   final Widget page;
 
   SlideBottomRouteBuilder(this.page)
@@ -68,7 +68,7 @@ class SlideTopRouteBuilder extends PageRouteBuilder {
                     ));
 }
 
-class SlideLeftRouteBuilder extends PageRouteBuilder{
+class SlideLeftRouteBuilder extends PageRouteBuilder {
   final Widget page;
 
   SlideLeftRouteBuilder(this.page)
@@ -88,7 +88,7 @@ class SlideLeftRouteBuilder extends PageRouteBuilder{
     );
 }
 
-class SlideRightRouteBuilder extends PageRouteBuilder{
+class SlideRightRouteBuilder extends PageRouteBuilder {
   final Widget page;
 
   SlideRightRouteBuilder(this.page)
