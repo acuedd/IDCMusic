@@ -9,6 +9,7 @@ import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/ui/page/playlists/playlist_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:flutter/material.dart';
+import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,6 +37,7 @@ void main() {
           ChangeNotifierProvider<SongModel>.value(value: songModel),
           ChangeNotifierProvider<FavoriteModel>(create: (_) => FavoriteModel()),
           ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
+          ChangeNotifierProvider<SongNotesModel>(create: (_) => SongNotesModel()),
         ],
         child: MaterialApp(home: child),
       );
