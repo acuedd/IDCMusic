@@ -4,13 +4,15 @@ import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
+import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
-import 'package:church_of_christ/ui/widgets/dialog_round.dart';
+import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
+import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/utils/functions.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/song_model.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
 class SongItem extends StatelessWidget{
@@ -19,12 +21,12 @@ class SongItem extends StatelessWidget{
   final List<Song> songs;
   final bool notShowImage;
 
-  const SongItem({this.song, this.songs, this.index = 0, this.notShowImage = false });
+  const SongItem({super.key, required this.song, required this.songs, this.index = 0, this.notShowImage = false });
 
   Widget _buildSongItem(BuildContext context){
-    FavoriteModel favoriteModel = Provider.of(context);
-    DownloadModel downloadModel = Provider.of(context);
-    int showIndex = (index == 0)?index+1:index;
+    FavoriteModel favoriteModel = Provider.of<FavoriteModel>(context);
+    DownloadModel downloadModel = Provider.of<DownloadModel>(context);
+    int showIndex = index+1;
     
     return Padding( 
       padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 20.0),
@@ -34,9 +36,10 @@ class SongItem extends StatelessWidget{
         children: <Widget>[          
           Expanded(
             child: InkWell( 
+              onLongPress: () => AddToPlaylistSheet.show(context, song),
               onTap: (){
                 if(null != song.url){
-                  SongModel songModel = Provider.of(context, listen: false);
+                  SongModel songModel = Provider.of<SongModel>(context, listen: false);
                   songModel.setSongs(songs, context);
                   songModel.setCurrentIndex(index);
                   Navigator.push(
@@ -56,14 +59,14 @@ class SongItem extends StatelessWidget{
                         borderRadius: BorderRadius.circular(12.0),
                         child: Container( 
                           decoration: BoxDecoration( 
-                            color: Theme.of(context).accentColor.withAlpha(30), 
+                            color: Theme.of(context).colorScheme.secondary.withAlpha(30), 
                           ),
                           width: 50,
                           height: 50,
                           child: Center( 
                             child: Text( '$showIndex', 
                               style: TextStyle( 
-                                color: Theme.of(context).accentColor, 
+                                color: Theme.of(context).colorScheme.secondary, 
                               ),
                             ),
                           ),
@@ -71,29 +74,32 @@ class SongItem extends StatelessWidget{
                       )
                     : Stack( 
                       children: <Widget>[
-                        Container( 
-                          height: 50.0,
-                          width: 50.0,
-                          child: ClipRRect( 
-                            borderRadius: BorderRadius.circular(12.0),
-                            child: Utils.image(song.pic, fit: BoxFit.cover)
-                          ),
+                        CoverArt(
+                          imageUrl: song.pic,
+                          label: song.name_collection ?? song.title ?? '',
+                          seed: song.name_collection ?? song.songid,
+                          size: 48,
+                          radius: 10,
                         ),                        
                       ],
                     ),
-                    SizedBox(width: 20.0,),           
+                    SizedBox(width: 14.0,),           
                     Expanded( 
                       child: Column( 
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text( 
-                            song.title, 
-                            style: GetTextStyle.M(context),
+                            song.title ?? '', 
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                           ), 
-                          SizedBox(height: 8.0,),
+                          SizedBox(height: 3.0,),
                           Text( 
-                            song.author, 
-                            style: GetTextStyle.S(context),
+                            song.author ?? '', 
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context)),
                           )
                         ],
                       ),
@@ -114,7 +120,7 @@ class SongItem extends StatelessWidget{
                   : favoriteModel.isCollect(song)
                       ? Icon(
                           Icons.favorite,
-                          color: Theme.of(context).accentColor,
+                          color: Theme.of(context).colorScheme.secondary,
                           size: 20.0,
                         )
                       : Icon(
@@ -122,44 +128,41 @@ class SongItem extends StatelessWidget{
                           size: 20.0,
                         ),
           ),
-          if(!Platform.isIOS)
+          // Un archivo importado ya está en el teléfono: no hay nada que descargar.
+          if (LocalSongsModel.isLocal(song))
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Tooltip(
+                message: 'Archivo local',
+                child: Icon(Icons.sd_storage_outlined, size: 20.0, color: AppPalette.mutedOf(context)),
+              ),
+            )
+          else if(!Platform.isIOS)
             IconButton(
               onPressed: () async{
-                var status = await Permission.storage.request();
-                if (status.isGranted) {
-                  await downloadModel.download(song);
-                }
-                else{
-                  showDialog(
-                    context: context,
-                    builder: (BuildContext context) => CupertinoAlertDialog(
-                          title: Text('Permiso de almacenamiento'),
-                          content: Text(
-                              'El app necesita permiso para poder guardar las canciones descargadas en el almacenamiento del dispositivo.'),
-                          actions: <Widget>[
-                            CupertinoDialogAction(
-                              child: Text('Deny'),
-                              onPressed: () => Navigator.of(context).pop(),
-                            ),
-                            CupertinoDialogAction(
-                              child: Text('Settings'),
-                              onPressed: () => openAppSettings(),
-                            ),
-                          ],
-                        )
-                    );
-                }       
+                await downloadWithFeedback(context, downloadModel, song);
               }, 
-              icon: downloadModel.isDownload(song)
-                ? Icon(
-                Icons.cloud_done,
-                color: Theme.of(context).accentColor,
-                size: 20.0,
-                )
+              icon: downloadModel.isDownloading(song)
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      value: downloadModel.progressOf(song),
+                      color: Theme.of(context).colorScheme.secondary,
+                      backgroundColor: Theme.of(context).colorScheme.secondary.withAlpha(60),
+                    ),
+                  )
+                : downloadModel.isDownload(song)
+                    ? Icon(
+                        Icons.cloud_done,
+                        color: AppPalette.successOf(context),
+                        size: 20.0,
+                      )
                     : Icon(
-                Icons.cloud_download,
-                size: 20.0,
-                )
+                        Icons.cloud_download,
+                        size: 20.0,
+                      ),
             ),
         ],
       ),

@@ -4,10 +4,22 @@ import 'package:flutter/material.dart';
 class AppBarCarrousel extends StatelessWidget{
   final String title;
   final bool iconBottom;
-  const AppBarCarrousel({Key key, this.title, this.iconBottom = false});
+  final VoidCallback? onPressed;
+  /// Widget a la derecha; por defecto, el icono "más" inerte de siempre.
+  final Widget? trailing;
+  const AppBarCarrousel({super.key, required this.title, this.iconBottom = false, this.onPressed, this.trailing});
 
   @override
   Widget build(BuildContext context) {
+    double screenHeight = MediaQuery.of(context).size.height;
+    bool screenAspectRatio = false;
+    if(screenHeight>800){
+      screenAspectRatio = true;
+    }    
+    else if(screenHeight <= 600){
+      screenAspectRatio = false;
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10.0),
       child: Row(
@@ -22,18 +34,23 @@ class AppBarCarrousel extends StatelessWidget{
               color: Colors.grey,
             ),
             onPressed: () => {
-              FocusScope.of(context).unfocus(),
-              Navigator.pop(context),
+              if(onPressed != null){
+                onPressed!()
+              }
+              else{
+                FocusScope.of(context).unfocus(),
+                Navigator.pop(context),
+              }              
             },
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 0),
             child: Text(this.title,
               textAlign: TextAlign.left,
-              style: GetTextStyle.XL(context),
+              style: (screenAspectRatio)?GetTextStyle.XL(context):GetTextStyle.L(context),
             ),
           ),
-          IconButton(
+          trailing ?? IconButton(
             icon: Icon(
               Icons.more_vert,
               size: 25.0,

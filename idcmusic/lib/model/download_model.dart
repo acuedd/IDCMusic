@@ -3,113 +3,280 @@ import 'dart:io';
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/view_state_list_model.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart';
-import 'package:localstorage/localstorage.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:http/http.dart' as http;
 
-const String kLocalStorageSearch = 'kLocalStorageSearch';
 const String kDownloadList = 'kDownloadList';
 const String kDirectoryPath = 'kDirectoryPath';
+const String kDownloadWifiOnly = 'kDownloadWifiOnly';
 
-class DownloadListModel extends ViewStateListModel<Song>{
-  DownloadModel downloadModel;
-
-  DownloadListModel({this.downloadModel});
+/// La descarga no se hizo porque la preferencia "Solo con wifi" está activa y
+/// el teléfono no está en wifi (ni ethernet).
+class DownloadBlocked implements Exception {
+  final String message;
+  const DownloadBlocked([this.message = 'Las descargas están limitadas a wifi. Cámbialo en General › Descargas.']);
 
   @override
-  Future<Map<dynamic, dynamic>> loadData() async{
-    LocalStorage localStorage = LocalStorage(kLocalStorageSearch);
-    await localStorage.ready; 
-    
-    List<Song> downloadList = (localStorage.getItem(kDownloadList) ?? []).map<Song>((item){
-      return Song.fromJsonMap(item);
-    }).toList();
-    downloadModel.setDownloads(downloadList); 
-    setIdle(); 
+  String toString() => message;
+}
 
-    Map<dynamic, dynamic> downloadreturn = Map<dynamic, dynamic>();
-    downloadreturn["valido"] = 0;
-    return downloadreturn;
+/// Resultado de [DownloadModel.downloadMany].
+class DownloadBatchResult {
+  /// Descargadas ahora.
+  final int done;
+
+  /// Las que fallaron (red, 404…).
+  final int failed;
+
+  /// Las que ya estaban descargadas o no tienen URL.
+  final int skipped;
+
+  /// `true` si no se descargó nada por la preferencia "Solo con wifi".
+  final bool blocked;
+
+  const DownloadBatchResult({this.done = 0, this.failed = 0, this.skipped = 0, this.blocked = false});
+}
+
+/// Carga la lista de descargas guardada y la entrega a [DownloadModel].
+class DownloadListModel extends ViewStateListModel<Song> {
+  final DownloadModel downloadModel;
+
+  DownloadListModel({required this.downloadModel});
+
+  @override
+  Future<Map<dynamic, dynamic>> loadData() async {
+    await downloadModel.load();
+    setIdle();
+    return {"valido": 1, "detalle": downloadModel.downloadSong};
   }
 }
 
-class DownloadModel with ChangeNotifier{
-  DownloadModel(){
-    _directoryPath = StorageManager.sharedPreferences.getString(kDirectoryPath);
+/// Descargas para escuchar sin conexión. El archivo se guarda en los
+/// documentos de la app con el nombre `<songid>` (igual que siempre, para
+/// respetar lo ya descargado) y la lista en `SharedPreferences`.
+class DownloadModel with ChangeNotifier {
+  /// [connectivityProbe] dice si hay wifi/ethernet ahora; por defecto
+  /// consulta `connectivity_plus`. Los tests inyectan uno propio.
+  DownloadModel({Future<bool> Function()? connectivityProbe})
+      : _connectivityProbe = connectivityProbe ?? _onWifiOrEthernet {
+    _directoryPath = StorageManager.sharedPreferences.getString(kDirectoryPath) ??
+        StorageManager.documentsDirectory.path;
+    _wifiOnly = StorageManager.sharedPreferences.getBool(kDownloadWifiOnly) ?? true;
   }
-  List<Song> _downloadSong;
+
+  final Future<bool> Function() _connectivityProbe;
+
+  /// Solo descargar con wifi (o ethernet). Activado por defecto para no
+  /// gastar datos móviles.
+  bool _wifiOnly = true;
+  bool get wifiOnly => _wifiOnly;
+  set wifiOnly(bool v) {
+    if (v == _wifiOnly) return;
+    _wifiOnly = v;
+    StorageManager.sharedPreferences.setBool(kDownloadWifiOnly, v);
+    notifyListeners();
+  }
+
+  /// `true` si se puede descargar ya: sin la restricción de wifi, o en wifi.
+  Future<bool> canDownloadNow() async => !_wifiOnly || await _connectivityProbe();
+
+  static Future<bool> _onWifiOrEthernet() async {
+    try {
+      final result = await Connectivity().checkConnectivity();
+      return result.contains(ConnectivityResult.wifi) || result.contains(ConnectivityResult.ethernet);
+    } catch (e) {
+      // Si el plugin no responde no se puede saber; se bloquea por prudencia.
+      debugPrint('DownloadModel: no se pudo consultar la conexión: $e');
+      return false;
+    }
+  }
+
+  List<Song> _downloadSong = [];
   List<Song> get downloadSong => _downloadSong;
 
-  setDownloads(List<Song> downloadSong){
+  /// Canciones que se están descargando ahora mismo (por `songid`).
+  final Set<String> _inProgress = {};
+  bool isDownloading(Song s) => _inProgress.contains('${s.songid}');
+
+  /// Avance 0..1 de cada descarga en curso; `null` si el servidor no informa
+  /// el tamaño (indeterminado).
+  final Map<String, double?> _progress = {};
+  double? progressOf(Song s) => _progress['${s.songid}'];
+
+  /// Cuántas descargas hay en curso (para resúmenes en la UI).
+  int get inProgressCount => _inProgress.length;
+
+  bool _loaded = false;
+
+  Future<void> load() async {
+    if (_loaded) return;
+    final items = await StorageManager.readList(kDownloadList);
+    _downloadSong = items.map(Song.fromJsonMap).toList();
+    _loaded = true;
+    // Si el archivo ya no existe (p. ej. el sistema limpió documentos), se
+    // quita de la lista para no ofrecer algo que no va a sonar.
+    _downloadSong.removeWhere((s) => !File(_fileFor(s)).existsSync());
+    notifyListeners();
+  }
+
+  void setDownloads(List<Song> downloadSong) {
     _downloadSong = downloadSong;
     notifyListeners();
-  } 
+  }
 
-  download(Song song){
-    if(_downloadSong.contains(song)){
-      removeFile(song);
-    }
-    else{
-      downloadFile(song);
+  /// Alterna: descarga si no está, borra si ya estaba.
+  Future<void> download(Song song) async {
+    if (isDownload(song)) {
+      await removeFile(song);
+    } else {
+      await downloadFile(song);
     }
   }
 
-  String getSongUrl(Song s){
-    return s.url;
-  }
+  String getSongUrl(Song s) => s.url ?? '';
 
-  Future downloadFile(Song s) async{
-    final bytes = await readBytes(Uri.parse(getSongUrl(s)));
-    final dir = await getApplicationDocumentsDirectory();
-    setDirectoryPath(dir.path);
-    final file = File('${dir.path}/${s.songid}.${s.ext}');
-
-    if(await file.exists()){
-      return; 
-    }
-
-    await file.writeAsBytes(bytes);
-    if(await file.exists()){
-      _downloadSong.add(s);
-      saveData();
+  /// Descarga [s]. Lanza [DownloadBlocked] si "Solo con wifi" está activo y
+  /// no hay wifi; lanza el error de red si la descarga falla.
+  Future<void> downloadFile(Song s) async {
+    final key = '${s.songid}';
+    if (_inProgress.contains(key)) return;
+    final url = getSongUrl(s);
+    if (url.isEmpty) return;
+    if (!await canDownloadNow()) throw const DownloadBlocked();
+    _inProgress.add(key);
+    _progress[key] = 0;
+    notifyListeners();
+    try {
+      final file = File(_fileFor(s));
+      if (!await file.exists()) {
+        await _fetchTo(url, file, (p) {
+          _progress[key] = p;
+          notifyListeners();
+        });
+      }
+      if (await file.exists() && !isDownload(s)) {
+        _downloadSong.add(s);
+        await saveData();
+      }
+    } catch (e) {
+      debugPrint('DownloadModel: fallo al descargar $key: $e');
+      rethrow;
+    } finally {
+      _inProgress.remove(key);
+      _progress.remove(key);
       notifyListeners();
     }
   }
 
-  String _directoryPath; 
+  /// Descarga en streaming a un archivo temporal y lo renombra al terminar,
+  /// para no dejar archivos a medias si se corta la red. Informa el avance
+  /// (0..1) cuando el servidor manda `Content-Length`; si no, `null`.
+  Future<void> _fetchTo(String url, File target, void Function(double?) onProgress) async {
+    final client = http.Client();
+    final tmp = File('${target.path}.part');
+    try {
+      final response = await client.send(http.Request('GET', Uri.parse(url)));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('HTTP ${response.statusCode}', uri: Uri.parse(url));
+      }
+      final total = response.contentLength;
+      var received = 0;
+      var lastNotified = 0.0;
+      final sink = tmp.openWrite();
+      try {
+        await for (final chunk in response.stream) {
+          sink.add(chunk);
+          received += chunk.length;
+          if (total != null && total > 0) {
+            final p = received / total;
+            if (p - lastNotified >= 0.02 || p >= 1) {
+              lastNotified = p;
+              onProgress(p);
+            }
+          } else {
+            onProgress(null);
+          }
+        }
+      } finally {
+        await sink.close();
+      }
+      await tmp.rename(target.path);
+    } catch (_) {
+      if (await tmp.exists()) await tmp.delete();
+      rethrow;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Descarga en orden las que falten; los fallos individuales no detienen
+  /// al resto. Si "Solo con wifi" bloquea, no descarga nada y devuelve
+  /// `blocked: true`.
+  Future<DownloadBatchResult> downloadMany(List<Song> songs) async {
+    final pending = songs.where((s) => !isDownload(s) && getSongUrl(s).isNotEmpty).toList();
+    final skipped = songs.length - pending.length;
+    if (pending.isEmpty) return DownloadBatchResult(skipped: skipped);
+    if (!await canDownloadNow()) return DownloadBatchResult(skipped: skipped, blocked: true);
+    var done = 0, failed = 0;
+    for (final s in pending) {
+      try {
+        await downloadFile(s);
+        if (isDownload(s)) done++;
+      } on DownloadBlocked {
+        // Se perdió el wifi a medias: se detiene el lote.
+        return DownloadBatchResult(done: done, failed: failed, skipped: skipped, blocked: true);
+      } catch (_) {
+        failed++;
+      }
+    }
+    return DownloadBatchResult(done: done, failed: failed, skipped: skipped);
+  }
+
+  /// Cuántas de [songs] faltan por descargar.
+  int pendingCount(Iterable<Song> songs) =>
+      songs.where((s) => !isDownload(s) && getSongUrl(s).isNotEmpty).length;
+
+  /// Borra varias descargas de una vez (archivo y entrada en la lista).
+  Future<void> removeMany(Iterable<Song> songs) async {
+    final ids = songs.map((s) => '${s.songid}').toSet();
+    for (final s in songs) {
+      final file = File(_fileFor(s));
+      if (await file.exists()) await file.delete();
+    }
+    _downloadSong.removeWhere((d) => ids.contains('${d.songid}'));
+    await saveData();
+    notifyListeners();
+  }
+
+  String _directoryPath = '';
   String get getDirectoryPath => _directoryPath;
-  setDirectoryPath(String directoryPath){
-    _directoryPath = directoryPath; 
+
+  void setDirectoryPath(String directoryPath) {
+    _directoryPath = directoryPath;
     StorageManager.sharedPreferences.setString(kDirectoryPath, _directoryPath);
   }
 
-  Future removeFile(Song s) async{
-    final dir = await getApplicationDocumentsDirectory(); 
-    final file = File('${dir.path}/${s.songid}.mp3');
-    setDirectoryPath(dir.path); 
-    if(await file.exists()){
-      await file.delete();
-      _downloadSong.remove(s);
-      saveData(); 
-      notifyListeners();
-    }
+  String _fileFor(Song s) => '${StorageManager.documentsDirectory.path}/${s.songid}';
+
+  /// Ruta local si la canción está descargada y el archivo existe.
+  String? localPathFor(Song s) {
+    if (!isDownload(s)) return null;
+    final path = _fileFor(s);
+    return File(path).existsSync() ? path : null;
   }
 
-  saveData() async {
-    LocalStorage localStorage = LocalStorage(kLocalStorageSearch);
-    await localStorage.ready;
-    localStorage.setItem(kDownloadList, _downloadSong);
+  Future<void> removeFile(Song s) async {
+    final file = File(_fileFor(s));
+    if (await file.exists()) await file.delete();
+    _downloadSong.removeWhere((d) => '${d.songid}' == '${s.songid}');
+    await saveData();
+    notifyListeners();
   }
 
-  isDownload(Song newSong){
-    bool isDownload = false; 
-    for(int i =0; i < _downloadSong.length; i++){
-      if(_downloadSong[i].songid == newSong.songid){
-        isDownload = true;
-        break;
-      }
-    }
-    return isDownload;
-  }
+  Future<void> saveData() =>
+      StorageManager.writeList(kDownloadList, _downloadSong.map((s) => s.toJson()).toList());
+
+  bool isDownload(Song newSong) =>
+      _downloadSong.any((s) => '${s.songid}' == '${newSong.songid}');
 }

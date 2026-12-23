@@ -14,14 +14,14 @@ import 'package:provider/provider.dart';
 class RecentlySongs extends StatefulWidget{
   final List<Song> songs;
 
-  RecentlySongs(this.songs);
+  const RecentlySongs(this.songs, {super.key});
 
   @override
   _RecentlySongsState createState() => _RecentlySongsState();
 }
 
 class _RecentlySongsState extends State<RecentlySongs>{
-  final int intLimitShowRecently = 3;
+  final int intLimitShowRecently = 4;
 
   @override
   Widget build(BuildContext context) {
@@ -47,12 +47,12 @@ class _RecentlySongsState extends State<RecentlySongs>{
       ),
       ListView.builder(
         shrinkWrap: true,
-        physics: new NeverScrollableScrollPhysics(),
+        physics: const NeverScrollableScrollPhysics(),
         scrollDirection: Axis.vertical,
-        itemCount: intLimitShowRecently,
+        itemCount: widget.songs.length < intLimitShowRecently ? widget.songs.length : intLimitShowRecently,
         itemBuilder: (BuildContext context, int index){
           Song data = widget.songs[index];
-          return SongItem(song: data, songs: new List<Song>.from(widget.songs),index: index);
+          return SongItem(song: data, songs: List<Song>.from(widget.songs),index: index);
         },
       ),
     ]);

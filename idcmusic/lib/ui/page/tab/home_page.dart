@@ -1,245 +1,455 @@
-
 import 'dart:io';
 
+import 'package:church_of_christ/model/catalog.dart';
+import 'package:church_of_christ/model/catalog_cache.dart';
 import 'package:church_of_christ/model/collections_model.dart';
+import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
-import 'package:church_of_christ/provider/provider_widget.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
 import 'package:church_of_christ/service/base_repository.dart';
-import 'package:church_of_christ/ui/page/player_page.dart';
+import 'package:church_of_christ/ui/page/album_page.dart';
+import 'package:church_of_christ/ui/page/artist_detail_page.dart';
+import 'package:church_of_christ/ui/page/library/library_page.dart';
 import 'package:church_of_christ/ui/page/search_page.dart';
+import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/page/welcome_page.dart';
-import 'package:church_of_christ/ui/widgets/albums_carousel.dart';
+import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/skeleton.dart';
 import 'package:church_of_christ/ui/widgets/dialog_presentation.dart';
-import 'package:church_of_christ/ui/widgets/for_you_carousel.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/recently_songs.dart';
+import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
-import 'package:church_of_christ/utils/anims/record_anim.dart';
+import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_web_browser/flutter_web_browser.dart';
-import 'package:package_info/package_info.dart';
+import 'package:in_app_review/in_app_review.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:launch_review/launch_review.dart'; 
 
-class HomePage extends StatefulWidget{
+/// Inicio: todo se deriva del catálogo cargado por [HomeModel], sin pedir
+/// nada extra al backend. Secciones: accesos rápidos, mixes diarios, temas,
+/// novedades, artistas, descubre hoy y lo más reciente.
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
   @override
-  _HomePageState createState() => _HomePageState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> with TickerProviderStateMixin, AutomaticKeepAliveClientMixin{
-
-  AnimationController controllerRecord; 
-  Animation<double> animationRecord; 
-  final _inputController = TextEditingController(); 
-  final _commonTween = new Tween<double>(begin: 0.0, end: 1.0); 
+class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin {
+  final _inputController = TextEditingController();
 
   @override
   bool get wantKeepAlive => true;
 
   @override
   void initState() {
-     super.initState();
-     controllerRecord = new AnimationController(
-       duration: const Duration(milliseconds: 15000), vsync: this);
-     animationRecord = new CurvedAnimation(parent: controllerRecord, curve: Curves.linear);
-     animationRecord.addStatusListener((status) {
-       if(status == AnimationStatus.completed){
-         controllerRecord.repeat();
-       }
-       else if(status == AnimationStatus.dismissed ){
-         controllerRecord.forward();
-       }
-     });
-    
-    
-    Future.delayed(Duration.zero, () async {
-      PackageInfo packageInfo = await PackageInfo.fromPlatform();
-
-      String version = packageInfo.version;
-      String packageName = packageInfo.packageName;
-      String appName = packageInfo.appName;
-      String os = Platform.operatingSystem;
-      // Show the Register page
-      final SharedPreferences prefs = await SharedPreferences.getInstance();  
-      // First time app boots
-      if (prefs.getBool('register_seen') == null)
-        prefs.setBool('register_seen', false);
-      if (prefs.getString('register_date') == null)
-        prefs.setString(
-          'register_date',
-          DateTime.now().toIso8601String(),
-        );
-
-      BaseRepository.getLastVersionApp(os, packageName).then((value){
-                
-        if(value["valido"] != null && value["valido"] == 1){
-          if(version != value["version"]){
-            final datecheck = DateTime.parse(prefs.getString('register_date'));
-            final difference = DateTime.now().difference(datecheck).inDays;
-            if (difference >= 7) {
-              showDialog(
-                context: context,
-                builder: (context) => PresentationDialog.goStore(context, () => LaunchReview.launch(
-                      androidAppId: packageName, 
-                      iOSAppId: Url.appStoreID
-                    ), "Ir a la tienda",appName, false)
-              );
-            }            
-          }
-        }
-      });
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<HomeModel>().ensureLoaded();
     });
-
+    Future.delayed(Duration.zero, _checkVersion);
   }
-  
+
+  Future<void> _checkVersion() async {
+    final packageInfo = await PackageInfo.fromPlatform();
+    final version = packageInfo.version;
+    final packageName = packageInfo.packageName;
+    final appName = packageInfo.appName;
+    final os = Platform.operatingSystem;
+    final prefs = await SharedPreferences.getInstance();
+    // Primera vez que arranca la app.
+    if (prefs.getBool('register_seen') == null) prefs.setBool('register_seen', false);
+    if (prefs.getString('register_date') == null) {
+      prefs.setString('register_date', DateTime.now().toIso8601String());
+    }
+
+    BaseRepository.getLastVersionApp(os, packageName, version: version).then((value) {
+      if (!mounted) return;
+      void askUpdate() => showDialog(
+            context: context,
+            builder: (context) => PresentationDialog.goStore(
+                context, () => InAppReview.instance.openStoreListing(appStoreId: Url.appStoreID), "Actualizar", appName, false),
+          );
+      if (value["valido"] != null && value["valido"] == 1) {
+        if (version != value["version"]) {
+          final datecheck = DateTime.parse(prefs.getString('register_date') ?? DateTime.now().toIso8601String());
+          if (DateTime.now().difference(datecheck).inDays >= 7) askUpdate();
+        }
+      } else {
+        askUpdate();
+      }
+    }).catchError((Object e) {
+      // Sin red no hay comprobación de versión; no es un error para el usuario.
+      debugPrint('versionApp no disponible: $e');
+    });
+  }
+
   @override
   void dispose() {
-    super.dispose();
     _inputController.dispose();
-    controllerRecord.dispose();
     super.dispose();
+  }
+
+  String get _greeting {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Buenos días';
+    if (h < 19) return 'Buenas tardes';
+    return 'Buenas noches';
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-
-    SongModel songModel = Provider.of(context);
-    if(songModel.isPlaying){
-      controllerRecord.forward();
-    }
-    else {
-      controllerRecord.stop(canceled: false);
-    }
+    final songModel = context.watch<SongModel>();
+    final home = context.watch<HomeModel>();
 
     return Scaffold(
-      body: GestureDetector( 
-        onTap: (){
-          FocusScope.of(context).requestFocus(FocusNode());          
-        },
-        child: SafeArea( 
-          child: ProviderWidget<HomeModel>( 
-            onModelReady: (homeModel) async{
-              await homeModel.initData();
-            },
-            model: HomeModel(),
-            autoDispose: false,
-            builder: (context, homeModel, child){
-              if(homeModel.busy){
-                return ViewStateBusyWidget();
-              }
-              else if(homeModel.error && homeModel.list.isEmpty){
-                return ViewStateErrorWidget(
-                  error: homeModel.viewStateError, 
-                  onPressed: homeModel.initData
-                );
-              }
-
-              CollectionModel albums = homeModel?.albums ?? CollectionModel();
-              List<Song> foryou = homeModel?.forYou ?? [];
-              List<Song> songsRecently = homeModel?.songsRecently ?? [];              
-
-              return Column(children: <Widget>[
-                Padding( 
-                  padding: const EdgeInsets.symmetric(vertical: 10.0),
-                  child: Row( 
-                    children: <Widget>[
-                      Expanded( 
-                        child: Container( 
-                          margin: EdgeInsets.symmetric(horizontal: 20.0),
-                          decoration: BoxDecoration( 
-                            color: Theme.of(context).accentColor.withAlpha(50), 
-                            borderRadius: BorderRadius.circular(30.0),                            
-                          ),
-                          child: TextField( 
-                            style: TextStyle( 
-                              fontSize: 15.0, 
-                              color: Colors.grey,
-                            ),
-                            controller: _inputController,
-                            onChanged: (value){},
-                            onSubmitted: (value){
-                              if(value.isNotEmpty == true){
-                                Navigator.push(context, 
-                                  MaterialPageRoute(
-                                    builder: (_) => SearchPage( 
-                                      input: value,
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                            decoration: InputDecoration( 
-                              border: InputBorder.none, 
-                              enabledBorder: InputBorder.none, 
-                              focusedBorder: InputBorder.none,
-                              prefixIcon: Icon( 
-                                Icons.search, 
-                                color: Colors.grey,
-                              ), 
-                              hintText: songModel.songs != null
-                                ? songModel.currentSong.title
-                                : "Track,album,artist,podcast"
-                            ),
-                          ),
-                        ),
-                      ),
-                      Padding( 
-                        padding: const EdgeInsets.only(right: 10.0),
-                        child: IconButton( 
-                          icon: Icon(Icons.device_unknown),
-                          color: Theme.of(context).accentColor,
-                          iconSize: 30.0,
-                          onPressed: (){
-                            Navigator.push(
-                              context, 
-                              SlideTopRouteBuilder(WelcomeScreen(popRoute: true,)),
-                            );                            
-                          },
-                        ),
-                      ),
-                      /*Padding( 
-                        padding: const EdgeInsets.only(right: 20.0),
-                        child: RotateRecord(
-                          animation: _commonTween.animate(controllerRecord),
-                        ),
-                      )*/
-                    ],
-                  ),
-                ),
-                Expanded( 
-                  child: SmartRefresher( 
-                    header: WaterDropHeader(),
-                    controller: homeModel.refreshController,
-                    onRefresh: () async{
-                      await homeModel.refresh();
-                      homeModel.showErrorMessage(context);
-                    },
-                    child: ListView(children: <Widget>[
-                      SizedBox(height: 10,),
-                      ForYouCarousel(foryou),
-                      (songsRecently.length >0)
-                        ? RecentlySongs(songsRecently)
-                        : SizedBox.shrink(),
-                      AlbumsCarousel(albums.collections),
-                    ]),
-                  ),
-                ),
-              ]);
-
-            },
-          ),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).requestFocus(FocusNode()),
+        child: SafeArea(
+          child: Column(children: <Widget>[
+            _header(context),
+            Expanded(child: _body(context, home)),
+          ]),
         ),
       ),
-      bottomNavigationBar: BottomAppBar( 
-        child: PlayerWidget(songModel),
+      bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.secondary;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 6, 10, 4),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_greeting, style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+                    Text('Acaplayer', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Acerca de la app',
+                icon: const Icon(Icons.help_outline),
+                color: AppPalette.mutedOf(context),
+                iconSize: 26,
+                onPressed: () => Navigator.push(context, SlideTopRouteBuilder(const WelcomeScreen(popRoute: true))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(
+            margin: const EdgeInsets.only(right: 10),
+            decoration: BoxDecoration(color: accent.withAlpha(AppPalette.isDark(context) ? 56 : 50), borderRadius: BorderRadius.circular(23.0)),
+            child: TextField(
+              style: const TextStyle(fontSize: 15.0),
+              controller: _inputController,
+              readOnly: true,
+              textInputAction: TextInputAction.search,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Buscar canción, artista, álbum o tema',
+                hintStyle: TextStyle(color: AppPalette.mutedOf(context), fontSize: 14),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
+  Widget _body(BuildContext context, HomeModel home) {
+    if (home.busy && !home.hasData) return const HomeSkeleton();
+    if (home.error && !home.hasData) {
+      return ViewStateErrorWidget(error: home.viewStateError!, onPressed: home.initData);
+    }
+    final catalog = home.catalog;
+    final discover = catalog.discover(n: 8);
+    final novedades = catalog.novedades;
+    final artists = catalog.topArtists(8);
+    final themes = catalog.themes(8);
+
+    return SmartRefresher(
+      header: const WaterDropHeader(),
+      controller: home.refreshController,
+      onRefresh: () async {
+        await home.refresh();
+        if (context.mounted) home.showErrorMessage(context);
+      },
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 16),
+        children: <Widget>[
+          if (home.offline) _OfflineBanner(home: home),
+          const SizedBox(height: 8),
+          _QuickAccess(catalog: catalog),
+          if (themes.isNotEmpty) ...[
+            _SectionTitle(title: 'Temas'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final t in themes)
+                    ActionChip(
+                      label: Text(t),
+                      onPressed: () => SongListPage.open(context, title: t, songs: catalog.songsWithTag(t)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (novedades.isNotEmpty) ...[
+            _SectionTitle(title: 'Novedades', action: 'Ver todo', onAction: () => LibraryPage.open(context, initialTab: 0)),
+            SizedBox(
+              height: 196,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                itemCount: novedades.length,
+                itemBuilder: (context, i) => _AlbumCard(collection: novedades[i], catalog: catalog),
+              ),
+            ),
+          ],
+          if (artists.isNotEmpty) ...[
+            _SectionTitle(title: 'Artistas', action: 'Ver todo', onAction: () => LibraryPage.open(context, initialTab: 1)),
+            SizedBox(
+              height: 140,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                itemCount: artists.length,
+                itemBuilder: (context, i) => _ArtistBubble(artist: artists[i]),
+              ),
+            ),
+          ],
+          if (discover.isNotEmpty) ...[
+            _SectionTitle(title: 'Descubre hoy', subtitle: 'cambia cada día'),
+            for (var i = 0; i < discover.length; i++) SongItem(song: discover[i], songs: discover, index: i),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                onPressed: () => LibraryPage.open(context, initialTab: 2),
+                child: Text('Ver las ${catalog.songs.length} canciones'),
+              ),
+            ),
+          ],
+          if (home.songsRecently.isNotEmpty) RecentlySongs(home.songsRecently),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aviso discreto cuando la red falló y se muestra el catálogo guardado.
+class _OfflineBanner extends StatelessWidget {
+  final HomeModel home;
+  const _OfflineBanner({required this.home});
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppPalette.mutedOf(context);
+    final at = home.cachedAt;
+    final text = 'Sin conexión · catálogo guardado${at == null ? '' : ' · actualizado ${relativeAge(at)}'}';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+      decoration: BoxDecoration(color: AppPalette.surface2Of(context), borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off, size: 18, color: muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text, style: TextStyle(fontSize: 12, color: muted), maxLines: 2, overflow: TextOverflow.ellipsis),
+          ),
+          TextButton(onPressed: home.refresh, child: const Text('Reintentar')),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final String? action;
+  final VoidCallback? onAction;
+  const _SectionTitle({required this.title, this.subtitle, this.action, this.onAction});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          if (subtitle != null) ...[
+            const SizedBox(width: 10),
+            Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(subtitle!, style: GetTextStyle.S(context))),
+          ],
+          const Spacer(),
+          if (action != null)
+            InkWell(
+              onTap: onAction,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(action!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppPalette.accentOnOf(context))),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aleatorio sobre todo el catálogo, Favoritas y Mis listas con sus conteos.
+class _QuickAccess extends StatelessWidget {
+  final Catalog catalog;
+  const _QuickAccess({required this.catalog});
+
+  @override
+  Widget build(BuildContext context) {
+    final downloads = context.watch<DownloadModel>().downloadSong;
+    final recent = context.watch<HomeModel>().songsRecently;
+    final n = catalog.songs.length;
+    String plural(int k, String one, String many) => '$k ${k == 1 ? one : many}';
+    // Solo atajos que no están ya en la barra inferior: Favoritas y Listas
+    // tienen su pestaña; estos tres son acciones o rincones de Biblioteca.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          _QuickCard(
+            icon: Icons.shuffle,
+            title: 'Aleatorio',
+            subtitle: plural(n, 'canción', 'canciones'),
+            onTap: n == 0 ? null : () => SongListPage.play(context, catalog.songs, shuffle: true),
+          ),
+          const SizedBox(width: 10),
+          if (!Platform.isIOS) ...[
+            _QuickCard(
+              icon: Icons.cloud_done_outlined,
+              title: 'Descargadas',
+              subtitle: downloads.isEmpty ? 'Sin conexión' : plural(downloads.length, 'canción', 'canciones'),
+              onTap: () => LibraryPage.open(context, initialTab: 3),
+            ),
+            const SizedBox(width: 10),
+          ],
+          _QuickCard(
+            icon: Icons.history,
+            title: 'Recientes',
+            subtitle: recent.isEmpty ? 'Aún nada' : plural(recent.length, 'canción', 'canciones'),
+            onTap: recent.isEmpty
+                ? null
+                : () => SongListPage.open(context, title: 'Recientes', subtitle: 'Lo último que escuchaste', songs: List<Song>.from(recent)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  const _QuickCard({required this.icon, required this.title, required this.subtitle, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppPalette.accentOnOf(context);
+    return Expanded(
+      child: Material(
+        color: AppPalette.surface2Of(context),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: accent, size: 22),
+                const SizedBox(height: 6),
+                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(subtitle, style: TextStyle(fontSize: 11, color: AppPalette.mutedOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AlbumCard extends StatelessWidget {
+  final Collection collection;
+  final Catalog catalog;
+  const _AlbumCard({required this.collection, required this.catalog});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = catalog.songsOfCollection(collection).length;
+    return InkWell(
+      onTap: () => Navigator.push(context, SlideLeftRouteBuilder(AlbumsPage(collection))),
+      child: Container(
+        width: 132,
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CoverArt(imageUrl: collection.path_image, label: collection.name_collection ?? '', seed: collection.id, size: 132, radius: 16),
+            const SizedBox(height: 6),
+            Text(collection.name_collection ?? '', style: GetTextStyle.M(context), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text('${collection.fullname ?? ''} · $n', style: GetTextStyle.S(context), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ArtistBubble extends StatelessWidget {
+  final ArtistStats artist;
+  const _ArtistBubble({required this.artist});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = artist.songs.length;
+    return InkWell(
+      onTap: () => ArtistDetailPage.open(context, artist.name),
+      child: Container(
+        width: 92,
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        child: Column(
+          children: [
+            CoverArt(imageUrl: artist.image, label: artist.name, seed: artist.id, size: 84, circle: true),
+            const SizedBox(height: 6),
+            Text(artist.name, style: GetTextStyle.SM(context), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+            Text('$n ${n == 1 ? "canción" : "canciones"}', style: GetTextStyle.S(context), maxLines: 1, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
 }

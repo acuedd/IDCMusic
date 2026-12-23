@@ -1,31 +1,24 @@
 import 'dart:io';
 
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
-import 'package:church_of_christ/ui/widgets/dialog_presentation.dart';
-import 'package:church_of_christ/ui/widgets/dialog_round.dart';
-import 'package:church_of_christ/ui/widgets/header_text.dart';
-import 'package:church_of_christ/ui/widgets/list_cell.dart';
-import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/ui/widgets/settings_group.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_mailer/flutter_mailer.dart';
-import 'package:flutter_web_browser/flutter_web_browser.dart';
-import 'package:launch_review/launch_review.dart';
-import 'package:package_info/package_info.dart';
-import 'package:row_collection/row_collection.dart';
+import 'package:in_app_review/in_app_review.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-class AboutScreen extends StatefulWidget{
+/// Información de la app: cabecera con logo y versión, y grupos al estilo de Ajustes.
+class AboutScreen extends StatefulWidget {
+  const AboutScreen({super.key});
+
   @override
-  _AboutScreenState createState() => _AboutScreenState();  
+  State<AboutScreen> createState() => _AboutScreenState();
 }
 
-class _AboutScreenState extends State<AboutScreen>{
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-
-  PackageInfo _packageInfo = PackageInfo( 
-    version: "Unknown",
-    buildNumber: "Unknown", appName: '', packageName: '',
-  );
+class _AboutScreenState extends State<AboutScreen> {
+  PackageInfo? _packageInfo;
 
   @override
   void initState() {
@@ -33,182 +26,187 @@ class _AboutScreenState extends State<AboutScreen>{
     _initPackageInfo();
   }
 
-  Future<Null> _initPackageInfo() async {
+  Future<void> _initPackageInfo() async {
     final PackageInfo info = await PackageInfo.fromPlatform();
+    if (!mounted) return;
     setState(() => _packageInfo = info);
   }
-  
+
+  Future<void> _openUrl(String url) async {
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
 
   @override
-  Widget build(BuildContext context) {    
-    return Scaffold( 
-      body: SafeArea( 
-        child: Column( 
+  Widget build(BuildContext context) {
+    final muted = AppPalette.mutedOf(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
           children: <Widget>[
-            AppBarCarrousel(title: "Información"),
-            Expanded( 
-              child: ListView( children: <Widget>[
-                HeaderText(text: "Sobre la app"), 
-                ListCell.icon( 
-                  context: context,
-                  icon: Icons.info,
-                  trailing: Icon(Icons.chevron_right),
-                  title: "Versión ${_packageInfo.version}",
-                  subtitle: "Echa un vistazo a los nuevos cambios",
-                  onTap: () => Navigator.of(context).pushNamed("/changelog"),
-                ), 
-                Separator.divider(indent: 72),
-                ListCell.icon( 
-                  context: context,
-                  icon: Icons.star,
-                  trailing: Icon(Icons.chevron_right),
-                  title: "¿Disfrutando de la app?",
-                  subtitle: "Deja tu experiencia de tienda",
-                  onTap: () async =>{
-                    await LaunchReview.launch(
-                      androidAppId: _packageInfo.packageName, 
-                      iOSAppId: Url.appStoreID),
-                  },
-                ),
-                HeaderText(text: "Autor"),
-                ListCell.icon(
-                  context: context,
-                    icon: Icons.person,
-                    trailing: Icon(Icons.chevron_right),
-                    title: "Aplicaciones libres",
-                    subtitle: "Bien diseñadas y hechas con amor",
-                    onTap: () async => {
-                      if(Platform.isAndroid){
-                        await FlutterWebBrowser.openWebPage(
-                          url: Url.authorStore,
-                          customTabsOptions: CustomTabsOptions(
-                            toolbarColor: Theme.of(context).primaryColor,
-                            secondaryToolbarColor: Theme.of(context).accentColor
-                          )
-                        ),
-                      }
-                      else{
-                        await FlutterWebBrowser.openWebPage(
-                          url: Url.authorAppStore,
-                          safariVCOptions: SafariViewControllerOptions(
-                            barCollapsingEnabled: true,
-                            preferredBarTintColor: Theme.of(context).accentColor,
-                          ),
-                        ),
-                      }
-                    }
-                  ),
-                  ListCell.icon(
-                    context: context,
-                    icon: Icons.cake,
-                    trailing: Icon(Icons.chevron_right),
-                    title: "Apoya la iniciativa",
-                    subtitle: "Escríbeme en whatsapp",
-                    onTap: () => showDialog(
-                      context: context,
-                      builder: (context) => PresentationDialog.about(context, ()async{
-                        Navigator.pop(context, true);
-                        await FlutterWebBrowser.openWebPage(
-                          url: Url.apiContactMe
-                        );
+            const AppBarCarrousel(title: "Información"),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 24),
+                children: <Widget>[
+                  _Hero(info: _packageInfo),
+                  SettingsGroup(title: 'La app', children: [
+                    const _ExpandableRow(
+                      icon: LeadIcon(Icons.gavel_outlined, Color(0xFF8D6E63)),
+                      title: 'Disclaimer',
+                      subtitle: 'Importante sobre la música',
+                      text: Url.disclaimer,
+                    ),
+                    ListTile(
+                      leading: const LeadIcon(Icons.star_outline, Color(0xFFE2B93B)),
+                      title: const Text('Calificar en la tienda'),
+                      subtitle: const Text('Cuéntanos tu experiencia'),
+                      trailing: Icon(Icons.chevron_right, color: muted),
+                      onTap: () async {
+                        await InAppReview.instance.openStoreListing(appStoreId: Url.appStoreID);
                       },
-                      "Contáctame"
-                      ),
                     ),
-                  ),
-                  Separator.divider(indent: 72),
-                  ListCell.icon(
-                    context: context,
-                    icon: Icons.mail,
-                    trailing: Icon(Icons.chevron_right),
-                    title: "Envíame un correo",
-                    subtitle: "Reporta fallos o solicita nuevas funciones",
-                    onTap: () async {
-                      if (Platform.isIOS) {
-                        final bool canSend = await FlutterMailer.canSendMail();
-                        if (!canSend) {
-                          const SnackBar snackbar =
-                              const SnackBar(content: Text('No hay aplicación de email disponible', textAlign: TextAlign.center,),);
-                          _scaffoldKey.currentState.showSnackBar(snackbar);
-                          return;
-                        }
-                      }
-                      await FlutterMailer.send(MailOptions(
-                        isHTML: true,
-                        subject: Url.authorEmail['subject'],
-                        recipients: [Url.authorEmail['address']],
-                      ));
-                    
-                    },
-                  ),
-                  HeaderText(text: "Agradecimientos"),
-                  ListCell.icon(
-                    context: context,
-                    icon: Icons.favorite,
-                    trailing: Icon(Icons.chevron_right),
-                    title: "Iglesia de Cristo GT",
-                    subtitle: "Iglesia de Cristo en Mixco Nueva Jerusalén",
-                    onTap: () => showDialog(
-                      context: context,
-                      builder: (context) => RoundDialog(
-                        title: "Agradecimiento",
-                        children: [
-                          Padding(padding: EdgeInsets.only(left: 25, right: 25),
-                            child: Text(Url.strAcknoledgementChurch, 
-                            textAlign: TextAlign.justify,
-                            style: GetTextStyle.subtitle1(context)),
-                          ),
-                        ],
-                      ),
+                  ]),
+                  SettingsGroup(title: 'Autor', children: [
+                    ListTile(
+                      leading: const LeadIcon(Icons.apps, Color(0xFF42A5F5)),
+                      title: const Text('Más apps del autor'),
+                      subtitle: const Text('Bien diseñadas y hechas con amor'),
+                      trailing: Icon(Icons.chevron_right, color: muted),
+                      onTap: () => _openUrl(Platform.isAndroid ? Url.authorStore : Url.authorAppStore),
                     ),
-                  ),                  
-                  Separator.divider(indent: 72),
-                  ListCell.icon(
-                    context: context,
-                    icon: Icons.favorite,
-                    trailing: Icon(Icons.chevron_right),
-                    title: "Gratitud",
-                    subtitle: "A personas especiales",
-                    onTap: () => showDialog(
-                      context: context,
-                      builder: (context) => RoundDialog(
-                        title: "Con gratitud",
-                        children: [
-                          Padding(padding: EdgeInsets.only(left: 25, right: 25),
-                            child: Text(Url.strAcknoledgement, 
-                            textAlign: TextAlign.justify,
-                            style: GetTextStyle.subtitle1(context)),
-                          ),
-                        ],
-                      ),
+                    ListTile(
+                      leading: const LeadIcon(Icons.forum_outlined, Color(0xFF26A69A)),
+                      title: const Text('Grupo de Telegram'),
+                      subtitle: const Text('Platiquemos de la app'),
+                      trailing: Icon(Icons.chevron_right, color: muted),
+                      onTap: () => _openUrl(Url.apiTelegramGroup),
                     ),
-                  ),
-                  Separator.divider(indent: 72),
-                  ListCell.icon(
-                    context: context,
-                    icon: Icons.thumb_up,
-                    trailing: Icon(Icons.chevron_right),
-                    title: "Gracias",
-                    subtitle: "A todos los artistas",
-                    onTap: () => showDialog(
-                      context: context,
-                      builder: (context) => RoundDialog(
-                        title: "GRACIAS",
-                        children: [
-                          Padding(padding: EdgeInsets.only(left: 25, right: 25),
-                            child: Text(Url.thanksToArtist, 
-                            textAlign: TextAlign.justify,
-                            style: GetTextStyle.subtitle1(context)),
-                          ),
-                        ],
-                      ),
+                    ListTile(
+                      leading: const LeadIcon(Icons.camera_alt_outlined, Color(0xFF9C6ADE)),
+                      title: const Text('Instagram'),
+                      subtitle: const Text('Conoce al autor'),
+                      trailing: Icon(Icons.chevron_right, color: muted),
+                      onTap: () => _openUrl(Url.apiInstagram),
                     ),
+                  ]),
+                  const SettingsGroup(title: 'Agradecimientos', children: [
+                    _ExpandableRow(
+                      icon: LeadIcon(Icons.church_outlined, Color(0xFF6C7BD9)),
+                      title: 'Iglesia de Cristo GT',
+                      subtitle: 'Iglesia de Cristo en Mixco Nueva Jerusalén',
+                      text: Url.strAcknoledgementChurch,
+                    ),
+                    _ExpandableRow(
+                      icon: LeadIcon(Icons.favorite_outline, AppPalette.accent),
+                      title: 'Con gratitud',
+                      subtitle: 'A personas especiales',
+                      text: Url.strAcknoledgement,
+                    ),
+                    _ExpandableRow(
+                      icon: LeadIcon(Icons.mic_none, AppPalette.success),
+                      title: 'A los artistas',
+                      subtitle: 'Gracias por compartir su música',
+                      text: Url.thanksToArtist,
+                    ),
+                  ]),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                    child: Text('Hecho con ♥ por Ed Acu 👽',
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: muted)),
                   ),
-              ]),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Logo, nombre, lema y la versión instalada (toca para ver las novedades).
+class _Hero extends StatelessWidget {
+  final PackageInfo? info;
+  const _Hero({required this.info});
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppPalette.mutedOf(context);
+    final version = info == null ? 'Versión …' : 'Versión ${info!.version} (build ${info!.buildNumber})';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+      child: Column(children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Image.asset('assets/icons/acamusic.png', width: 88, height: 88, fit: BoxFit.cover),
+        ),
+        const SizedBox(height: 14),
+        const Text('Acaplayer', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('Música cristiana a capela', style: TextStyle(fontSize: 14, color: muted)),
+        const SizedBox(height: 12),
+        Material(
+          color: AppPalette.surface2Of(context),
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => Navigator.of(context).pushNamed('/changelog'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Text(version, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: muted)),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Fila que despliega su texto largo debajo, en lugar de abrir un diálogo.
+class _ExpandableRow extends StatefulWidget {
+  final Widget icon;
+  final String title;
+  final String subtitle;
+  final String text;
+  const _ExpandableRow({required this.icon, required this.title, required this.subtitle, required this.text});
+
+  @override
+  State<_ExpandableRow> createState() => _ExpandableRowState();
+}
+
+class _ExpandableRowState extends State<_ExpandableRow> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppPalette.mutedOf(context);
+    return Column(children: [
+      ListTile(
+        leading: widget.icon,
+        title: Text(widget.title),
+        subtitle: Text(widget.subtitle),
+        trailing: AnimatedRotation(
+          turns: _open ? 0.5 : 0,
+          duration: const Duration(milliseconds: 200),
+          child: Icon(Icons.expand_more, color: muted),
+        ),
+        onTap: () => setState(() => _open = !_open),
+      ),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: _open
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(72, 0, 20, 16),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(widget.text,
+                      textAlign: TextAlign.left, style: TextStyle(fontSize: 14.5, height: 1.45, color: muted)),
+                ),
+              )
+            : const SizedBox(width: double.infinity),
+      ),
+    ]);
   }
 }

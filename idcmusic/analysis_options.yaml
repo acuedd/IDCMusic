@@ -1,0 +1,23 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # Flutter 3.50 marca package:flutter/material.dart como deprecado a favor de
+    # material_ui; la migración queda para una versión posterior.
+    deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - "**/*.g.dart"
+    - android/**
+    - ios/**
+
+linter:
+  rules:
+    avoid_print: true
+    prefer_const_constructors: false
+    prefer_const_literals_to_create_immutables: false
+    use_key_in_widget_constructors: false
+    file_names: false
+    camel_case_types: false
+    non_constant_identifier_names: false
+    library_private_types_in_public_api: false

@@ -1,49 +1,140 @@
-
+import 'package:church_of_christ/model/artist_model.dart';
+import 'package:church_of_christ/model/catalog.dart';
+import 'package:church_of_christ/model/catalog_cache.dart';
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/provider/view_state_model.dart';
 import 'package:church_of_christ/provider/view_state_refresh_list_model.dart';
 import 'package:church_of_christ/service/base_repository.dart';
 import 'package:church_of_christ/utils/functions.dart';
 
-class HomeModel extends ViewStateRefreshListModel{
-  static const albumValueList = [':(', '(TT_TT)', '(TT_TT)', '(TT_TT)', '(TT_TT)'];
+/// Trae las cuatro respuestas crudas del catálogo, en este orden:
+/// colecciones, autores, canciones y recientes.
+typedef CatalogFetcher = Future<List<dynamic>> Function();
 
-  CollectionModel _albums; 
-  List<Song> _forYou; 
-  List<Song> _songsRecently;
-  CollectionModel get albums => _albums;
-  List<Song> get forYou => _forYou; 
+/// Carga el catálogo completo (colecciones, autores, canciones) en tres
+/// peticiones y expone un [Catalog] del que Inicio, Biblioteca y el detalle de
+/// artista derivan todo en el cliente. Es un provider global: se carga una vez
+/// y se refresca con "deslizar para actualizar" en Inicio.
+///
+/// El último catálogo bueno se guarda en disco ([CatalogCache]): al arrancar se
+/// pinta desde ahí y se refresca por detrás; si la red falla y ya hay datos, se
+/// conservan y se marca [offline] en vez de pasar al estado de error.
+class HomeModel extends ViewStateRefreshListModel {
+  /// Tope de canciones por petición; el catálogo acapella es de cientos.
+  static const songsLimit = '2000';
+
+  final CatalogCache _cache;
+  final CatalogFetcher _fetch;
+
+  HomeModel({CatalogCache? cache, CatalogFetcher? fetch})
+      : _cache = cache ?? CatalogCache(),
+        _fetch = fetch ?? _fetchFromNetwork;
+
+  static Future<List<dynamic>> _fetchFromNetwork() => Future.wait<dynamic>([
+        BaseRepository.fetchCollections(limitFrom: "0", limitTo: "500"),
+        BaseRepository.fetchAuthors(limitFrom: "0", limitTo: "500"),
+        BaseRepository.fetchShongList(limitFrom: "0", limitTo: songsLimit),
+        BaseRepository.fetchShongList(recently: "Y", limitFrom: "0", limitTo: "10"),
+      ]);
+
+  Catalog _catalog = Catalog.empty;
+  List<Song> _songsRecently = [];
+  bool _started = false;
+  bool _fromCache = false;
+  bool _offline = false;
+  DateTime? _cachedAt;
+
+  Catalog get catalog => _catalog;
   List<Song> get songsRecently => _songsRecently;
+  bool get hasData => !_catalog.isEmpty;
 
-  @override
-  Future<Map<dynamic, dynamic>> loadData({int pageNum}) async{
-    List<Future> futures = []; 
+  /// El catálogo mostrado viene del disco y aún no se ha refrescado de la red.
+  bool get fromCache => _fromCache;
 
+  /// El último intento de refrescar falló pero se sigue mostrando el catálogo
+  /// guardado.
+  bool get offline => _offline;
 
-    futures.add(BaseRepository.fetchCollections(randomSort: "true", limitFrom: "0", limitTo: "7"));
-    futures.add(BaseRepository.fetchShongList(randomSort: "true", limitFrom: "0", limitTo: "10"));
-    futures.add(BaseRepository.fetchShongList(randomSort: "true", recently: "Y"));
-    
-    //futures.add(BaseRepository.fetchCollections());
-      var result = await Future.wait(futures);
-      Map<dynamic,dynamic> tmpSongRecently = result[2];
-      Map<dynamic,dynamic> tmpForYou = result[1];
+  /// Cuándo se obtuvo de la red el catálogo que se está mostrando (el guardado
+  /// en disco o el de la última carga buena); `null` si nunca hubo uno.
+  DateTime? get cachedAt => _cachedAt;
 
-      _songsRecently = [];
-      _forYou = [];
-
-      CollectionModel collectionModel = CollectionModel.fromJson(result[0]);
-      _albums = collectionModel;
-      
-      if(tmpForYou.containsKey("resources")){
-        _forYou = convertResponseToListSong(result[1]["resources"]);
+  /// Carga la primera vez; las siguientes llamadas no hacen nada. Si hay
+  /// catálogo en disco se pinta al momento y luego se refresca de la red.
+  Future<void> ensureLoaded() async {
+    if (_started) return;
+    _started = true;
+    final cached = await _cache.read();
+    if (cached != null) {
+      final data = _apply(cached.collections, cached.authors, cached.songs, cached.recently);
+      if (hasData) {
+        _fromCache = true;
+        _cachedAt = cached.savedAt;
+        list = data;
+        setIdle(); // notifica: Inicio pinta ya, sin esqueleto.
+        await refresh();
+        return;
       }
-    
-      if(tmpSongRecently.containsKey("resources")){
-        _songsRecently = convertResponseToListSong(result[2]["resources"] ?? []);
-      }
-      
-      return result[2];
+    }
+    await initData();
   }
 
+  @override
+  Future<Map<dynamic, dynamic>> loadData({int? pageNum}) async {
+    final result = await _fetch();
+    Map<dynamic, dynamic> at(int i) => i < result.length ? _asMap(result[i]) : <dynamic, dynamic>{};
+    final collections = at(0), authors = at(1), songs = at(2), recently = at(3);
+    final data = _apply(collections, authors, songs, recently);
+
+    // Llegó de la red: ya no es copia ni estamos sin conexión.
+    _fromCache = false;
+    _offline = false;
+    if (hasData) {
+      final now = DateTime.now();
+      await _cache.write(collections: collections, authors: authors, songs: songs, recently: recently, savedAt: now);
+      _cachedAt = now;
+    }
+    return data;
+  }
+
+  /// Construye el [Catalog] desde las respuestas crudas; devuelve el mapa que
+  /// espera ViewStateListModel (vacío si no hay nada, para marcar "vacío").
+  Map<dynamic, dynamic> _apply(
+    Map<dynamic, dynamic> collectionsJson,
+    Map<dynamic, dynamic> authorsJson,
+    Map<dynamic, dynamic> songsJson,
+    Map<dynamic, dynamic> recentlyJson,
+  ) {
+    List<Song> songsOf(Map<dynamic, dynamic> m) =>
+        m.containsKey("resources") ? convertResponseToListSong(m["resources"] ?? []) : [];
+
+    final collections = CollectionModel.fromJson(collectionsJson).collections;
+    final authors = AuthorModel.fromJson(authorsJson).authors;
+    final songs = songsOf(songsJson);
+    _songsRecently = songsOf(recentlyJson);
+    _catalog = Catalog(collections: collections, authors: authors, songs: songs);
+    return songs.isEmpty && collections.isEmpty ? {} : songsJson;
+  }
+
+  static Map<dynamic, dynamic> _asMap(dynamic v) => v is Map ? v : <dynamic, dynamic>{};
+
+  /// `refresh()` (también el de "deslizar para actualizar") llama aquí cuando
+  /// falla la red. Si ya hay catálogo (del disco o de una carga anterior) se
+  /// conserva: se marca [offline] y el estado sigue en idle para que Inicio
+  /// no cambie a la pantalla de error. Sin datos, se comporta como siempre.
+  @override
+  void setError(Object? e, StackTrace? stackTrace, {String? message}) {
+    if (!hasData) {
+      super.setError(e, stackTrace, message: message);
+      return;
+    }
+    _offline = true;
+    printErrorStack(e, stackTrace);
+    setIdle();
+  }
+
+  // Compatibilidad con pantallas que todavía leen estas propiedades.
+  CollectionModel get albums => CollectionModel(collections: _catalog.novedades);
+  AuthorModel get authors => AuthorModel(authors: _catalog.authors);
 }

@@ -5,13 +5,15 @@ import 'package:flutter/material.dart';
 class RadioCell<T> extends StatelessWidget{
 
   final String title;
-  final T groupValue, value;
-  final Function(T) onChanged;
+  final T? groupValue;
+  final T value;
+  final ValueChanged<T?>? onChanged;
 
   const RadioCell({
-    this.title,
+    super.key,
+    required this.title,
     this.groupValue,
-    this.value,
+    required this.value,
     this.onChanged,
   });
 
@@ -24,7 +26,7 @@ class RadioCell<T> extends StatelessWidget{
       ),
       dense: true,
       groupValue: groupValue,
-      activeColor: Theme.of(context).accentColor,
+      activeColor: Theme.of(context).colorScheme.secondary,
       value: value,
       onChanged: onChanged,
     );

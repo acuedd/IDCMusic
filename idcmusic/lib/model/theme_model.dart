@@ -1,125 +1,178 @@
 import 'dart:math';
 
+import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/ui/helper/theme_helper.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:church_of_christ/ui/helper/theme_helper.dart';
-import 'package:church_of_christ/config/storage_manager.dart';
 
-class ThemeModel with ChangeNotifier{
-  static const kThemeColorIndex = 'kThemeColorIndex';
+class ThemeModel with ChangeNotifier {
+  /// v2: -1 (o ausente) es el naranja de marca; 0.. indexa `Colors.primaries`.
+  static const kThemeColorIndex = 'kThemeColorIndex2';
   static const kThemeUserDarkMode = 'kThemeUserDarkMode';
   static const kFontIndex = 'kFontIndex';
 
-  static const fontValueList = ['system', 'kuaile'];
+  /// Índice 0 = fuente del sistema; el resto, fuentes incluidas en assets.
+  static const fontValueList = ['system', 'Lato'];
 
   bool _userDarkMode;
-
   MaterialColor _themeColor;
-
   int _fontIndex;
 
-  ThemeModel(){
-    _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? false;
+  ThemeModel()
+      : _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? true,
+        _themeColor = _colorFromIndex(StorageManager.sharedPreferences.getInt(kThemeColorIndex) ?? -1),
+        _fontIndex = StorageManager.sharedPreferences.getInt(kFontIndex) ?? 1;
 
-    _themeColor = Colors.primaries[
-      StorageManager.sharedPreferences.getInt(kThemeColorIndex) ?? 5
-    ];
+  static MaterialColor _colorFromIndex(int index) =>
+      index < 0 || index >= Colors.primaries.length ? AppPalette.brandSwatch : Colors.primaries[index];
 
-    _fontIndex = StorageManager.sharedPreferences.getInt(kFontIndex) ?? 0;
-  }
+  /// Acentos disponibles en Ajustes: el de marca primero.
+  static List<MaterialColor> get accentChoices => [AppPalette.brandSwatch, ...Colors.primaries];
 
   int get fontIndex => _fontIndex;
+  bool get userDarkMode => _userDarkMode;
+  MaterialColor get themeColor => _themeColor;
 
-  void switchTheme({ bool useDarkMode, MaterialColor color}){
+  void switchTheme({bool? useDarkMode, MaterialColor? color}) {
     _userDarkMode = useDarkMode ?? _userDarkMode;
     _themeColor = color ?? _themeColor;
-    debugPrint('color --> ${_themeColor}');
     notifyListeners();
     saveTheme2Storage(_userDarkMode, _themeColor);
   }
 
-  void switchRandomTheme({ Brightness brightness }){
-    int colorIndex = Random().nextInt(Colors.primaries.length -1);
-    switchTheme(
-      useDarkMode: Random().nextBool(),
-      color: Colors.primaries[colorIndex],
-    );
+  void switchRandomTheme({Brightness? brightness}) {
+    final colorIndex = Random().nextInt(Colors.primaries.length - 1);
+    switchTheme(useDarkMode: Random().nextBool(), color: Colors.primaries[colorIndex]);
   }
 
-  switchFont(int index){
+  void switchFont(int index) {
     _fontIndex = index;
     switchTheme();
     saveFontIndex(index);
   }
 
-  saveTheme2Storage(bool userDarkMode, MaterialColor themeColor) async {
-    var index = Colors.primaries.indexOf(themeColor);
+  Future<void> saveTheme2Storage(bool userDarkMode, MaterialColor themeColor) async {
+    final index = Colors.primaries.indexOf(themeColor);
     await Future.wait([
-      StorageManager.sharedPreferences.setBool(kThemeUserDarkMode, userDarkMode), 
+      StorageManager.sharedPreferences.setBool(kThemeUserDarkMode, userDarkMode),
       StorageManager.sharedPreferences.setInt(kThemeColorIndex, index),
     ]);
   }
 
-  static String fontName(index, context){
-    switch(index){
-      case 0: 
+  static String fontName(int index, BuildContext context) {
+    switch (index) {
+      case 0:
         return "auto";
       case 1:
-        return "ZCOOL KuaiLe";
+        return "Lato";
       default:
         return '';
     }
   }
 
-  static saveFontIndex(int index) async{
+  static Future<void> saveFontIndex(int index) async {
     await StorageManager.sharedPreferences.setInt(kFontIndex, index);
   }
 
-  themeData({bool platformDarkMode: false}){
-    var isDark = platformDarkMode || _userDarkMode;
-    Brightness brightness = isDark ? Brightness.dark : Brightness.light;
+  ThemeData themeData({bool platformDarkMode = false}) {
+    final isDark = platformDarkMode || _userDarkMode;
+    final brightness = isDark ? Brightness.dark : Brightness.light;
 
-    var themeColor = _themeColor;
-    var accentColor = isDark ? themeColor[800] : _themeColor;
-    var scaffoldBackgroundColor = isDark ? Color(0xFF373331) : Colors.white;
+    final themeColor = _themeColor;
+    // El naranja de marca usa la paleta de AppPalette; un color elegido por
+    // el usuario en Ajustes se respeta en ambos modos.
+    final brand = identical(themeColor, AppPalette.brandSwatch);
+    final Color accentColor = isDark
+        ? (brand ? AppPalette.accent : themeColor[700]!)
+        : (brand ? AppPalette.accentLight : themeColor);
+    final scaffoldBackgroundColor = isDark ? AppPalette.bg : AppPalette.bgLight;
+    final onBackground = isDark ? AppPalette.text : AppPalette.textLight;
+    final accentOn = isDark ? (brand ? AppPalette.accentOn : themeColor[200]!) : accentColor;
+
+    final colorScheme = ColorScheme(
+      brightness: brightness,
+      primary: themeColor,
+      onPrimary: Colors.white,
+      secondary: accentColor,
+      onSecondary: Colors.white,
+      error: Colors.red,
+      onError: Colors.white,
+      surface: isDark ? AppPalette.surface : AppPalette.surfaceLight,
+      onSurface: onBackground,
+      primaryContainer: themeColor,
+      secondaryContainer: isDark ? accentColor.withAlpha(72) : (brand ? AppPalette.brandSwatch[50]! : themeColor[100]!),
+      onSecondaryContainer: accentOn,
+    );
+
     var themeData = ThemeData(
-      brightness: brightness, 
-      primaryColorBrightness: Brightness.dark,
-      accentColorBrightness: Brightness.dark, 
-      primarySwatch: themeColor, 
-      accentColor: accentColor, 
-      scaffoldBackgroundColor: scaffoldBackgroundColor, 
-      fontFamily: fontValueList[fontIndex],
+      useMaterial3: false,
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: scaffoldBackgroundColor,
+      fontFamily: _fontIndex == 0 ? null : fontValueList[_fontIndex.clamp(0, fontValueList.length - 1)],
     );
 
     themeData = themeData.copyWith(
-      brightness: brightness, 
-      accentColor: accentColor, 
-      cupertinoOverrideTheme: CupertinoThemeData(
-        primaryColor: themeColor, 
-        brightness: brightness,
-      ), 
-      appBarTheme : themeData.appBarTheme.copyWith(elevation: 0), 
-      splashColor: themeColor.withAlpha(50), 
-      hintColor: themeData.hintColor.withAlpha(90), 
-      errorColor: Colors.red, 
-      cursorColor: accentColor, 
+      cupertinoOverrideTheme: CupertinoThemeData(primaryColor: themeColor, brightness: brightness),
+      appBarTheme: themeData.appBarTheme.copyWith(elevation: 0),
+      splashColor: themeColor.withAlpha(50),
       textTheme: themeData.textTheme.copyWith(
-        subtitle1: themeData.textTheme.subtitle1.copyWith(textBaseline: TextBaseline.alphabetic)
-      ), 
-      textSelectionColor: accentColor.withAlpha(60), 
-      textSelectionHandleColor: accentColor.withAlpha(60), 
-      toggleableActiveColor: accentColor, 
+        titleMedium: themeData.textTheme.titleMedium?.copyWith(textBaseline: TextBaseline.alphabetic),
+      ),
+      cardColor: isDark ? AppPalette.surface2 : AppPalette.surfaceLight,
+      dividerColor: isDark ? AppPalette.divider : AppPalette.dividerLight,
+      hintColor: isDark ? AppPalette.muted : AppPalette.mutedLight,
+      iconTheme: themeData.iconTheme.copyWith(color: isDark ? AppPalette.muted : null),
       chipTheme: themeData.chipTheme.copyWith(
-        pressElevation: 0, 
-        padding: EdgeInsets.symmetric(horizontal: 10), 
-        labelStyle: themeData.textTheme.caption, 
-        backgroundColor: themeData.chipTheme.backgroundColor.withOpacity(0.1), 
-      ), 
+        pressElevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        labelStyle: themeData.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13, color: onBackground),
+        secondaryLabelStyle: themeData.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13, color: onBackground),
+        backgroundColor: Colors.transparent,
+        selectedColor: accentColor.withAlpha(isDark ? 115 : 50),
+        side: BorderSide(color: isDark ? AppPalette.outline : AppPalette.dividerLight),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        showCheckmark: true,
+        checkmarkColor: accentOn,
+      ),
+      tabBarTheme: themeData.tabBarTheme.copyWith(
+        labelColor: accentOn,
+        unselectedLabelColor: isDark ? AppPalette.muted : AppPalette.mutedLight,
+        indicatorColor: accentOn,
+        dividerColor: isDark ? AppPalette.divider : AppPalette.dividerLight,
+      ),
+      bottomAppBarTheme: themeData.bottomAppBarTheme.copyWith(
+        color: isDark ? AppPalette.mini : AppPalette.surfaceLight,
+        elevation: 0,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: accentColor,
+          foregroundColor: Colors.white,
+          textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          minimumSize: const Size(0, 40),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: accentOn,
+          side: BorderSide(color: isDark ? AppPalette.outline : accentColor),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: accentOn)),
+      sliderTheme: themeData.sliderTheme.copyWith(
+        activeTrackColor: accentOn,
+        thumbColor: accentOn,
+        inactiveTrackColor: isDark ? AppPalette.outline : null,
+        trackHeight: 3,
+      ),
+      progressIndicatorTheme: themeData.progressIndicatorTheme.copyWith(color: accentOn),
       inputDecorationTheme: ThemeHelper.inputDecorationTheme(themeData),
     );
 
     return themeData;
-  
   }
 }

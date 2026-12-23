@@ -1,181 +1,151 @@
-import 'package:church_of_christ/utils/functions.dart';
-import 'package:flutter/material.dart';
-import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/utils/palette.dart';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 
-class SongListCarousel extends StatefulWidget{
+/// Cola de reproducción: la pista actual resaltada, arrastrar para reordenar
+/// y deslizar para quitar. Se usa dentro de la hoja inferior del reproductor.
+class SongListCarousel extends StatelessWidget {
+  const SongListCarousel({super.key});
 
-  @override
-  _ForYouCarouselState createState() => _ForYouCarouselState();
-}
-
-class _ForYouCarouselState extends State<SongListCarousel>{
-  Widget _buildSongItem(Song data){
-    FavoriteModel favoriteModel = Provider.of(context);
-    SongModel songModel = Provider.of(context);
-    return data.songid == songModel.currentSong.songid
-        ? Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20.0),
-              child: Container(
-                padding: EdgeInsets.all(10),
-                color: Theme.of(context).accentColor.withAlpha(90),
-                child: Row(
-                  children: <Widget>[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12.0),
-                      child: Container(
-                        width: 50,
-                        height: 50,
-                        child: Utils.image(data.pic) //Image.network(data.pic),
-                      ),
-                    ),
-                    SizedBox(width: 20.0,),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            data.title,
-                            style: data.url == null
-                              ? TextStyle(
-                                fontSize: 12.0,
-                                fontWeight: FontWeight.w600,
-                                  color: Colors.grey,
-                                )
-                              : TextStyle(
-                                fontSize: 12.0,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          SizedBox(height: 10,),
-                          Text(
-                            data.author,
-                            style: data.url == null
-                                ? TextStyle(
-                              fontSize: 10.0,
-                              color: Colors.grey,
-                            )
-                                : TextStyle(
-                              fontSize: 10.0,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.pause,
-                        size: 20.0,
-                      ),
-                      onPressed: () => favoriteModel.collect(data)
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          )
-        : Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 30.0),
-          child: Row(
-            children: <Widget>[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12.0),
-                child: Container(
-                  width: 50, height: 50, child: Utils.image(data.pic),
-                ),
-              ),
-              SizedBox(width: 20.0,),
-              Expanded(
-                child:Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      data.title,
-                      style: data.url == null
-                          ? TextStyle(
-                        fontSize: 12.0,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey,
-                      )
-                          : TextStyle(
-                        fontSize: 12.0,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    SizedBox(
-                      height: 10,
-                    ),
-                    Text(
-                      data.author,
-                      style: data.url == null
-                          ? TextStyle(
-                        fontSize: 10.0,
-                        color: Colors.grey,
-                      )
-                          : TextStyle(
-                        fontSize: 10.0,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ]),
-              ),
-              IconButton(
-                  onPressed: () => favoriteModel.collect(data),
-                  icon: data.url == null
-                    ? Icon(
-                        Icons.favorite_border,
-                        color: Color(0xFFE0E0E0),
-                        size: 20.0,
-                      )
-                      : favoriteModel.isCollect(data)
-                      ? Icon(
-                          Icons.favorite,
-                          color: Theme.of(context).accentColor,
-                          size: 20.0,
-                        )
-                      : Icon(
-                    Icons.favorite_border,
-                    size: 20.0,
-                  )),
-            ],
-          ) ,
-        );
+  /// Abre la cola como hoja inferior.
+  static Future<void> show(BuildContext context) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppPalette.isDark(context) ? AppPalette.surface : AppPalette.surfaceLight,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => const FractionallySizedBox(heightFactor: 0.72, child: SongListCarousel()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    SongModel songModel = Provider.of(context);
-    return Expanded(
-      child: ListView.builder(
-        scrollDirection: Axis.vertical,
-        itemCount: songModel.songs.length,
-        itemBuilder: (BuildContext context, int index){
-          Song data = songModel.songs[index];
-          return GestureDetector(
-            onTap: (){
-              if(null != data.url){
-                songModel.setCurrentIndex(index);
-                songModel.setPlayNow(true);
-                songModel.playNowIndex();
-                Future.delayed(new Duration(milliseconds: 100), () {
-                  songModel.setPlayNow(false);
-                });
-              }
-            },
-            child: _buildSongItem(data),
-          );
-        },
+    final songModel = context.watch<SongModel>();
+    final songs = songModel.songs;
+    final muted = AppPalette.mutedOf(context);
+    final accent = AppPalette.accentOnOf(context);
+
+    return Column(children: [
+      const SizedBox(height: 10),
+      Container(width: 36, height: 4, decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 12, 6),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Cola de reproducción', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(
+                songs.isEmpty
+                    ? 'Nada en cola'
+                    : '${songs.length} ${songs.length == 1 ? 'canción' : 'canciones'} · ${songModel.songNumber} de ${songs.length}',
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+            ]),
+          ),
+          Text('Arrastra para ordenar', style: TextStyle(fontSize: 11, color: muted)),
+        ]),
       ),
-    );
+      Expanded(
+        child: songs.isEmpty
+            ? Center(child: Text('Elige una canción para empezar', style: TextStyle(color: muted)))
+            : ReorderableListView.builder(
+                padding: const EdgeInsets.only(bottom: 24),
+                itemCount: songs.length,
+                onReorder: (from, to) {
+                  if (to > from) to -= 1;
+                  songModel.moveInQueue(from, to);
+                },
+                proxyDecorator: (child, _, __) => Material(
+                  color: Colors.transparent,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppPalette.surface2Of(context),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: child,
+                  ),
+                ),
+                itemBuilder: (context, index) {
+                  final song = songs[index];
+                  final isCurrent = index == songModel.currentSongIndex;
+                  final failed = songModel.failedIds.contains('${song.songid}');
+                  return Dismissible(
+                    key: ValueKey('queue-${song.songid}-$index'),
+                    direction: DismissDirection.endToStart,
+                    background: Container(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 24),
+                      color: Colors.redAccent.withAlpha(140),
+                      child: const Icon(Icons.delete_outline, color: Colors.white),
+                    ),
+                    onDismissed: (_) => songModel.removeFromQueue(index),
+                    child: Container(
+                      color: isCurrent ? accent.withAlpha(28) : Colors.transparent,
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: const EdgeInsets.only(left: 16, right: 4),
+                        onTap: () => songModel.playAt(index),
+                        leading: Stack(alignment: Alignment.center, children: [
+                          CoverArt(
+                            imageUrl: song.pic,
+                            label: song.name_collection ?? song.title ?? '',
+                            seed: song.name_collection ?? song.songid,
+                            size: 42,
+                            radius: 8,
+                          ),
+                          if (isCurrent)
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(8)),
+                              child: Icon(
+                                songModel.isPlaying ? Icons.graphic_eq : Icons.pause,
+                                color: accent,
+                                size: 22,
+                              ),
+                            ),
+                        ]),
+                        title: Text(
+                          song.title ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
+                            color: failed ? Colors.redAccent : (isCurrent ? accent : null),
+                          ),
+                        ),
+                        subtitle: Text(
+                          failed ? 'No se pudo reproducir' : (song.author ?? ''),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: failed ? Colors.redAccent : muted),
+                        ),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(
+                            tooltip: 'Quitar de la cola',
+                            icon: Icon(Icons.close, size: 18, color: muted),
+                            onPressed: () => songModel.removeFromQueue(index),
+                          ),
+                          ReorderableDragStartListener(
+                            index: index,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              child: Icon(Icons.drag_handle, color: muted),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  );
+                },
+              ),
+      ),
+    ]);
   }
 }

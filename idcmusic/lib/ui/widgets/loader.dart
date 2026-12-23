@@ -2,16 +2,18 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 class Loader extends StatefulWidget{
+  const Loader({super.key});
+
   @override
   _LoaderState createState() => _LoaderState();
 }
 
 class _LoaderState extends State<Loader> with SingleTickerProviderStateMixin{
   
-  AnimationController controller; 
-  Animation<double> animation_rotation;
-  Animation<double> animation_radius_in;
-  Animation<double> animation_radius_out;
+  late AnimationController controller;
+  late Animation<double> animation_rotation;
+  late Animation<double> animation_radius_in;
+  late Animation<double> animation_radius_out;
 
   final double initialRadius = 30.0;
   double radius = 0.0;
@@ -140,10 +142,10 @@ class _LoaderState extends State<Loader> with SingleTickerProviderStateMixin{
 
 class Dot extends StatelessWidget{
 
-  final double radius; 
-  final Color color; 
+  final double radius;
+  final Color color;
 
-  Dot({this.radius, this.color});
+  const Dot({super.key, required this.radius, required this.color});
 
   @override
   Widget build(BuildContext context) {

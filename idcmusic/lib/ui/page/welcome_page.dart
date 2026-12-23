@@ -1,259 +1,160 @@
-import 'dart:io';
-
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 
-List itemsAndroid = [
-  {
-    "header": "Disclaimer",
-    "description":
-        "Esta app es completamente gratuita y no lucramos con el contenido, los derechos de las canciones pertenecen a sus respectivos autores y asociados. Esta app no pretende adueñarse de ninguno de esos derechos, sin embargo, te motivamos a que apoyes con tus aportes a tus artistas para seguir creando contenido. Si alguna canción infringe en derechos de autor o no tiene los permisos para compartir, por favor reportala en nuestro apartado de 'Contáctanos' para hacer las gestiones pertinentes.",
-    "image": "assets/images/1.png"
-  },
-  {
-    "header": "Usar el app",
-    "description":
-        "Aquí podrás escuchar las canciones cristianas acapella." +
-        "Si conoces a algún coro que desee compartir su música mediante el app, ¡ayúdanos a contactarlo!. En el apartado de información del app puedes contactar con nosotros.",
-    "image": "assets/images/1.png"
-  },
-  {
-    "header": "Contenido",
-    "description":
-        "Puedes bucar tu contenido por álbum, ver todas las canciones o busccar por palabra, album o nombre en la barra de búsqueda",
-    "image": "assets/images/screen1acamusic.png"
-  },
-  {
-    "header": "Reproducción",
-    "description":
-        "Puedes descargar, agregar a favoritas o ver tu listado de reproducción.",
-    "image": "assets/images/screen2acamusic.png"
-  },
-  {
-    "header": "Sin conexión",
-    "description":
-        "Puedes disfrutar de tu música favorita cuando te quedes sin conexión, solo asegurate de tener descargadas tus canciones favoritas.",
-    "image": "assets/images/screen3acamusic.png"
-  },
-  {
-    "header": "Con estilo",
-    "description":
-        "Puedes usar tus colores favoritos y crea tu propio estilo.",
-    "image": "assets/images/screen4acamusic.png"
-  },
-  {
-    "header": "Comparte",
-    "description":
-        "Comparte con tus amigos ésta aplicación para que otros puedan ser bendecidos a través de la música. ",
-    "image": "assets/images/3.png"
-  }
-];
-
-List itemsIOS = [
-  {
-    "header": "Disclaimer",
-    "description":
-        "Esta app es completamente gratuita y no lucramos con el contenido, los derechos de las canciones pertenecen a sus respectivos autores y asociados. Esta app no pretende adueñarse de ninguno de esos derechos, sin embargo, te motivamos a que apoyes con tus aportes a tus artistas para seguir creando contenido. Si alguna canción infringe en derechos de autor o no tiene los permisos para compartir, por favor reportala en nuestro apartado de 'Contáctanos' para hacer las gestiones pertinentes.",
-    "image": "assets/images/1.png"
-  },
-  {
-    "header": "Usar el app",
-    "description":
-        "Aquí podrás escuchar las canciones cristianas acapella." +
-        "Si conoces a algún coro que desee compartir su música mediante el app, ¡ayúdanos a contactarlo!. En el apartado de información del app puedes contactar con nosotros.",
-    "image": "assets/images/1.png"
-  },
-  {
-    "header": "Contenido",
-    "description":
-        "Puedes bucar tu contenido por álbum, ver todas las canciones o busccar por palabra, album o nombre en la barra de búsqueda",
-    "image": "assets/images/screen1acamusic.png"
-  },
-  {
-    "header": "Reproducción",
-    "description":
-        "Puedes descargar, agregar a favoritas o ver tu listado de reproducción.",
-    "image": "assets/images/screenshootiOS2.png"
-  },
-  {
-    "header": "Con estilo",
-    "description":
-        "Puedes usar tus colores favoritos y crea tu propio estilo.",
-    "image": "assets/images/screen4acamusic.png"
-  },
-  {
-    "header": "Comparte",
-    "description":
-        "Comparte con tus amigos ésta aplicación para que otros puedan ser bendecidos a través de la música. ",
-    "image": "assets/images/3.png"
-  }
-];
-
-class WelcomeScreen extends StatefulWidget{
+/// Aviso de primera ejecución (también se abre desde Inicio con [popRoute]).
+/// Pantalla única y sobria: logo, tres puntos breves y un botón fijo abajo.
+class WelcomeScreen extends StatelessWidget {
   final bool popRoute;
-  WelcomeScreen({this.popRoute = false});
-  
-  @override
-  _WelcomeScreen createState() => _WelcomeScreen();
-}
+  const WelcomeScreen({super.key, this.popRoute = false});
 
-class _WelcomeScreen extends State<WelcomeScreen>{
-  double currentPage = 0.0;
-  final _pageViewController = new PageController(); 
+  static const List<_WelcomeItem> _items = [
+    _WelcomeItem(
+      icon: Icons.volunteer_activism_outlined,
+      title: 'Gratis y sin ánimo de lucro',
+      body: 'No ganamos dinero con esta app. Los derechos de cada canción '
+          'pertenecen a sus autores y asociados; no pretendemos adueñarnos de ellos.',
+    ),
+    _WelcomeItem(
+      icon: Icons.cloud_off_outlined,
+      title: 'No alojamos el audio',
+      body: 'No guardamos la música en nuestros servidores: reunimos canciones '
+          'a capela que sus creadores ya publicaron de forma abierta.',
+    ),
+    _WelcomeItem(
+      icon: Icons.flag_outlined,
+      title: '¿Algo no debería estar aquí?',
+      body: 'Si una canción infringe derechos de autor o no tiene permiso para '
+          'compartirse, repórtala desde General › Información de la app y la retiraremos.',
+    ),
+  ];
 
-  
-
-  List<Widget> indicator(int len) => List<Widget>.generate(
-    len, 
-    (index) => Container(  
-      margin: EdgeInsets.symmetric(horizontal: 3.0),
-      height: 10.0,
-      width: 10.0,
-      decoration: BoxDecoration(  
-        color: currentPage.round() == index 
-          ? Color(0XFF256075)
-          : Color(0XFF256075).withOpacity(0.2), 
-        borderRadius: BorderRadius.circular(10.0)
-      ),
-    )
-  );
+  void _continuar(BuildContext context) {
+    if (popRoute) {
+      Navigator.pop(context);
+    } else {
+      goToIndex(context);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    List slides = [];
-    if(!Platform.isIOS){
-      slides = itemsAndroid;
-    }
-    else{
-      slides = itemsIOS;
-    }
-
-    double screenHeight = MediaQuery.of(context).size.height;
-    double screenAspectRatio = 300.0;
-    double textSizeHeader = 45.0;
-    if(screenHeight>800){
-      screenAspectRatio = 300.0;
-      textSizeHeader = 40.0;
-    }
-    else if(screenHeight>=600 && screenHeight <= 800){
-      screenAspectRatio = 260.0;
-      textSizeHeader = 30.0;
-    }
-    else if(screenHeight <= 600){
-      screenAspectRatio = 210.0;
-      textSizeHeader = 25.0;
-    }
+    final theme = Theme.of(context);
+    final muted = AppPalette.mutedOf(context);
 
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(top: 0.0),
-          child: Container(
-            child: Stack(
-              children: <Widget>[
-                PageView.builder(
-                  controller: _pageViewController,
-                  itemCount: slides.length,
-                  itemBuilder: (BuildContext context, int index) {
-                    _pageViewController.addListener(() {
-                      setState(() {
-                        currentPage = _pageViewController.page;
-                      });
-                    });
-                    
-                    return Container(
-                      padding: EdgeInsets.symmetric(horizontal: 18.0),
-                      child: Column( 
-                        children: <Widget>[
-                          Flexible(
-                            flex: 1,
-                            fit: FlexFit.tight,
-                            child: Image.asset(
-                              slides[index]['image'],
-                              fit: BoxFit.fitWidth,
-                              width: screenAspectRatio,
-                              alignment: Alignment.bottomCenter,
-                            ),
-                          ),
-                          Flexible( 
-                            flex: 1,
-                            fit: FlexFit.tight,
-                            child: SingleChildScrollView(
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 20.0),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center, 
-                                    children: <Widget>[
-                                      Text(slides[index]["header"], 
-                                        style: TextStyle(  
-                                          fontSize: textSizeHeader, 
-                                          fontWeight: FontWeight.w300, 
-                                          height: 2.0
-                                        ),
-                                      ), 
-                                      Align(
-                                        alignment: Alignment.center,
-                                        child: Text(slides[index]["description"], 
-                                          style: TextStyle(  
-                                            color: Colors.grey, 
-                                            letterSpacing: 1.2, 
-                                            fontSize: 16.0, 
-                                            height: 1.3
-                                          ),
-                                        ),
-                                      ),
-                                      SizedBox(height: 50,),
-                                    ]),
-                                    
-                                  )
-                                ),
-                            )
-                        ],
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 32, 20, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: Image.asset('assets/icons/acamusic.png', width: 96, height: 96),
                       ),
-                    );
-                  },
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Acaplayer',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Música cristiana a capela',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 15, color: muted),
+                    ),
+                    const SizedBox(height: 28),
+                    for (final item in _items) ...[
+                      _WelcomeCard(item: item),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
                 ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Container(
-                    margin: EdgeInsets.only(top: 70.0),
-                    padding: EdgeInsets.symmetric(vertical: 40.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: indicator(slides.length),
-                    ),
-                  ),                   //  ),
-                ), 
-                Align( 
-                  alignment: Alignment.bottomRight,
-                  child: SafeArea( 
-                    child: InkWell( 
-                      onTap: (){
-                        if(widget.popRoute){
-                          Navigator.pop(context);
-                        }
-                        else{
-                          goToIndex(context);
-                        }                        
-                      },  
-                      child: Container(
-                        padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                        margin: EdgeInsets.only(right: 40, bottom: 20),
-                        decoration: BoxDecoration( 
-                          borderRadius: BorderRadius.circular(15), 
-                          border: Border.all(color: Colors.black12, width: 1), 
-                        ),
-                        child: Text("Saltar"),
-                      ),
-                    ),
-                  ),
-                ),                // )
-              ],
+              ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: theme.colorScheme.secondary,
+                    foregroundColor: theme.colorScheme.onSecondary,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: () => _continuar(context),
+                  child: const Text('Entendido, empezar'),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
+class _WelcomeItem {
+  final IconData icon;
+  final String title;
+  final String body;
+  const _WelcomeItem({required this.icon, required this.title, required this.body});
+}
+
+class _WelcomeCard extends StatelessWidget {
+  final _WelcomeItem item;
+  const _WelcomeCard({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppPalette.surface2Of(context),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(item.icon, color: AppPalette.accentOnOf(context), size: 26),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  item.body,
+                  style: TextStyle(fontSize: 14, height: 1.4, color: AppPalette.mutedOf(context)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

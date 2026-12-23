@@ -1,49 +1,53 @@
 
 
 
-import 'package:after_layout/after_layout.dart';
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/ui/page/welcome_page.dart';
-import 'package:church_of_christ/ui/widgets/loader.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AfterFist extends StatefulWidget{
+  const AfterFist({super.key});
 
   @override
-  _AfterFist createState() => _AfterFist();
+  State<AfterFist> createState() => _AfterFist();
 }
 
-class _AfterFist extends State<AfterFist> with AfterLayoutMixin<AfterFist> {
+class _AfterFist extends State<AfterFist> {
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => checkFirstSeen());
+  }
+
 
   Future checkFirstSeen() async {  
     SharedPreferences prefs = await SharedPreferences.getInstance();  
-    bool _seen = (prefs.getBool('seen') ?? false);  
-    if (_seen ) {  
+    if (!mounted) return;
+    bool seen = (prefs.getBool('seen') ?? false);  
+    if (seen) {  
       Navigator.of(context).pushReplacementNamed(RouteName.tab);
     } else {  
       await prefs.setBool('seen', true);  
       Navigator.of(context).pushReplacement(  
-        new MaterialPageRoute(builder: (context) => new WelcomeScreen()));  
+        MaterialPageRoute(builder: (context) => const WelcomeScreen()));  
     }  
   }  
 
   @override
-  void afterFirstLayout(BuildContext context) => checkFirstSeen();  
-
-  @override
   Widget build(BuildContext context) {
-    return new Scaffold(  
-      body: new Center(  
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            Center(child: Text("Cargando..."),),
-            Loader(),
-        ]),
-      ),  
-    );  
+    // Puente de unos milisegundos entre el splash nativo y las pestañas:
+    // mismo fondo y logo para que no haya "salto" ni texto de carga.
+    return Scaffold(
+      backgroundColor: AppPalette.isDark(context) ? AppPalette.bg : Theme.of(context).scaffoldBackgroundColor,
+      body: Center(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Image.asset('assets/icons/acamusic.png', width: 120, height: 120),
+        ),
+      ),
+    );
   }
-
 }

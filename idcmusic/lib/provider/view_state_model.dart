@@ -1,132 +1,105 @@
+import 'package:church_of_christ/config/net/api.dart';
 import 'package:church_of_christ/provider/view_state.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:church_of_christ/config/net/api.dart';
-import 'package:toast/toast.dart';
 
-class ViewStateModel with ChangeNotifier{
+class ViewStateModel with ChangeNotifier {
   bool _disposed = false;
 
   ViewState _viewState;
 
-  ViewStateModel({ ViewState viewState })
-    : _viewState = viewState ?? ViewState.idle{
-      //debugPrint('ViewStateModel---constructor--->$runtimeType');
-  }
+  ViewStateModel({ViewState? viewState}) : _viewState = viewState ?? ViewState.idle;
 
-  ViewState get viewState => _viewState; 
+  ViewState get viewState => _viewState;
 
-  set viewState(ViewState viewState){
+  set viewState(ViewState viewState) {
     _viewStateError = null;
-    _viewState = viewState; 
+    _viewState = viewState;
     notifyListeners();
   }
 
-  ViewStateError _viewStateError;
-  
-  ViewStateError get viewStateError => _viewStateError;
+  ViewStateError? _viewStateError;
 
-  String get errorMessage => _viewStateError?.message;
+  ViewStateError? get viewStateError => _viewStateError;
 
-  bool get busy => viewState == ViewState.busy; 
+  String? get errorMessage => _viewStateError?.message;
 
-  bool get idle => viewState == ViewState.idle; 
-
+  bool get busy => viewState == ViewState.busy;
+  bool get idle => viewState == ViewState.idle;
   bool get empty => viewState == ViewState.empty;
-
-  bool get error => viewState == ViewState.error; 
-
+  bool get error => viewState == ViewState.error;
   bool get unAuthorized => viewState == ViewState.unAuthorized;
 
-  void setIdle(){
-    viewState = ViewState.idle; 
-  }
+  void setIdle() => viewState = ViewState.idle;
+  void setBusy() => viewState = ViewState.busy;
+  void setEmpty() => viewState = ViewState.empty;
 
-  void setBusy(){
-    viewState = ViewState.busy;
-  }
-
-  void setEmpty(){
-    viewState = ViewState.empty; 
-  }
-
-  void setUnAuthorized(){
+  void setUnAuthorized() {
     viewState = ViewState.unAuthorized;
     onUnAuthorizedException();
   }
 
   void onUnAuthorizedException() {}
 
-  void setError(e, stackTrace, {String message}){
-    ErrorType errorType = ErrorType.defaultError; 
-    if(e is DioError){
-      e = e.error;
-      if(e is UnAuthorizedException){
-        stackTrace = null; 
-
+  void setError(Object? e, StackTrace? stackTrace, {String? message}) {
+    ErrorType errorType = ErrorType.defaultError;
+    if (e is DioException) {
+      final inner = e.error;
+      if (inner is UnAuthorizedException) {
         setUnAuthorized();
         return;
-      }
-      else if(e is NotSuccessException){
-        stackTrace = null; 
-        message = e.error; 
-      }
-      else{
+      } else if (inner is NotSuccessException) {
+        stackTrace = null;
+        message = inner.error;
+        e = inner;
+      } else {
         errorType = ErrorType.networkError;
       }
     }
-    viewState = ViewState.error; 
-    _viewStateError = ViewStateError( 
-      errorType, 
-      message: message, 
+    viewState = ViewState.error;
+    _viewStateError = ViewStateError(
+      errorType,
+      message: message,
       errorMessage: e.toString(),
     );
     printErrorStack(e, stackTrace);
   }
 
-  showErrorMessage(context, { String message }){
-    if(viewStateError != null || message != null){
-      if(viewStateError.isNetworkError){
-        message ??= "Load Failed,Check network ";
-      }
-      else{
-        message ??= viewStateError.message; 
-      }
-      Future.microtask(() {      
-        Toast.show(message, context, gravity: Toast.BOTTOM);
-      });
-    }
+  void showErrorMessage(BuildContext context, {String? message}) {
+    final err = viewStateError;
+    if (err == null && message == null) return;
+    final text = message ??
+        (err!.isNetworkError ? 'No se pudo cargar, revisa tu conexión' : (err.message ?? ''));
+    Future.microtask(() {
+      if (!context.mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
+    });
   }
 
   @override
-  String toString() {
-    return 'BaseModel{_viewState: $viewState, _viewStateError: $_viewStateError}';
-  }
+  String toString() => 'BaseModel{_viewState: $viewState, _viewStateError: $_viewStateError}';
 
   @override
   void notifyListeners() {
-    if(!_disposed){
-      super.notifyListeners();
-    }
+    if (!_disposed) super.notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
-    debugPrint('view_state_model dispose --> $runtimeType');
     super.dispose();
   }
 }
 
-
-printErrorStack(e, s) {
+void printErrorStack(Object? e, StackTrace? s) {
   debugPrint('''
 <-----↓↓↓↓↓↓↓↓↓↓-----error-----↓↓↓↓↓↓↓↓↓↓----->
 $e
 <-----↑↑↑↑↑↑↑↑↑↑-----error-----↑↑↑↑↑↑↑↑↑↑----->''');
-  if (s != null) debugPrint('''
+  if (s != null) {
+    debugPrint('''
 <-----↓↓↓↓↓↓↓↓↓↓-----trace-----↓↓↓↓↓↓↓↓↓↓----->
 $s
-<-----↑↑↑↑↑↑↑↑↑↑-----trace-----↑↑↑↑↑↑↑↑↑↑----->
-    ''');
+<-----↑↑↑↑↑↑↑↑↑↑-----trace-----↑↑↑↑↑↑↑↑↑↑----->''');
+  }
 }
