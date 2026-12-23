@@ -6,6 +6,7 @@ import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
+import 'package:church_of_christ/ui/widgets/song_list_controls.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart';
@@ -40,15 +41,19 @@ class SongListPage extends StatefulWidget {
 }
 
 class _SongListPageState extends State<SongListPage> {
-  String _query = '';
-
   @override
   Widget build(BuildContext context) {
+    return SongListFilter(
+      screenKey: 'song_list',
+      songs: widget.songs,
+      showText: widget.searchable && widget.songs.length > 8,
+      builder: _build,
+    );
+  }
+
+  Widget _build(BuildContext context, List<Song> visible, Widget controls) {
     final songModel = context.watch<SongModel>();
     final accent = Theme.of(context).colorScheme.secondary;
-    final visible = _query.isEmpty
-        ? widget.songs
-        : widget.songs.where((s) => _matches(s, _query)).toList();
     final n = widget.songs.length;
     final style = OutlinedButton.styleFrom(
       foregroundColor: accent,
@@ -79,7 +84,7 @@ class _SongListPageState extends State<SongListPage> {
                     Expanded(
                       child: OutlinedButton.icon(
                         style: style,
-                        onPressed: () => SongListPage.play(context, widget.songs),
+                        onPressed: () => SongListPage.play(context, visible),
                         icon: const Icon(Icons.play_arrow, size: 18),
                         label: const Text('Reproducir'),
                       ),
@@ -89,7 +94,7 @@ class _SongListPageState extends State<SongListPage> {
                       Expanded(
                         child: OutlinedButton.icon(
                           style: style,
-                          onPressed: () => SongListPage.play(context, widget.songs, shuffle: true),
+                          onPressed: () => SongListPage.play(context, visible, shuffle: true),
                           icon: const Icon(Icons.shuffle, size: 18),
                           label: const Text('Aleatorio'),
                         ),
@@ -102,19 +107,7 @@ class _SongListPageState extends State<SongListPage> {
                   ],
                 ),
               ),
-            if (widget.searchable && n > 8)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                child: TextField(
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Filtrar',
-                    isDense: true,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(24))),
-                  ),
-                  onChanged: (v) => setState(() => _query = v.trim()),
-                ),
-              ),
+            if (n > 1) controls,
             Expanded(
               child: visible.isEmpty
                   ? Center(child: Text(n == 0 ? 'No hay canciones' : 'Sin resultados', style: GetTextStyle.M(context)))
@@ -129,13 +122,6 @@ class _SongListPageState extends State<SongListPage> {
       ),
       bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
     );
-  }
-
-  static bool _matches(Song s, String q) {
-    final k = q.toLowerCase();
-    return (s.title ?? '').toLowerCase().contains(k) ||
-        (s.author ?? '').toLowerCase().contains(k) ||
-        '${s.name_collection ?? ''}'.toLowerCase().contains(k);
   }
 }
 
