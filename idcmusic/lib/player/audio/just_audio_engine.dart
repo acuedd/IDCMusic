@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -24,9 +25,18 @@ class JustAudioEngine implements AudioEngine {
 
   /// [ready] se espera antes de cargar la primera cola (inicialización del
   /// servicio de audio en segundo plano). Por defecto, ya está listo.
-  JustAudioEngine({AudioPlayer? player, Future<void>? ready})
-      : _player = player ?? AudioPlayer(),
-        _ready = ready ?? Future.value() {
+  /// Si devuelve `false`, desconectar los auriculares no pausa. Se consulta
+  /// en cada desconexión, así que puede leer una preferencia.
+  final bool Function() _shouldPauseOnUnplug;
+  StreamSubscription? _noisySub;
+  StreamSubscription? _interruptionSub;
+  bool _pausedByInterruption = false;
+
+  JustAudioEngine({AudioPlayer? player, Future<void>? ready, bool Function()? shouldPauseOnUnplug})
+      : _player = player ?? AudioPlayer(handleInterruptions: false),
+        _ready = ready ?? Future.value(),
+        _shouldPauseOnUnplug = shouldPauseOnUnplug ?? (() => true) {
+    if (player == null) _listenAudioSession();
     // just_audio >= 0.10 entrega los errores de carga por errorStream (p. ej.
     // un 404 en la siguiente pista de la cola); sin esto el reproductor se
     // queda "sonando" en una pista que nunca va a cargar.
@@ -34,6 +44,39 @@ class JustAudioEngine implements AudioEngine {
       _lastStreamError = describe(e);
       _errors.add(_lastStreamError!);
     });
+  }
+
+  /// Sustituye el manejo automático de just_audio (`handleInterruptions`)
+  /// para que la pausa por auriculares sea opcional. Las llamadas y avisos
+  /// siguen pausando o bajando el volumen, y se retoma al terminar.
+  Future<void> _listenAudioSession() async {
+    try {
+      final session = await AudioSession.instance;
+      _noisySub = session.becomingNoisyEventStream.listen((_) {
+        if (_shouldPauseOnUnplug() && _player.playing) _player.pause();
+      });
+      _interruptionSub = session.interruptionEventStream.listen((event) {
+        if (event.begin) {
+          if (event.type == AudioInterruptionType.duck) {
+            _player.setVolume(0.3);
+          } else if (_player.playing) {
+            _pausedByInterruption = true;
+            _player.pause();
+          }
+        } else {
+          if (event.type == AudioInterruptionType.duck) _player.setVolume(1.0);
+          if (_pausedByInterruption && event.type == AudioInterruptionType.pause) _player.play();
+          _pausedByInterruption = false;
+        }
+      });
+    } catch (e) {
+      debugPrintSession(e);
+    }
+  }
+
+  static void debugPrintSession(Object e) {
+    // ignore: avoid_print
+    assert(() { print('audio_session no disponible: $e'); return true; }());
   }
 
   /// Mensaje corto y entendible a partir del error del motor.
@@ -205,6 +248,8 @@ class JustAudioEngine implements AudioEngine {
 
   @override
   Future<void> dispose() async {
+    await _noisySub?.cancel();
+    await _interruptionSub?.cancel();
     await _errorSub?.cancel();
     await _errors.close();
     await _player.dispose();
