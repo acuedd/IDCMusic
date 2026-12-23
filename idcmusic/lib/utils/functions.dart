@@ -83,7 +83,7 @@ class Utils {
     String finalUrl = (Platform.isIOS)?Url.appStore: Url.playStore;
 
     await SharePlus.instance.share(ShareParams(
-        subject: 'Acapella Music IDC',
+        subject: 'Acaplayer',
         text: 'Escucha hoy *${s.title}* de ${s.author} solo en ${Url.appName}\n$finalUrl'));
   }
 

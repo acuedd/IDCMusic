@@ -14,7 +14,7 @@
     
     <application
         android:name="${applicationName}"
-        android:label="Acapella Music App"
+        android:label="Acaplayer"
         android:usesCleartextTraffic="true"
         android:icon="@mipmap/launcher_icon">
         <activity
