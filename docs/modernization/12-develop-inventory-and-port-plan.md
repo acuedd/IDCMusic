@@ -399,3 +399,18 @@ Decisión del usuario: propuesta A. `AppPalette` deja el navy genérico y toma c
   3.4.1 (2021); la app va en 3.6.0. Conviene actualizarlo en `main` con las rondas de este plan.
 - Evidencia: `60-informacion.png`, `61-informacion-disclaimer.png`, `62-novedades.png`,
   `63-informacion-claro.png`.
+
+## 19. Temporizador, auriculares y menú del reproductor (2026-12-24)
+
+- **Temporizador de apagado** accesible desde dos sitios con la misma hoja inferior
+  (`SleepTimerSheet`: 15, 30, 45 min, 1 h y Cancelar). En Ajustes la fila se puede tocar y, mientras
+  corre, muestra el restante con Cancelar. En el reproductor hay un botón propio de reloj; mientras
+  corre pasa a luna con el tiempo en el acento.
+- **Menú ⋮ del reproductor** queda solo con la velocidad.
+- **Pausar al quitar los auriculares** es ahora un interruptor real (`kPauseOnUnplug`, por defecto
+  activo). Para que fuera opcional, `JustAudioEngine` deja de delegar en `handleInterruptions` de
+  just_audio y escucha él la sesión: `becomingNoisy` pausa solo si el ajuste está activo; las
+  interrupciones (llamadas, avisos) pausan o bajan el volumen y se retoma al terminar.
+- **Información**: fuera la fila "Novedades de esta versión", que ya está en General. El chip de
+  versión sigue abriendo Novedades.
+- Evidencia: `64-ajustes-temporizador.png` … `68-informacion-sin-novedades.png`.

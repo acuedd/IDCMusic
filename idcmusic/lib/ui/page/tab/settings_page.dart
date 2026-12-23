@@ -6,6 +6,7 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
+import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -91,18 +92,19 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                 builder: (context, left, _) => ListTile(
                   leading: const LeadIcon(Icons.bedtime_outlined, Color(0xFF9C6ADE)),
                   title: const Text('Temporizador de apagado'),
-                  subtitle: Text(left == null
-                      ? 'Se activa desde el menú del reproductor'
-                      : 'Se pausa en ${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')}'),
+                  subtitle: Text(left == null ? 'Pausar la música después de un rato' : 'Se pausa en ${_fmt(left)}'),
                   trailing: left == null
-                      ? null
+                      ? const Icon(Icons.chevron_right)
                       : TextButton(onPressed: songModel.cancelSleepTimer, child: const Text('Cancelar')),
+                  onTap: () => SleepTimerSheet.show(context),
                 ),
               ),
-              ListTile(
-                leading: const LeadIcon(Icons.headphones_outlined, Color(0xFFE2B93B)),
-                title: const Text('Auriculares y llamadas'),
-                subtitle: const Text('Se pausa al desconectar los auriculares y cede el audio en llamadas'),
+              SwitchListTile(
+                secondary: const LeadIcon(Icons.headphones_outlined, Color(0xFFE2B93B)),
+                title: const Text('Pausar al quitar los auriculares'),
+                subtitle: const Text('Las llamadas siempre pausan la música y se retoma al colgar'),
+                value: songModel.pauseOnUnplug,
+                onChanged: songModel.setPauseOnUnplug,
               ),
             ]),
             if (!Platform.isIOS)
@@ -248,3 +250,5 @@ class _Swatch extends StatelessWidget {
     );
   }
 }
+
+String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';

@@ -64,11 +64,26 @@ class SongModel with ChangeNotifier {
   static const Duration autoSkipDelay = Duration(milliseconds: 1500);
 
   SongModel({AudioEngine? engine, Future<void>? ready})
-      : engine = engine ?? JustAudioEngine(ready: ready) {
+      : engine = engine ?? JustAudioEngine(ready: ready, shouldPauseOnUnplug: _readPauseOnUnplug) {
     _subs.add(this.engine.snapshots.listen(_onSnapshot));
     _subs.add(this.engine.errors.listen(_onEngineFailed));
     final saved = _prefs?.getDouble(kPlaybackSpeed);
     if (saved != null && speeds.contains(saved)) _speed = saved;
+  }
+
+  // ---- auriculares ---------------------------------------------------------
+
+  static const String kPauseOnUnplug = 'kPauseOnUnplug';
+
+  static bool _readPauseOnUnplug() => _prefs?.getBool(kPauseOnUnplug) ?? true;
+
+  /// Pausar al desconectar los auriculares (por defecto sí). El motor lo
+  /// consulta en el momento de la desconexión, así que basta con guardarlo.
+  bool get pauseOnUnplug => _readPauseOnUnplug();
+
+  void setPauseOnUnplug(bool value) {
+    _prefs?.setBool(kPauseOnUnplug, value);
+    notifyListeners();
   }
 
   // ---- persistencia ("Seguir escuchando" y velocidad) --------------------

@@ -50,12 +50,6 @@ class _AboutScreenState extends State<AboutScreen> {
                 children: <Widget>[
                   _Hero(info: _packageInfo),
                   SettingsGroup(title: 'La app', children: [
-                    ListTile(
-                      leading: const LeadIcon(Icons.new_releases_outlined, Color(0xFFEF5350)),
-                      title: const Text('Novedades de esta versión'),
-                      trailing: Icon(Icons.chevron_right, color: muted),
-                      onTap: () => Navigator.of(context).pushNamed('/changelog'),
-                    ),
                     const _ExpandableRow(
                       icon: LeadIcon(Icons.gavel_outlined, Color(0xFF8D6E63)),
                       title: 'Disclaimer',

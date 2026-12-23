@@ -7,6 +7,7 @@ import 'package:church_of_christ/service/base_repository.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
 import 'package:church_of_christ/ui/widgets/player_carousel.dart';
+import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
 import 'package:church_of_christ/ui/widgets/song_list_carrousel.dart';
 import 'package:church_of_christ/utils/anims/player_anim.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
@@ -235,80 +236,84 @@ class ModalTrigger extends StatelessWidget {
   }
 }
 
-/// Menú "⋮" del reproductor: temporizador de apagado.
+/// Controles de la barra superior del reproductor: temporizador (reloj) y
+/// menú "⋮" con la velocidad.
 class _PlayerMenu extends StatelessWidget {
   const _PlayerMenu();
 
-  static const _options = <(int, String)>[
-    (15, '15 minutos'),
-    (30, '30 minutos'),
-    (45, '45 minutos'),
-    (60, '1 hora'),
-  ];
+  @override
+  Widget build(BuildContext context) {
+    return const Row(mainAxisSize: MainAxisSize.min, children: [_SleepTimerButton(), _SpeedMenu()]);
+  }
+}
 
-  /// Valores del menú para la velocidad (1075 → 0.75×, 1100 → 1.0×…), lejos
-  /// de los minutos del temporizador.
-  static int _speedValue(double speed) => 1000 + (speed * 100).round();
-  static double _speedOf(int value) => (value - 1000) / 100;
-  static String _speedLabel(double speed) =>
-      '${speed == speed.roundToDouble() ? speed.toStringAsFixed(1) : speed.toString()}×';
+/// Botón de reloj: abre la hoja del temporizador; mientras corre muestra el
+/// tiempo restante en el color de acento.
+class _SleepTimerButton extends StatelessWidget {
+  const _SleepTimerButton();
 
   @override
   Widget build(BuildContext context) {
     final songModel = context.read<SongModel>();
     final muted = AppPalette.mutedOf(context);
+    final accent = AppPalette.accentOnOf(context);
     return ValueListenableBuilder<Duration?>(
       valueListenable: songModel.sleepRemaining,
       builder: (context, left, _) {
-        return PopupMenuButton<int>(
-          tooltip: 'Más opciones',
-          icon: Icon(left == null ? Icons.more_vert : Icons.bedtime, color: left == null ? muted : AppPalette.accentOnOf(context)),
-          onSelected: (minutes) {
-            if (minutes > 1000) {
-              songModel.setSpeed(_speedOf(minutes));
-            } else if (minutes == 0) {
-              songModel.cancelSleepTimer();
-            } else {
-              songModel.startSleepTimer(Duration(minutes: minutes));
-            }
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem<int>(
-              enabled: false,
-              child: Text(
-                left == null ? 'Temporizador de apagado' : 'Se pausa en ${_fmt(left)}',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: muted),
-              ),
-            ),
-            for (final o in _options) PopupMenuItem<int>(value: o.$1, child: Text(o.$2)),
-            if (left != null) const PopupMenuItem<int>(value: 0, child: Text('Cancelar temporizador')),
-            const PopupMenuDivider(),
-            PopupMenuItem<int>(
-              enabled: false,
-              child: Text(
-                'Velocidad: ${_speedLabel(songModel.speed)}',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: muted),
-              ),
-            ),
-            for (final v in SongModel.speeds)
-              PopupMenuItem<int>(
-                value: _speedValue(v),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(v == 1.0 ? 'Normal (1.0×)' : _speedLabel(v))),
-                    if (v == songModel.speed) Icon(Icons.check, size: 18, color: AppPalette.accentOnOf(context)),
-                  ],
-                ),
-              ),
-          ],
+        if (left == null) {
+          return IconButton(
+            tooltip: 'Temporizador de apagado',
+            icon: Icon(Icons.schedule, color: muted),
+            onPressed: () => SleepTimerSheet.show(context),
+          );
+        }
+        return TextButton.icon(
+          onPressed: () => SleepTimerSheet.show(context),
+          style: TextButton.styleFrom(foregroundColor: accent, padding: const EdgeInsets.symmetric(horizontal: 10)),
+          icon: const Icon(Icons.bedtime, size: 20),
+          label: Text(_fmt(left), style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
         );
       },
     );
   }
 
-  static String _fmt(Duration d) {
-    final m = d.inMinutes;
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
+  static String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+}
+
+/// Menú "⋮": velocidad de reproducción.
+class _SpeedMenu extends StatelessWidget {
+  const _SpeedMenu();
+
+  static String _speedLabel(double speed) =>
+      '${speed == speed.roundToDouble() ? speed.toStringAsFixed(1) : speed.toString()}×';
+
+  @override
+  Widget build(BuildContext context) {
+    final songModel = context.watch<SongModel>();
+    final muted = AppPalette.mutedOf(context);
+    return PopupMenuButton<double>(
+      tooltip: 'Más opciones',
+      icon: Icon(Icons.more_vert, color: muted),
+      onSelected: songModel.setSpeed,
+      itemBuilder: (_) => [
+        PopupMenuItem<double>(
+          enabled: false,
+          child: Text(
+            'Velocidad: ${_speedLabel(songModel.speed)}',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: muted),
+          ),
+        ),
+        for (final v in SongModel.speeds)
+          PopupMenuItem<double>(
+            value: v,
+            child: Row(
+              children: [
+                Expanded(child: Text(v == 1.0 ? 'Normal (1.0×)' : _speedLabel(v))),
+                if (v == songModel.speed) Icon(Icons.check, size: 18, color: AppPalette.accentOnOf(context)),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
