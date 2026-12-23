@@ -1,4 +1,10 @@
+import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/favorite_model.dart';
+import 'package:church_of_christ/model/history_model.dart';
+import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
+import 'package:church_of_christ/model/smart_lists.dart';
+import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/playlists/playlist_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
@@ -19,6 +25,14 @@ class PlaylistsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final playlists = context.watch<PlaylistsModel>().playlists;
     final songModel = context.watch<SongModel>();
+    // Se recalculan en cada visita; no se guardan.
+    final smart = SmartLists.build(
+      catalog: context.watch<HomeModel>().catalog,
+      history: context.watch<HistoryModel>().entries,
+      favorites: context.watch<FavoriteModel>().favoriteSong,
+      downloads: context.watch<DownloadModel>().downloadSong,
+      recentlyAdded: context.watch<HomeModel>().songsRecently,
+    );
     return Scaffold(
       bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
       floatingActionButton: FloatingActionButton.extended(
@@ -58,7 +72,7 @@ class PlaylistsPage extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: playlists.isEmpty
+              child: playlists.isEmpty && smart.isEmpty
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(32),
@@ -78,10 +92,22 @@ class PlaylistsPage extends StatelessWidget {
                         ),
                       ),
                     )
-                  : ListView.builder(
+                  : ListView(
                       padding: const EdgeInsets.only(bottom: 96),
-                      itemCount: playlists.length,
-                      itemBuilder: (context, i) => _PlaylistRow(playlist: playlists[i]),
+                      children: [
+                        if (smart.isNotEmpty) ...[
+                          const _SectionLabel('Listas inteligentes'),
+                          for (final l in smart) _SmartRow(list: l),
+                          if (playlists.isNotEmpty) const _SectionLabel('Tus listas'),
+                        ],
+                        for (final p in playlists) _PlaylistRow(playlist: p),
+                        if (playlists.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                            child: Text('Aún no tienes listas propias: crea una con el botón de abajo',
+                                style: GetTextStyle.S(context)),
+                          ),
+                      ],
                     ),
             ),
           ],
@@ -133,5 +159,53 @@ class _PlaylistRow extends StatelessWidget {
       case 'delete':
         if (await PlaylistDialogs.confirmDelete(context, playlist)) await model.delete(playlist.id);
     }
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  const _SectionLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 2),
+        child: Text(text.toUpperCase(),
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppPalette.mutedOf(context))),
+      );
+}
+
+/// Lista calculada: se abre como cualquier lista de canciones, sin renombrar ni borrar.
+class _SmartRow extends StatelessWidget {
+  final SmartList list;
+  const _SmartRow({required this.list});
+
+  static IconData _icon(String id) => switch (id) {
+        'most-played' => Icons.trending_up,
+        'never-played' => Icons.explore_outlined,
+        'recently-added' => Icons.fiber_new_outlined,
+        'downloaded-unplayed' => Icons.download_done,
+        _ => Icons.favorite_border,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final n = list.songs.length;
+    final accent = Theme.of(context).colorScheme.secondary;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+      leading: Container(
+        width: 50,
+        height: 50,
+        decoration: BoxDecoration(color: accent.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+        child: Icon(_icon(list.id), color: accent),
+      ),
+      title: Text(list.title,
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+      subtitle: Text('${list.subtitle} · $n ${n == 1 ? "canción" : "canciones"}',
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+      trailing: Icon(Icons.auto_awesome, size: 16, color: AppPalette.mutedOf(context)),
+      onTap: () => SongListPage.open(context, title: list.title, subtitle: list.subtitle, songs: List.of(list.songs)),
+    );
   }
 }

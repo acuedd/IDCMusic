@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
+import 'package:church_of_christ/model/history_model.dart';
+import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
@@ -36,6 +38,8 @@ void main() {
           ChangeNotifierProvider<SongModel>.value(value: songModel),
           ChangeNotifierProvider<FavoriteModel>(create: (_) => FavoriteModel()),
           ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
+          ChangeNotifierProvider<HomeModel>(create: (_) => HomeModel()),
+          ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()),
         ],
         child: MaterialApp(home: child),
       );

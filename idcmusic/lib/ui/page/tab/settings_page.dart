@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
+import 'package:church_of_christ/ui/page/stats_page.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
@@ -168,6 +169,20 @@ class _SettingsPageState extends State<SettingsPage>
                 ),
               if (Platform.isAndroid)
                 PlaybackControlsTile(service: context.read<PlaybackControlsService>()),
+              SwitchListTile(
+                secondary: const LeadIcon(Icons.radio_outlined, Color(0xFF26A69A)),
+                title: const Text('Seguir con canciones parecidas al terminar la cola'),
+                subtitle: const Text('Radio: mismo artista, álbum o tema'),
+                value: songModel.radioEnabled,
+                onChanged: songModel.setRadioEnabled,
+              ),
+              ListTile(
+                leading: const LeadIcon(Icons.insights_outlined, Color(0xFF7E57C2)),
+                title: const Text('Estadísticas de escucha'),
+                subtitle: const Text('Minutos, racha y lo más escuchado'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => StatsPage.open(context),
+              ),
               ListTile(
                 enabled: !history.isEmpty,
                 leading: const LeadIcon(Icons.history, Color(0xFF5C6BC0)),
