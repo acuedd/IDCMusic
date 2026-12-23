@@ -39,6 +39,14 @@ class DownloadModel with ChangeNotifier {
   final Set<String> _inProgress = {};
   bool isDownloading(Song s) => _inProgress.contains('${s.songid}');
 
+  /// Avance 0..1 de cada descarga en curso; `null` si el servidor no informa
+  /// el tamaño (indeterminado).
+  final Map<String, double?> _progress = {};
+  double? progressOf(Song s) => _progress['${s.songid}'];
+
+  /// Cuántas descargas hay en curso (para resúmenes en la UI).
+  int get inProgressCount => _inProgress.length;
+
   bool _loaded = false;
 
   Future<void> load() async {
@@ -74,12 +82,15 @@ class DownloadModel with ChangeNotifier {
     final url = getSongUrl(s);
     if (url.isEmpty) return;
     _inProgress.add(key);
+    _progress[key] = 0;
     notifyListeners();
     try {
       final file = File(_fileFor(s));
       if (!await file.exists()) {
-        final bytes = await http.readBytes(Uri.parse(url));
-        await file.writeAsBytes(bytes, flush: true);
+        await _fetchTo(url, file, (p) {
+          _progress[key] = p;
+          notifyListeners();
+        });
       }
       if (await file.exists() && !isDownload(s)) {
         _downloadSong.add(s);
@@ -90,8 +101,77 @@ class DownloadModel with ChangeNotifier {
       rethrow;
     } finally {
       _inProgress.remove(key);
+      _progress.remove(key);
       notifyListeners();
     }
+  }
+
+  /// Descarga en streaming a un archivo temporal y lo renombra al terminar,
+  /// para no dejar archivos a medias si se corta la red. Informa el avance
+  /// (0..1) cuando el servidor manda `Content-Length`; si no, `null`.
+  Future<void> _fetchTo(String url, File target, void Function(double?) onProgress) async {
+    final client = http.Client();
+    final tmp = File('${target.path}.part');
+    try {
+      final response = await client.send(http.Request('GET', Uri.parse(url)));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('HTTP ${response.statusCode}', uri: Uri.parse(url));
+      }
+      final total = response.contentLength;
+      var received = 0;
+      var lastNotified = 0.0;
+      final sink = tmp.openWrite();
+      try {
+        await for (final chunk in response.stream) {
+          sink.add(chunk);
+          received += chunk.length;
+          if (total != null && total > 0) {
+            final p = received / total;
+            if (p - lastNotified >= 0.02 || p >= 1) {
+              lastNotified = p;
+              onProgress(p);
+            }
+          } else {
+            onProgress(null);
+          }
+        }
+      } finally {
+        await sink.close();
+      }
+      await tmp.rename(target.path);
+    } catch (_) {
+      if (await tmp.exists()) await tmp.delete();
+      rethrow;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Descarga en orden las que falten; los fallos individuales no detienen
+  /// al resto. Devuelve cuántas fallaron.
+  Future<int> downloadMany(List<Song> songs) async {
+    var failed = 0;
+    for (final s in songs) {
+      if (isDownload(s)) continue;
+      try {
+        await downloadFile(s);
+      } catch (_) {
+        failed++;
+      }
+    }
+    return failed;
+  }
+
+  /// Borra varias descargas de una vez (archivo y entrada en la lista).
+  Future<void> removeMany(Iterable<Song> songs) async {
+    final ids = songs.map((s) => '${s.songid}').toSet();
+    for (final s in songs) {
+      final file = File(_fileFor(s));
+      if (await file.exists()) await file.delete();
+    }
+    _downloadSong.removeWhere((d) => ids.contains('${d.songid}'));
+    await saveData();
+    notifyListeners();
   }
 
   String _directoryPath = '';
