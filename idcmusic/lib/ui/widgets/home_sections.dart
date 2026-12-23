@@ -1,0 +1,142 @@
+import 'package:church_of_christ/model/history_model.dart';
+import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/songItem.dart';
+import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/palette.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+/// Piezas de Inicio compartidas: título de sección, tarjeta de acceso rápido
+/// y las secciones del historial de escucha local ([HistoryModel]).
+
+/// Título de sección de Inicio, con subtítulo y acción opcionales.
+class HomeSectionTitle extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final String? action;
+  final VoidCallback? onAction;
+  const HomeSectionTitle({super.key, required this.title, this.subtitle, this.action, this.onAction});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          if (subtitle != null) ...[
+            const SizedBox(width: 10),
+            Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(subtitle!, style: GetTextStyle.S(context))),
+          ],
+          const Spacer(),
+          if (action != null)
+            InkWell(
+              onTap: onAction,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(action!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppPalette.accentOnOf(context))),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aleatorio sobre todo el catálogo, Favoritas y Mis listas con sus conteos.
+
+class QuickCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  const QuickCard({super.key, required this.icon, required this.title, required this.subtitle, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppPalette.accentOnOf(context);
+    return Expanded(
+      child: Material(
+        color: AppPalette.surface2Of(context),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: accent, size: 22),
+                const SizedBox(height: 6),
+                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(subtitle, style: TextStyle(fontSize: 11, color: AppPalette.mutedOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Acceso rápido "Recientes": lo último que se escuchó en este dispositivo.
+/// No ocupa lugar mientras el historial esté vacío; quien lo pone en una
+/// fila decide el espacio que va antes.
+class HistoryQuickCard extends StatelessWidget {
+  const HistoryQuickCard({super.key});
+
+  static const listTitle = 'Escuchado recientemente';
+
+  @override
+  Widget build(BuildContext context) {
+    final recent = context.watch<HistoryModel>().recent;
+    final n = recent.length;
+    return QuickCard(
+      icon: Icons.history,
+      title: 'Recientes',
+      subtitle: '$n ${n == 1 ? 'canción' : 'canciones'}',
+      onTap: () => SongListPage.open(context,
+          title: listTitle, subtitle: 'Lo último que escuchaste en este dispositivo', songs: List<Song>.from(recent)),
+    );
+  }
+}
+
+/// "Tus más escuchadas": aparece cuando ya hay costumbre (al menos
+/// [minSongs] canciones escuchadas [minPlays] veces o más). Muestra las
+/// primeras [shown] y "Ver todo" abre la lista completa por reproducciones.
+class MostPlayedSection extends StatelessWidget {
+  const MostPlayedSection({super.key});
+
+  static const title = 'Tus más escuchadas';
+  static const minSongs = 3;
+  static const minPlays = 2;
+  static const shown = 5;
+
+  static bool isVisible(HistoryModel history) => history.songsPlayedAtLeast(minPlays) >= minSongs;
+
+  @override
+  Widget build(BuildContext context) {
+    final history = context.watch<HistoryModel>();
+    if (!isVisible(history)) return const SizedBox.shrink();
+    final all = history.mostPlayed;
+    final top = all.take(10).toList();
+    final visible = top.take(shown).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HomeSectionTitle(
+          title: title,
+          subtitle: 'en este dispositivo',
+          action: 'Ver todo',
+          onAction: () => SongListPage.open(context, title: title, subtitle: 'Por número de escuchas', songs: all),
+        ),
+        // La cola es el top 10 aunque en Inicio se vean menos.
+        for (var i = 0; i < visible.length; i++) SongItem(song: visible[i], songs: top, index: i),
+      ],
+    );
+  }
+}

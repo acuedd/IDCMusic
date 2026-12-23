@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
@@ -33,6 +34,7 @@ class _SettingsPageState extends State<SettingsPage>
     final theme = context.watch<ThemeModel>();
     final downloads = context.watch<DownloadModel>();
     final locals = context.watch<LocalSongsModel>();
+    final history = context.watch<HistoryModel>();
     final muted = AppPalette.mutedOf(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -135,6 +137,17 @@ class _SettingsPageState extends State<SettingsPage>
                     'Las llamadas siempre pausan la música y se retoma al colgar'),
                 value: songModel.pauseOnUnplug,
                 onChanged: songModel.setPauseOnUnplug,
+              ),
+              ListTile(
+                enabled: !history.isEmpty,
+                leading: const LeadIcon(Icons.history, Color(0xFF5C6BC0)),
+                title: const Text('Borrar historial de escucha'),
+                subtitle: Text(history.isEmpty
+                    ? 'Aún no hay nada guardado'
+                    : 'Recientes y más escuchadas; solo en este teléfono'),
+                onTap: history.isEmpty
+                    ? null
+                    : () => _clearHistory(context, history),
               ),
             ]),
             if (!Platform.isIOS)
@@ -244,6 +257,32 @@ class _SettingsPageState extends State<SettingsPage>
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Archivos locales eliminados')));
+  }
+
+  Future<void> _clearHistory(BuildContext context, HistoryModel history) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Borrar historial de escucha'),
+        content: const Text(
+            'Se olvidará lo que escuchaste y cuántas veces: desaparecen '
+            '"Recientes" y "Tus más escuchadas" de Inicio. '
+            'Tus canciones, favoritas y listas no se tocan.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Borrar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await history.clear();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Historial de escucha borrado')));
   }
 
   Future<void> _clearDownloads(BuildContext context, DownloadModel dm) async {

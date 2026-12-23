@@ -5,6 +5,9 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * Letras sin conexión: al descargar una canción también se guarda su letra, y la que ya viste con internet queda disponible aunque después no tengas red.
 * «Descargar todo» también en Favoritas y en tus listas, con el mismo aviso de resultado y respetando «Solo con wifi».
 * Al borrar todas las descargas desde Ajustes también se borran las letras guardadas.
+* Historial de escucha en el teléfono: la tarjeta «Recientes» de Inicio ahora muestra lo que escuchaste (lista «Escuchado recientemente») y aparece la sección «Tus más escuchadas» cuando ya repites canciones. Nada se envía al servidor.
+* La tarjeta que mostraba lo último publicado en el catálogo se llama ahora «Nuevas».
+* Ajustes › Reproducción: opción «Borrar historial de escucha», con confirmación.
 
 ## [3.6.1] - 23 de diciembre de 2026
 * La app pide una vez el permiso de notificaciones en Android 13+ para que los controles de reproducción aparezcan también en teléfonos Samsung.

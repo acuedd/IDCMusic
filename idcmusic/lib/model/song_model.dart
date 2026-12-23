@@ -190,6 +190,15 @@ class SongModel with ChangeNotifier {
   final _notices = StreamController<String>.broadcast();
   Stream<String> get notices => _notices.stream;
 
+  /// Avisa cada vez que una canción empieza de verdad a sonar: al abrir una
+  /// cola o al pasar a otra pista. Pausar y reanudar, o volver al inicio de la
+  /// misma pista, no cuentan. Lo usa el historial de escucha.
+  final _songStarted = StreamController<Song>.broadcast();
+  Stream<Song> get songStarted => _songStarted.stream;
+
+  /// Apertura y pista que ya se anunciaron en [songStarted].
+  String? _startedKey;
+
   // ---- estado del motor ---------------------------------------------------
 
   bool _isPlaying = false;
@@ -587,6 +596,16 @@ class SongModel with ChangeNotifier {
     if (s.isPlaying && s.position > Duration.zero) _error = null;
     if (indexChanged) _saveIndex();
     _savePosition(force: indexChanged || stopped);
+    if (s.isPlaying && _currentSongIndex < _songs.length) {
+      // Por canción y no por índice: reordenar la cola mueve el índice de la
+      // que suena sin que empiece de nuevo.
+      final song = _songs[_currentSongIndex];
+      final key = '$_generation:${_idOf(song)}';
+      if (key != _startedKey) {
+        _startedKey = key;
+        _songStarted.add(song);
+      }
+    }
     if (changed || crossed3s) notifyListeners();
   }
 
@@ -795,6 +814,7 @@ class SongModel with ChangeNotifier {
     _sleepTicker?.cancel();
     sleepRemaining.dispose();
     _notices.close();
+    _songStarted.close();
     for (final s in _subs) {
       s.cancel();
     }
