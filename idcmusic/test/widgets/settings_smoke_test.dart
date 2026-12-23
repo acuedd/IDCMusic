@@ -4,6 +4,7 @@ import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/song_model_test.dart' show FakeEngine;
+import '../model/support_model_test.dart' show FakeCoffeeStore;
 
 void main() {
   late SongModel songModel;
@@ -36,10 +38,13 @@ void main() {
         ChangeNotifierProvider<SongModel>.value(value: songModel),
         ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
         ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel(pick: () async => [])),
+        ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel(store: FakeCoffeeStore())),
       ],
       child: const MaterialApp(home: SettingsPage()),
     ));
     expect(find.text('APARIENCIA'), findsOneWidget);
+    expect(find.text('APOYA ACAPLAYER'), findsOneWidget);
+    expect(find.text('Invítame un café'), findsOneWidget);
     expect(find.text('REPRODUCCIÓN'), findsOneWidget);
     expect(find.text('ACERCA DE'), findsOneWidget);
     expect(tester.takeException(), isNull);

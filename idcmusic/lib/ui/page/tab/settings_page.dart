@@ -7,12 +7,13 @@ import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
+import 'package:church_of_christ/ui/widgets/support_card.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Ajustes agrupados: Apariencia, Reproducción, Descargas y Acerca de.
+/// Ajustes agrupados: Apariencia, Apoya Acaplayer, Reproducción, Descargas y Acerca de.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -96,6 +97,18 @@ class _SettingsPageState extends State<SettingsPage>
                 ),
               ),
             ]),
+            if (!Platform.isIOS) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
+                child: Text('APOYA ACAPLAYER',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
+                        color: muted)),
+              ),
+              const SupportCard(),
+            ],
             SettingsGroup(title: 'Reproducción', children: [
               ValueListenableBuilder<Duration?>(
                 valueListenable: songModel.sleepRemaining,

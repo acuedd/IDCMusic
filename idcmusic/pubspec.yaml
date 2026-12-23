@@ -49,6 +49,9 @@ dependencies:
   app_links: ^7.2.2
   in_app_update: ^5.0.0
 
+  # Apoyo (Google Play Billing)
+  in_app_purchase: ^3.3.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
