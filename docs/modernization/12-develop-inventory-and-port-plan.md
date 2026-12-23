@@ -294,3 +294,25 @@ Evidencia: `evidence/develop/26-mini-reproductor.png`.
   pruebas en iOS.
 - Evidencia: `evidence/develop/31-cola.png`, `32-busqueda.png`, `33-descargas-administrar.png`,
   `34-aviso-pista-rota.png`, `35-temporizador.png`.
+
+## 14. Pulido visual, segunda ronda (2026-12-24)
+
+- **Favoritas** rehecha con el lenguaje de Biblioteca: encabezado, resumen (canciones · duración),
+  filtro local, Reproducir / Aleatorio y estado vacío sobrio. Se quita el bloque de inicio de
+  sesión que vivía en esa pestaña (la cuenta se retirará).
+- **Listas**: encabezado y estado vacío iguales, portada con `CoverArt` y menú en muted.
+- **Ajustes** agrupados en tarjetas: Apariencia (modo oscuro, color de acento con el azul marcado,
+  tipografía), Reproducción (temporizador activo con cancelar, auriculares/llamadas), Descargas
+  (resumen y "Borrar todas" con confirmación) y Acerca de.
+- **Esqueletos de carga** (`lib/ui/widgets/skeleton.dart`, sin dependencias) en Inicio y Biblioteca
+  en lugar de "Cargando…"; el puente de arranque (`after_fist_layout`) muestra el logo sobre el
+  fondo de marca en vez de texto.
+- **Transición del reproductor**: la miniatura abre el reproductor deslizando desde abajo
+  (`SlideUpRouteBuilder`) con `Hero` en la portada.
+- **Inicio**: los accesos rápidos ya no duplican pestañas (Favoritas, Listas); ahora son
+  Aleatorio, Descargadas (pestaña de Biblioteca) y Recientes.
+- **Modo claro** revisado: barra inferior blanca con el acento, píldora del tab activo con el
+  acento; todo lo nuevo usa `AppPalette.*Of(context)`.
+- No se añadió "Canciones populares" en artista: no hay conteo de reproducciones en el catálogo.
+- Evidencia: `evidence/develop/36-inicio-accesos.png`, `37-favoritas.png`, `38-listas.png`,
+  `39-ajustes.png`, `40-inicio-claro.png`, `41-favoritas-claro.png`.

@@ -1,10 +1,11 @@
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/playlists/playlist_page.dart';
-import 'package:church_of_christ/ui/widgets/header_text.dart';
+import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/playlists/playlist_dialogs.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -16,7 +17,6 @@ class PlaylistsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.secondary;
     final playlists = context.watch<PlaylistsModel>().playlists;
     final songModel = context.watch<SongModel>();
     return Scaffold(
@@ -35,21 +35,26 @@ class PlaylistsPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 20, 4),
+              padding: EdgeInsets.fromLTRB(showBack ? 4 : 20, 16, 20, 0),
               child: Row(
                 children: [
                   if (showBack)
                     IconButton(
-                      icon: const Icon(Icons.arrow_back_ios, color: Colors.grey, size: 25),
+                      icon: Icon(Icons.arrow_back, color: AppPalette.mutedOf(context)),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
-                  const Expanded(child: HeaderText(text: 'Mis listas')),
+                  Expanded(child: Text('Mis listas', style: GetTextStyle.XL(context))),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('Se guardan solo en este dispositivo', style: GetTextStyle.S(context)),
+              padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+              child: Text(
+                playlists.isEmpty
+                    ? 'Se guardan solo en este dispositivo'
+                    : '${playlists.length} ${playlists.length == 1 ? 'lista' : 'listas'} · solo en este dispositivo',
+                style: GetTextStyle.S(context),
+              ),
             ),
             Expanded(
               child: playlists.isEmpty
@@ -59,12 +64,14 @@ class PlaylistsPage extends StatelessWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.queue_music, size: 56, color: accent),
-                            const SizedBox(height: 16),
+                            Icon(Icons.queue_music, size: 48, color: AppPalette.mutedOf(context)),
+                            const SizedBox(height: 12),
+                            Text('Aún no tienes listas', style: GetTextStyle.L(context)),
+                            const SizedBox(height: 6),
                             Text(
-                              'Crea una lista con el botón de abajo, o mantén presionada una canción y elige «Agregar a lista»',
+                              'Crea una con el botón de abajo, o toca «Agregar a lista» en cualquier canción',
                               textAlign: TextAlign.center,
-                              style: GetTextStyle.M(context),
+                              style: GetTextStyle.S(context),
                             ),
                           ],
                         ),
@@ -89,25 +96,23 @@ class _PlaylistRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.secondary;
     final n = playlist.songs.length;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      leading: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: playlist.coverImage.isEmpty
-            ? Container(
-                height: 50,
-                width: 50,
-                color: accent.withValues(alpha: 0.15),
-                child: Icon(Icons.queue_music, color: accent),
-              )
-            : SizedBox(height: 50, width: 50, child: Utils.image(playlist.coverImage, fit: BoxFit.cover)),
+      leading: CoverArt(
+        imageUrl: playlist.coverImage,
+        label: playlist.name,
+        seed: playlist.id,
+        size: 50,
+        radius: 10,
       ),
-      title: Text(playlist.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.M(context)),
-      subtitle: Text('$n ${n == 1 ? "canción" : "canciones"}', style: GetTextStyle.S(context)),
+      title: Text(playlist.name,
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+      subtitle: Text('$n ${n == 1 ? "canción" : "canciones"}',
+          style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
       trailing: PopupMenuButton<String>(
         tooltip: 'Opciones',
+        icon: Icon(Icons.more_vert, color: AppPalette.mutedOf(context)),
         onSelected: (v) => _onMenu(context, v),
         itemBuilder: (_) => const [
           PopupMenuItem(value: 'rename', child: Text('Renombrar')),

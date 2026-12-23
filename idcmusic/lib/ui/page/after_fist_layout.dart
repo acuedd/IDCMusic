@@ -3,7 +3,7 @@
 
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/ui/page/welcome_page.dart';
-import 'package:church_of_christ/ui/widgets/loader.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,17 +38,16 @@ class _AfterFist extends State<AfterFist> {
 
   @override
   Widget build(BuildContext context) {
-    return new Scaffold(  
-      body: new Center(  
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            Center(child: Text("Cargando..."),),
-            Loader(),
-        ]),
-      ),  
-    );  
+    // Puente de unos milisegundos entre el splash nativo y las pestañas:
+    // mismo fondo y logo para que no haya "salto" ni texto de carga.
+    return Scaffold(
+      backgroundColor: AppPalette.isDark(context) ? AppPalette.bg : Theme.of(context).scaffoldBackgroundColor,
+      body: Center(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Image.asset('assets/icons/acamusic.png', width: 120, height: 120),
+        ),
+      ),
+    );
   }
-
 }

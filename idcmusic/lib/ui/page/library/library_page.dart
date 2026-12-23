@@ -6,6 +6,7 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
 import 'package:church_of_christ/ui/page/library/library_tabs.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
+import 'package:church_of_christ/ui/widgets/skeleton.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
@@ -71,7 +72,7 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
     final accent = Theme.of(context).colorScheme.secondary;
 
     Widget guarded(Widget Function(Catalog) builder) {
-      if (home.busy && !home.hasData) return const ViewStateBusyWidget();
+      if (home.busy && !home.hasData) return const SongListSkeleton();
       if (home.error && !home.hasData && home.viewStateError != null) {
         return ViewStateErrorWidget(error: home.viewStateError!, onPressed: home.initData);
       }

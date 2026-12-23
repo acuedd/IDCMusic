@@ -1,210 +1,230 @@
-import 'dart:math';
+import 'dart:io';
+
+import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
-import 'package:church_of_christ/ui/widgets/header_text.dart';
+import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/utils/functions.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+/// Ajustes agrupados: Apariencia, Reproducción, Descargas y Acerca de.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
   @override
-  _SettingsPage createState() => _SettingsPage();
+  State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPage extends State<SettingsPage>
-    with AutomaticKeepAliveClientMixin {
+class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
   @override
-  void initState() {    
-    super.initState();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return _handleOptionWidget(context);
-  }
-
-  Widget _handleOptionWidget(BuildContext context){
     super.build(context);
-    return Scaffold( 
-      body: SafeArea( 
-        child: Column( 
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
+    final songModel = context.watch<SongModel>();
+    final theme = context.watch<ThemeModel>();
+    final downloads = context.watch<DownloadModel>();
+    final muted = AppPalette.mutedOf(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 24),
+          children: [
             Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: HeaderText(text: "General"),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+              child: Text('General', style: GetTextStyle.XL(context)),
             ),
-            Expanded( 
-              child: CustomScrollView( 
-                slivers: <Widget>[
-                  listOptionWidget(),
-                ],
+            _Group(title: 'Apariencia', children: [
+              SwitchListTile(
+                secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode, color: muted),
+                title: const Text('Modo oscuro'),
+                subtitle: MediaQuery.platformBrightnessOf(context) == Brightness.dark
+                    ? const Text('Sigue el modo oscuro del teléfono')
+                    : null,
+                value: isDark,
+                onChanged: MediaQuery.platformBrightnessOf(context) == Brightness.dark
+                    ? null
+                    : (v) => theme.switchTheme(useDarkMode: v),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(5, 30, 5, 20),
-              child: Center(
-                child: Text(
-                  "Hecho con ♥ por Ed Acu 👽",
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12),
+              ListTile(
+                leading: Icon(Icons.palette_outlined, color: muted),
+                title: const Text('Color de acento'),
+                subtitle: const Text('El azul de Acaplayer es el predeterminado'),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Wrap(spacing: 10, runSpacing: 10, children: [
+                  for (final c in Colors.primaries)
+                    _Swatch(
+                      color: c,
+                      selected: theme.themeColor == c,
+                      onTap: () => theme.switchTheme(color: c),
+                    ),
+                ]),
+              ),
+              ListTile(
+                leading: Icon(Icons.text_fields, color: muted),
+                title: const Text('Tipografía'),
+                trailing: SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (var i = 0; i < ThemeModel.fontValueList.length; i++)
+                      ButtonSegment(value: i, label: Text(ThemeModel.fontName(i, context))),
+                  ],
+                  selected: {theme.fontIndex},
+                  onSelectionChanged: (s) => theme.switchFont(s.first),
                 ),
               ),
+            ]),
+            _Group(title: 'Reproducción', children: [
+              ValueListenableBuilder<Duration?>(
+                valueListenable: songModel.sleepRemaining,
+                builder: (context, left, _) => ListTile(
+                  leading: Icon(Icons.bedtime_outlined, color: muted),
+                  title: const Text('Temporizador de apagado'),
+                  subtitle: Text(left == null
+                      ? 'Se activa desde el menú del reproductor'
+                      : 'Se pausa en ${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')}'),
+                  trailing: left == null
+                      ? null
+                      : TextButton(onPressed: songModel.cancelSleepTimer, child: const Text('Cancelar')),
+                ),
+              ),
+              ListTile(
+                leading: Icon(Icons.headphones_outlined, color: muted),
+                title: const Text('Auriculares y llamadas'),
+                subtitle: const Text('Se pausa al desconectar los auriculares y cede el audio en llamadas'),
+              ),
+            ]),
+            if (!Platform.isIOS)
+              _Group(title: 'Descargas', children: [
+                ListTile(
+                  leading: Icon(Icons.cloud_done_outlined, color: muted),
+                  title: const Text('Canciones descargadas'),
+                  subtitle: Text(_downloadsSummary(downloads)),
+                  trailing: downloads.downloadSong.isEmpty
+                      ? null
+                      : TextButton(
+                          onPressed: () => _clearDownloads(context, downloads),
+                          child: const Text('Borrar todas'),
+                        ),
+                ),
+              ]),
+            _Group(title: 'Acerca de', children: [
+              ListTile(
+                leading: Icon(Icons.info_outline, color: muted),
+                title: const Text('Información de la app'),
+                trailing: Icon(Icons.chevron_right, color: muted),
+                onTap: () => Navigator.of(context).pushNamed('/about'),
+              ),
+              ListTile(
+                leading: Icon(Icons.new_releases_outlined, color: muted),
+                title: const Text('Novedades de esta versión'),
+                trailing: Icon(Icons.chevron_right, color: muted),
+                onTap: () => Navigator.of(context).pushNamed('/changelog'),
+              ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+              child: Text('Hecho con ♥ por Ed Acu 👽',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: muted)),
             ),
           ],
         ),
       ),
     );
-  }  
+  }
+
+  String _downloadsSummary(DownloadModel dm) {
+    final songs = dm.downloadSong;
+    if (songs.isEmpty) return 'Ninguna todavía';
+    var bytes = 0;
+    for (final s in songs) {
+      final p = dm.localPathFor(s);
+      if (p != null) {
+        try {
+          bytes += File(p).lengthSync();
+        } catch (_) {}
+      }
+    }
+    return '${songs.length} ${songs.length == 1 ? 'canción' : 'canciones'} · ${(bytes / (1024 * 1024)).toStringAsFixed(0)} MB';
+  }
+
+  Future<void> _clearDownloads(BuildContext context, DownloadModel dm) async {
+    final n = dm.downloadSong.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Borrar todas las descargas'),
+        content: Text('Se eliminarán $n ${n == 1 ? 'canción descargada' : 'canciones descargadas'}. '
+            'Seguirán disponibles en línea.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Borrar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await dm.removeMany(List.of(dm.downloadSong));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Descargas eliminadas')));
+  }
 }
 
-class listOptionWidget extends StatelessWidget{ 
-  const listOptionWidget({super.key});
+class _Group extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+  const _Group({required this.title, required this.children});
 
   @override
   Widget build(BuildContext context) {
-    var iconColor = Theme.of(context).colorScheme.secondary; 
-    
-    return ListTileTheme( 
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-      child: SliverList( 
-        delegate: SliverChildListDelegate([ 
-          ListTile( 
-            title: Text("Modo oscuro" , 
-              style: GetTextStyle.L(context),
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-            ),
-            onTap: (){ 
-              switchDarkMode(context);
-            },
-            leading: Transform.rotate(
-              angle: -pi,
-              child: Icon( 
-                Theme.of(context).brightness == Brightness.light
-                  ? Icons.brightness_5
-                  : Icons.brightness_2, 
-                color: iconColor,
-              ),
-            ),
-            trailing: CupertinoSwitch( 
-              activeTrackColor: Theme.of(context).colorScheme.secondary,
-              value: Theme.of(context).brightness == Brightness.dark,
-              onChanged: (value){
-                switchDarkMode(context);
-              },
-            ),
-          ), 
-          SettingThemeWidget(),
-          ListTile(
-            title: Text("Información del app", 
-              style: GetTextStyle.L(context),
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-            ),
-            onTap: (){
-              Navigator.of(context).pushNamed("/about");
-            },
-            leading: Icon(
-              Icons.info,
-              color: iconColor,
-            ),
-            trailing: IconButton(
-              icon: Icon(Icons.chevron_right),
-              onPressed: (){
-                Navigator.of(context).pushNamed("/about");
-              },
-            ),
-          ),
-        ]),
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
+        child: Text(title.toUpperCase(),
+            style: TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppPalette.mutedOf(context))),
       ),
-    ); 
-  }
-}
-
-void switchDarkMode(BuildContext context){
-  if(MediaQuery.of(context).platformBrightness == Brightness.dark){
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("Tienes activado el modo oscuro en tu celular"),
-        duration: Duration(seconds: 2),
-      ),
-    );
-  }
-  else{
-    Provider.of<ThemeModel>(context, listen: false).switchTheme(
-      useDarkMode: Theme.of(context).brightness == Brightness.light
-    );
-  }
-}
-
-class SettingThemeWidget extends StatelessWidget{
-  const SettingThemeWidget({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return ExpansionTile( 
-      title: Text("Tema", style: GetTextStyle.L(context),
-        overflow: TextOverflow.ellipsis,
-        maxLines: 1,
-      ),
-      leading: Icon( 
-        Icons.color_lens, 
-        color: Theme.of(context).colorScheme.secondary,
-      ),
-      children: <Widget>[
-        Padding( 
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: Wrap( 
-            spacing: 5,
-            runSpacing: 5,
-            children: <Widget>[
-              ...Colors.primaries.map((color) {
-                return Material(
-                  color: color,
-                  child: InkWell(
-                    onTap: () {
-                      var model = Provider.of<ThemeModel>(context, listen: false);
-                      model.switchTheme(color: color);
-                    },
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                    ),
-                  ),
-                );
-              }),
-              Material(
-                child: InkWell(
-                  onTap: () {
-                    var model = Provider.of<ThemeModel>(context, listen: false);
-                    var brightness = Theme.of(context).brightness;
-                    model.switchRandomTheme(brightness: brightness);
-                  },
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                        border:
-                            Border.all(color: Theme.of(context).colorScheme.secondary)),
-                    width: 40,
-                    height: 40,
-                    child: Text(
-                      "?",
-                      style: TextStyle(
-                          fontSize: 20, color: Theme.of(context).colorScheme.secondary),
-                    ),
-                  ),
-                ),
-              )
-            ],
-          ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Material(
+          color: AppPalette.surface2Of(context),
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: children),
         ),
-      ],
+      ),
+    ]);
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  final MaterialColor color;
+  final bool selected;
+  final VoidCallback onTap;
+  const _Swatch({required this.color, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: selected ? Border.all(color: Colors.white, width: 3) : null,
+        ),
+        child: selected ? const Icon(Icons.check, size: 18, color: Colors.white) : null,
+      ),
     );
   }
 }
