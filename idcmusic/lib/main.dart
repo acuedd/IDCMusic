@@ -8,7 +8,6 @@ import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
-import 'package:church_of_christ/service/authenticate.dart';
 import 'package:church_of_christ/service/push_notificacions_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +19,7 @@ import 'dart:io';
 import 'package:audio_session/audio_session.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -82,12 +82,26 @@ class _MyAppState extends State<MyApp> {
   /// las descargas para que las pistas guardadas suenen desde el archivo local.
   bool _restoreStarted = false;
 
+  /// La app ya no tiene cuenta: borra las claves que dejó el login con Google
+  /// en instalaciones anteriores.
+  Future<void> _clearLegacySession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      for (final k in const ['userloged', 'googleUID', 'tokenGenius', 'token_user']) {
+        await prefs.remove(k);
+      }
+    } catch (e) {
+      debugPrint('no se pudo limpiar la sesión anterior: $e');
+    }
+  }
+
   void _restoreSession(BuildContext context) {
     if (_restoreStarted) return;
     _restoreStarted = true;
     final songModel = context.read<SongModel>();
     final downloads = context.read<DownloadModel>();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _clearLegacySession();
       try {
         await downloads.load();
       } catch (e) {
@@ -109,7 +123,6 @@ class _MyAppState extends State<MyApp> {
         ChangeNotifierProvider<HomeModel>(create: (_) => HomeModel()),
         ChangeNotifierProvider<SongModel>(create: (_) => SongModel(ready: widget.audioReady)),
         ChangeNotifierProvider<ChangelogModel>(create: (_) => ChangelogModel()),
-        ChangeNotifierProvider<Authentication>(create: (_) => Authentication.instance()),
       ],
       child: Consumer<ThemeModel>(
         builder: (context, themeModel, child) {
