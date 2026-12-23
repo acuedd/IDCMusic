@@ -15,6 +15,7 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * Se eliminó por completo el inicio de sesión con Google: la app no pide ni guarda cuenta; favoritas y listas viven solo en el dispositivo.
 * Se retiran las notificaciones push y Firebase: la app ya no usa ningún servicio de Google.
 * Gestos nuevos: arrastra el reproductor hacia abajo para cerrarlo, desliza la portada para cambiar de canción y tócala dos veces para marcarla favorita; en el mini reproductor desliza arriba para abrir, a los lados para cambiar y abajo para detener. Mantén pulsado anterior/siguiente para avanzar o retroceder rápido, y mantén pulsada una canción para ver su menú (reproducir a continuación, cola, listas, favorita, descarga, compartir, artista, álbum). Deslizar para quitar en favoritas y descargas con opción de deshacer, vibración sutil en las acciones y ayudas al mantener pulsados los botones.
+* Letra rediseñada: tarjeta con vista previa centrada y degradado, y al tocarla la letra completa en una hoja grande con secciones resaltadas, tamaño de texto ajustable y botón para copiarla.
 * Compartir una canción envía su enlace directo (acaplayer.info/s/…): quien tiene la app la abre en el reproductor; quien no, llega a la tienda.
 * El aviso de actualización ahora se verifica con Google Play; el servicio propio solo se usa como respaldo y nunca avisa si la versión instalada ya es la más reciente.
 * La app pide una vez el permiso de notificaciones en Android 13+ para que los controles de reproducción aparezcan también en teléfonos Samsung.

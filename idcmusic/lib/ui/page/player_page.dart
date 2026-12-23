@@ -6,6 +6,7 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/base_repository.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
+import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
 import 'package:church_of_christ/ui/widgets/player_carousel.dart';
 import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
@@ -18,7 +19,6 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 
 class PlayPage extends StatefulWidget {
@@ -255,56 +255,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                 downloadData: downloadModel,
                 nowPlay: widget.nowPlay,
               ),
-              FutureBuilder<Map<dynamic, dynamic>>(
-                future: _annotationsOf(song),
-                builder: (context, snapshot) {
-                  final data = snapshot.data;
-                  if (data == null || data["valido"] != 1 || data["first_annotation"] == null) {
-                    return const SizedBox.shrink();
-                  }
-                  final annotation = data["first_annotation"]
-                      .toString()
-                      .replaceAll("\\n", "\n")
-                      .replaceFirst(RegExp(r'^\s*#{1,3}\s*Letra\s*\n', caseSensitive: false), '')
-                      .trim();
-                  final theme = Theme.of(context);
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: AppPalette.surface2Of(context),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('LETRA',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1,
-                                  color: muted)),
-                          const SizedBox(height: 6),
-                          MarkdownBody(
-                            data: annotation,
-                            styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                              blockSpacing: 10,
-                              h2: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: theme.textTheme.titleLarge?.color,
-                              ),
-                              p: TextStyle(fontSize: 15, height: 1.45, color: theme.textTheme.bodyMedium?.color),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
+              LyricsCard(song: song, future: _annotationsOf(song)),
             ],
           ),
         ),
