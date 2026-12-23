@@ -14,6 +14,8 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+export 'package:church_of_christ/ui/page/library/local_tab.dart';
+
 Widget _chips<T>(List<(T, String)> options, T value, ValueChanged<T> onChanged) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Wrap(spacing: 8, children: [

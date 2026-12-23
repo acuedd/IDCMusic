@@ -8,6 +8,7 @@ import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/ui/widgets/download_feedback.dart';
+import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 
@@ -161,7 +162,13 @@ class PlayerState extends State<Player> {
                         ? Icon(Icons.favorite, size: 25.0, color: accent)
                         : Icon(Icons.favorite_border, size: 25.0, color: muted),
                   ),
-                  if (!Platform.isIOS)
+                  if (LocalSongsModel.isLocal(song))
+                    IconButton(
+                      tooltip: 'Archivo local',
+                      onPressed: null,
+                      icon: Icon(Icons.sd_storage_outlined, size: 25.0, color: muted),
+                    )
+                  else if (!Platform.isIOS)
                     IconButton(
                       onPressed: () => downloadWithFeedback(context, downloadModel, song),
                       icon: downloadModel.isDownloading(song)

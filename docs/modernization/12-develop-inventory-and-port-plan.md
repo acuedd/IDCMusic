@@ -367,3 +367,20 @@ Decisión del usuario: propuesta A. `AppPalette` deja el navy genérico y toma c
   `55-ajustes-solo-wifi.png`.
 - Pendiente para otra ronda: deep links para compartir, Android Auto / widget, importar
   archivos locales.
+
+## 17. Archivos locales (2026-12-24)
+
+- Nueva pestaña **Locales** en Biblioteca (Android): "Importar archivos" abre el selector del
+  sistema (`file_picker`, sin permisos de almacenamiento), copia los audios a
+  `<documentos>/local/` y los registra como `Song` con `sourcetype = 'local'`, id estable
+  `local-<hash>`, título a partir del nombre del archivo y autor "Archivo local"; `url` es la
+  URI `file://`, así que el motor los reproduce sin cambios. Duplicados (mismo nombre y tamaño)
+  se saltan; `load()` descarta los que ya no existen.
+- Lista con Reproducir / Aleatorio y modo Administrar para quitar varios (el archivo original del
+  teléfono no se toca). Los locales muestran un icono de tarjeta en vez de la nube de descarga,
+  también en el reproductor. Resumen y "Borrar todos" en General › Descargas.
+- Los locales entran en favoritas, listas y la cola como cualquier otra canción; no aparecen en la
+  búsqueda del catálogo (es del backend).
+- Tests: 100 en verde (`local_songs_model_test` con selector inyectado).
+- Evidencia: `56-locales-vacio.png`, `57-locales-lista.png`, `58-reproductor-local.png`,
+  `59-ajustes-locales.png`.

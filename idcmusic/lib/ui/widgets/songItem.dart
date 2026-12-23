@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
+import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
@@ -127,7 +128,16 @@ class SongItem extends StatelessWidget{
                           size: 20.0,
                         ),
           ),
-          if(!Platform.isIOS)
+          // Un archivo importado ya está en el teléfono: no hay nada que descargar.
+          if (LocalSongsModel.isLocal(song))
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Tooltip(
+                message: 'Archivo local',
+                child: Icon(Icons.sd_storage_outlined, size: 20.0, color: AppPalette.mutedOf(context)),
+              ),
+            )
+          else if(!Platform.isIOS)
             IconButton(
               onPressed: () async{
                 await downloadWithFeedback(context, downloadModel, song);
