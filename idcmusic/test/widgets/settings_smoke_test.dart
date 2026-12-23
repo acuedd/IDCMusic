@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
@@ -39,6 +40,7 @@ void main() {
         ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
         ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel(pick: () async => [])),
         ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel(store: FakeCoffeeStore())),
+        ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()),
       ],
       child: const MaterialApp(home: SettingsPage()),
     ));
