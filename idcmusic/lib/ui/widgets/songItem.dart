@@ -138,6 +138,8 @@ class SongItem extends StatelessWidget{
                     child: CircularProgressIndicator(
                       strokeWidth: 2.2,
                       value: downloadModel.progressOf(song),
+                      color: Theme.of(context).colorScheme.secondary,
+                      backgroundColor: Theme.of(context).colorScheme.secondary.withAlpha(60),
                     ),
                   )
                 : downloadModel.isDownload(song)

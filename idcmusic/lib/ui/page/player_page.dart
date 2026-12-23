@@ -73,7 +73,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
       return Scaffold(
         body: SafeArea(
           child: Column(children: [
-            AppBarCarrousel(title: "", iconBottom: true),
+            AppBarCarrousel(title: "", iconBottom: true, trailing: const _PlayerMenu()),
             const Expanded(child: Center(child: Text('No hay nada en reproducción'))),
           ]),
         ),
@@ -101,7 +101,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: <Widget>[
-              AppBarCarrousel(title: "", iconBottom: true),
+              AppBarCarrousel(title: "", iconBottom: true, trailing: const _PlayerMenu()),
               SizedBox(height: screenHeight * screenAspectRatio),
               RotatePlayer(animation: _commonTween.animate(controllerPlayer)),
               SizedBox(height: screenHeight * screenAspectRatio),
@@ -217,32 +217,63 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
 class ModalTrigger extends StatelessWidget {
   const ModalTrigger({super.key});
 
-  void _showModalBottomSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (BuildContext context) {
-        return Container(
-          height: 500,
-          decoration: BoxDecoration(
-            color: (Theme.of(context).brightness == Brightness.dark)
-                ? Theme.of(context).colorScheme.surface
-                : Colors.white,
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(20),
-              topRight: Radius.circular(20),
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Cola de reproducción',
+      onPressed: () => SongListCarousel.show(context),
+      icon: Icon(Icons.queue_music, size: 25.0, color: AppPalette.mutedOf(context)),
+    );
+  }
+}
+
+/// Menú "⋮" del reproductor: temporizador de apagado.
+class _PlayerMenu extends StatelessWidget {
+  const _PlayerMenu();
+
+  static const _options = <(int, String)>[
+    (15, '15 minutos'),
+    (30, '30 minutos'),
+    (45, '45 minutos'),
+    (60, '1 hora'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final songModel = context.read<SongModel>();
+    final muted = AppPalette.mutedOf(context);
+    return ValueListenableBuilder<Duration?>(
+      valueListenable: songModel.sleepRemaining,
+      builder: (context, left, _) {
+        return PopupMenuButton<int>(
+          tooltip: 'Más opciones',
+          icon: Icon(left == null ? Icons.more_vert : Icons.bedtime, color: left == null ? muted : AppPalette.accentOnOf(context)),
+          onSelected: (minutes) {
+            if (minutes == 0) {
+              songModel.cancelSleepTimer();
+            } else {
+              songModel.startSleepTimer(Duration(minutes: minutes));
+            }
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem<int>(
+              enabled: false,
+              child: Text(
+                left == null ? 'Temporizador de apagado' : 'Se pausa en ${_fmt(left)}',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: muted),
+              ),
             ),
-          ),
-          child: const Column(children: [SizedBox(height: 30), SongListCarousel()]),
+            for (final o in _options) PopupMenuItem<int>(value: o.$1, child: Text(o.$2)),
+            if (left != null) const PopupMenuItem<int>(value: 0, child: Text('Cancelar temporizador')),
+          ],
         );
       },
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: () => _showModalBottomSheet(context),
-      icon: Icon(Icons.list, size: 25.0, color: AppPalette.mutedOf(context)),
-    );
+  static String _fmt(Duration d) {
+    final m = d.inMinutes;
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
   }
 }

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
 import 'package:church_of_christ/ui/page/library/library_page.dart';
@@ -22,6 +25,27 @@ class Tabnavigator extends StatefulWidget{
 class _TabNavigatorState extends State<Tabnavigator>{
   var _pageController = PageController();
   int _selectedIndex = 0;
+  StreamSubscription<String>? _noticeSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // Avisos del reproductor (pista rota saltada, temporizador) como snackbar
+    // en la raíz, visibles desde cualquier pestaña.
+    _noticeSub = context.read<SongModel>().notices.listen((msg) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 4)));
+    });
+  }
+
+  @override
+  void dispose() {
+    _noticeSub?.cancel();
+    _pageController.dispose();
+    super.dispose();
+  }
 
   final List<Widget> pages = const <Widget>[
     HomePage(),

@@ -156,12 +156,9 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
             child: TextField(
               style: const TextStyle(fontSize: 15.0),
               controller: _inputController,
+              readOnly: true,
               textInputAction: TextInputAction.search,
-              onSubmitted: (value) {
-                if (value.trim().isNotEmpty) {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => SearchPage(input: value.trim())));
-                }
-              },
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
               decoration: InputDecoration(
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
