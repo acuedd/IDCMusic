@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/radio.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/provider/view_state_refresh_list_model.dart';
@@ -195,6 +196,90 @@ class SongModel with ChangeNotifier {
   /// misma pista, no cuentan. Lo usa el historial de escucha.
   final _songStarted = StreamController<Song>.broadcast();
   Stream<Song> get songStarted => _songStarted.stream;
+
+  // ---- tiempo escuchado ---------------------------------------------------
+
+  /// Cuánto sonó de verdad cada canción (sin pausas ni saltos con la barra);
+  /// se emite al pasar a otra o al terminar la cola.
+  final _songListened = StreamController<(Song, Duration)>.broadcast();
+  Stream<(Song, Duration)> get songListened => _songListened.stream;
+  Song? _listenSong;
+  Duration _listenAcc = Duration.zero;
+  Duration? _listenLast;
+
+  void _flushListened() {
+    final song = _listenSong;
+    if (song != null && _listenAcc >= const Duration(seconds: 1) && !_songListened.isClosed) {
+      _songListened.add((song, _listenAcc));
+    }
+    _listenSong = null;
+    _listenAcc = Duration.zero;
+    _listenLast = null;
+  }
+
+  void _trackListened(Duration position) {
+    final song = _listenSong;
+    if (song == null || _currentSongIndex >= _songs.length) return;
+    if (_idOf(_songs[_currentSongIndex]) != _idOf(song)) return;
+    final last = _listenLast;
+    if (last != null) {
+      final d = position - last;
+      // Más de 5 s de golpe es un salto con la barra, no escucha.
+      if (d > Duration.zero && d < const Duration(seconds: 5)) _listenAcc += d;
+    }
+    _listenLast = position;
+  }
+
+  // ---- radio --------------------------------------------------------------
+
+  static const String kRadioEnabled = 'kRadioEnabled';
+
+  /// "Seguir con canciones parecidas al terminar la cola" (apagado por defecto).
+  bool get radioEnabled => _prefs?.getBool(kRadioEnabled) ?? false;
+
+  void setRadioEnabled(bool value) {
+    _prefs?.setBool(kRadioEnabled, value);
+    notifyListeners();
+  }
+
+  /// Quién propone las canciones de la radio (main.dart lo conecta con el
+  /// catálogo y el historial). Recibe la última pista y lo que hay que evitar.
+  RadioPick Function(Song last, Set<String> exclude)? radioSource;
+
+  /// Solo para tests: fuerza la radio sin leer preferencias.
+  @visibleForTesting
+  bool? radioOverride;
+
+  /// Ya sonó en esta sesión de la app (la radio no lo repite).
+  final Set<String> _sessionPlayed = {};
+  bool _radioFilling = false;
+  bool _radioNoticeShown = false;
+
+  Future<void> _fillRadio() async {
+    final source = radioSource;
+    if (_radioFilling || !(radioOverride ?? radioEnabled) || source == null || _songs.isEmpty) return;
+    _radioFilling = true;
+    try {
+      final last = _songs[_currentSongIndex.clamp(0, _songs.length - 1)];
+      final pick = source(last, {..._sessionPlayed, ..._songs.map(_idOf)});
+      if (pick.songs.isEmpty) return;
+      final start = _songs.length;
+      _songs.addAll(pick.songs);
+      _saveQueue();
+      notifyListeners();
+      for (var i = 0; i < pick.songs.length; i++) {
+        final song = pick.songs[i];
+        await _guard(() => engine.insertAt(start + i, song, localPathOf: _localPathOf));
+      }
+      if (!_radioNoticeShown) {
+        _radioNoticeShown = true;
+        _notices.add('Radio: ${pick.reason}');
+      }
+      await playAt(start);
+    } finally {
+      _radioFilling = false;
+    }
+  }
 
   /// Apertura y pista que ya se anunciaron en [songStarted].
   String? _startedKey;
@@ -594,6 +679,7 @@ class SongModel with ChangeNotifier {
     _repeat = s.repeat;
     // Si la pista avanza, el error anterior ya no aplica.
     if (s.isPlaying && s.position > Duration.zero) _error = null;
+    _trackListened(_position);
     if (indexChanged) _saveIndex();
     _savePosition(force: indexChanged || stopped);
     if (s.isPlaying && _currentSongIndex < _songs.length) {
@@ -602,11 +688,20 @@ class SongModel with ChangeNotifier {
       final song = _songs[_currentSongIndex];
       final key = '$_generation:${_idOf(song)}';
       if (key != _startedKey) {
+        _flushListened();
         _startedKey = key;
+        _listenSong = song;
+        _listenLast = s.position;
+        _sessionPlayed.add(_idOf(song));
         _songStarted.add(song);
       }
     }
     if (changed || crossed3s) notifyListeners();
+    if (s.completed) {
+      _flushListened();
+      // La cola terminó de verdad (con repetir, el motor no completa).
+      if (_repeat == RepeatMode.off) _fillRadio();
+    }
   }
 
   Future<void> _onEngineFailed(String message) async {
@@ -815,6 +910,7 @@ class SongModel with ChangeNotifier {
     sleepRemaining.dispose();
     _notices.close();
     _songStarted.close();
+    _songListened.close();
     for (final s in _subs) {
       s.cancel();
     }

@@ -2,6 +2,7 @@ import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/listening_stats.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Song song(int id, {String author = 'A', String? lrc}) => Song(songid: id, title: 'S$id', author: author, lrc: lrc);
 
@@ -100,5 +101,23 @@ void main() {
     expect(e.plays.map((p) => p.at), [DateTime(2026, 12, 20, 10)]);
     final back = HistoryEntry.fromJson(e.toJson())!;
     expect(back.plays.length, 1);
+  });
+
+  test('HistoryModel guarda cada reproducción con su tiempo escuchado', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    var t = DateTime(2026, 12, 22, 9);
+    final h = HistoryModel(now: () => t);
+    final s = song(1);
+    await h.record(s);
+    await h.addListened(s, const Duration(seconds: 90));
+    t = DateTime(2026, 12, 23, 9);
+    await h.record(s);
+    final e = h.entries.single;
+    expect(e.count, 2);
+    expect(e.plays.map((p) => p.seconds), [90, null]);
+    final reloaded = HistoryModel();
+    await reloaded.load();
+    expect(reloaded.entries.single.plays.first.seconds, 90);
   });
 }
