@@ -71,3 +71,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Ajustes de notificaciones y estado de los controles de reproducción (MainActivity).
+    implementation("androidx.core:core-ktx:1.15.0")
+}

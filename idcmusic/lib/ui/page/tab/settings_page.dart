@@ -5,7 +5,9 @@ import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/service/playback_controls_service.dart';
 import 'package:church_of_christ/ui/widgets/backup_flow.dart';
+import 'package:church_of_christ/ui/widgets/playback_controls_tile.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
@@ -139,6 +141,8 @@ class _SettingsPageState extends State<SettingsPage>
                 value: songModel.pauseOnUnplug,
                 onChanged: songModel.setPauseOnUnplug,
               ),
+              if (Platform.isAndroid)
+                PlaybackControlsTile(service: context.read<PlaybackControlsService>()),
               ListTile(
                 enabled: !history.isEmpty,
                 leading: const LeadIcon(Icons.history, Color(0xFF5C6BC0)),
