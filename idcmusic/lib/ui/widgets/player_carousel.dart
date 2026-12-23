@@ -122,6 +122,9 @@ class PlayerState extends State<Player> {
           children: [
             Slider(
               value: value,
+              label: _formatDuration(position),
+              semanticFormatterCallback: (v) =>
+                  '${_formatDuration(Duration(milliseconds: (total * v).round()))} de ${_formatDuration(duration)}',
               activeColor: Theme.of(context).colorScheme.secondary,
               onChanged: total > 0
                   ? (v) => setState(() {

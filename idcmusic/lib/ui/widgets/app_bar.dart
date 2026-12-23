@@ -51,14 +51,9 @@ class AppBarCarrousel extends StatelessWidget{
               style: (screenAspectRatio)?GetTextStyle.XL(context):GetTextStyle.L(context),
             ),
           ),
-          trailing ?? IconButton(
-            icon: Icon(
-              Icons.more_vert,
-              size: 25.0,
-              color: Colors.grey,
-            ),
-            onPressed: () => {},
-          ),
+          // Sin acciones no hay botón: un icono sin función solo confunde a
+          // quien usa TalkBack. Se reserva el ancho para que el título no salte.
+          trailing ?? const SizedBox(width: 48),
         ],
       ),
     );
