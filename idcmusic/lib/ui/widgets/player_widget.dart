@@ -1,10 +1,13 @@
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
+import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
-import 'package:church_of_christ/utils/functions.dart';
-import 'package:flutter/material.dart';
+import 'package:church_of_christ/utils/palette.dart';
+import 'package:flutter/material.dart' hide RepeatMode;
 
-/// Mini reproductor que va sobre la barra de pestañas.
+/// Mini reproductor que va sobre la barra de pestañas: barra de progreso fina
+/// arriba, portada, título y artista, y controles anterior / play / siguiente.
+/// Tocar la fila abre el reproductor completo.
 class PlayerWidget extends StatelessWidget {
   final SongModel _songData;
 
@@ -12,74 +15,129 @@ class PlayerWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final song = _songData.currentSongOrNull;
-    if (song == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: _songData,
+      builder: (context, _) {
+        final song = _songData.currentSongOrNull;
+        if (song == null) return const SizedBox.shrink();
+        final accent = AppPalette.accentOnOf(context);
+        final muted = AppPalette.mutedOf(context);
+        final disabled = AppPalette.isDark(context) ? AppPalette.faint : Colors.grey.shade400;
+        final failed = _songData.currentFailed;
 
-    return Container(
-      height: 70.0,
-      padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 20.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: <Widget>[
-          Expanded(
-            child: InkWell(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const PlayPage(nowPlay: false)),
-                );
-              },
-              child: Row(
-                children: [
-                  SizedBox(
-                    height: 50.0,
-                    width: 50.0,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12.0),
-                      child: Utils.image(song.pic, fit: BoxFit.cover),
-                    ),
-                  ),
-                  const SizedBox(width: 15.0),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          MarqueeWidget(
-                            direction: Axis.horizontal,
-                            child: Text(song.title ?? '', style: GetTextStyle.M(context)),
+        return SizedBox(
+          height: 66,
+          child: Column(
+            children: [
+              // Progreso sin controlador: sigue los snapshots del motor.
+              StreamBuilder<EngineSnapshot>(
+                stream: _songData.snapshots,
+                builder: (context, snap) {
+                  final s = snap.data;
+                  final total = s?.duration?.inMilliseconds ?? 0;
+                  final value = total > 0 ? (s!.position.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
+                  return LinearProgressIndicator(
+                    value: total > 0 ? value : null,
+                    minHeight: 2,
+                    backgroundColor: Colors.transparent,
+                    color: failed ? Colors.redAccent : accent,
+                  );
+                },
+              ),
+              Expanded(
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const PlayPage(nowPlay: false)),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 16),
+                          child: Row(
+                            children: [
+                              CoverArt(
+                                imageUrl: song.pic,
+                                label: song.name_collection?.toString() ?? song.title ?? '',
+                                seed: song.name_collection ?? song.songid,
+                                size: 44,
+                                radius: 8,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    MarqueeWidget(
+                                      direction: Axis.horizontal,
+                                      child: Text(
+                                        song.title ?? '',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: failed ? Colors.redAccent : null,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      failed ? 'No se pudo reproducir' : (song.author ?? ''),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 12, color: muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 3.0),
-                          MarqueeWidget(
-                            direction: Axis.horizontal,
-                            child: Text(song.author ?? '', style: GetTextStyle.S(context)),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                    IconButton(
+                      tooltip: 'Anterior',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _songData.canGoPrevious ? _songData.previous : null,
+                      icon: Icon(Icons.skip_previous, size: 26, color: _songData.canGoPrevious ? accent : disabled),
+                    ),
+                    SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: _songData.isBuffering && !failed
+                          ? Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: CircularProgressIndicator(strokeWidth: 2.5, color: accent),
+                            )
+                          : IconButton(
+                              tooltip: failed ? 'Reintentar' : (_songData.isPlaying ? 'Pausa' : 'Reproducir'),
+                              onPressed: _songData.playOrPause,
+                              icon: Icon(
+                                failed
+                                    ? Icons.refresh
+                                    : _songData.isPlaying
+                                        ? Icons.pause
+                                        : Icons.play_arrow,
+                                size: 30,
+                                color: accent,
+                              ),
+                            ),
+                    ),
+                    IconButton(
+                      tooltip: 'Siguiente',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _songData.canGoNext ? _songData.next : null,
+                      icon: Icon(Icons.skip_next, size: 26, color: _songData.canGoNext ? accent : disabled),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-          SizedBox(
-            width: 45.0,
-            height: 45.0,
-            child: ListenableBuilder(
-              listenable: _songData,
-              builder: (context, _) => IconButton(
-                onPressed: _songData.playOrPause,
-                icon: Icon(_songData.currentFailed
-                    ? Icons.refresh
-                    : _songData.isPlaying
-                        ? Icons.pause
-                        : Icons.play_arrow),
-              ),
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

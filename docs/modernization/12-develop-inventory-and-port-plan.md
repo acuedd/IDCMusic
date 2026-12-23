@@ -245,3 +245,12 @@ Evidencia en `evidence/develop/13-inicio-rediseno.png` … `19-tema-lista.png`.
 
 Evidencia: `evidence/develop/20-oscuro-inicio.png` … `25-notificacion-segundo-plano.png`.
 Pendiente: el botón "Play" de la pantalla de álbum conserva el degradado azul antiguo.
+
+## 11. Mini reproductor (2026-12-23)
+
+`lib/ui/widgets/player_widget.dart` rehecho según el mockup: barra de progreso fina arriba
+(roja si la pista falló), portada de 44 px con respaldo generado, título y artista, y
+controles anterior / play-pausa / siguiente con el acento claro. Anterior y siguiente se
+deshabilitan cuando no hay a dónde ir; con la pista fallida el centro muestra "reintentar".
+Se redibuja con `ListenableBuilder` sobre `SongModel`, igual que el reproductor completo.
+Evidencia: `evidence/develop/26-mini-reproductor.png`.
