@@ -39,6 +39,24 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
                 <category  android:name="android.intent.category.LEANBACK_LAUNCHER"/>
             </intent-filter>
+            <!-- Los enlaces los gestiona app_links; sin esto Flutter usaría la
+                 ruta del enlace (/s/<id>) como ruta inicial del Navigator. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+            <!-- Deep share: https://acaplayer.info/s/<id> (verificado con
+                 /.well-known/assetlinks.json en el dominio) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="acaplayer.info" android:pathPrefix="/s/" />
+            </intent-filter>
+            <!-- Respaldo: acaplayer://s/<id> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="acaplayer" android:host="s" />
+            </intent-filter>
         </activity>
         <!-- just_audio_background / audio_service -->
         <service android:name="com.ryanheise.audioservice.AudioService"

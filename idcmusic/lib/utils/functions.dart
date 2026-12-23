@@ -6,6 +6,7 @@ import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
+import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:share_plus/share_plus.dart';
 import "dart:math";
 import 'dart:io';
@@ -79,12 +80,16 @@ class Utils {
     return "https://idcrom.homelandplanet.com/var/configuration/theme/geniusAdminLTE/images/9792b824b81b23c8aa886df403278593c31ff90741e71e3403a38e42b56a3704.png";
   }
 
+  /// Comparte la canción con su enlace directo; quien tenga la app la abre
+  /// en el reproductor y quien no, llega a la tienda desde la web.
   static Future<void> share(Song s) async {
-    String finalUrl = (Platform.isIOS)?Url.appStore: Url.playStore;
+    final store = (Platform.isIOS) ? Url.appStore : Url.playStore;
+    final link = DeepLinks.shareUri(s);
+    final text = link == null
+        ? 'Escucha *${s.title}* de ${s.author} en ${Url.appName}\n$store'
+        : 'Escucha *${s.title}* de ${s.author} en ${Url.appName}\n$link\n\n¿No tienes la app? $store';
 
-    await SharePlus.instance.share(ShareParams(
-        subject: 'Acaplayer',
-        text: 'Escucha hoy *${s.title}* de ${s.author} solo en ${Url.appName}\n$finalUrl'));
+    await SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
   }
 
   static List shuffle(List items) {

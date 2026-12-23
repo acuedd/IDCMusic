@@ -3,7 +3,12 @@ import 'dart:async';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
+import 'package:church_of_christ/model/home_model.dart';
+import 'package:church_of_christ/service/deep_link_service.dart';
+import 'package:church_of_christ/ui/page/player_page.dart';
+import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
+import 'package:church_of_christ/provider/view_state.dart';
 import 'package:church_of_christ/ui/page/library/library_page.dart';
 import 'package:church_of_christ/ui/page/tab/favorite_page.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
@@ -26,6 +31,7 @@ class _TabNavigatorState extends State<Tabnavigator>{
   var _pageController = PageController();
   int _selectedIndex = 0;
   StreamSubscription<String>? _noticeSub;
+  DeepLinkHandler? _deepLinks;
 
   @override
   void initState() {
@@ -38,10 +44,55 @@ class _TabNavigatorState extends State<Tabnavigator>{
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 4)));
     });
+    _deepLinks = context.read<DeepLinkHandler>();
+    _deepLinks!.attach(_openSharedSong);
+  }
+
+  /// Una canción compartida (`https://acaplayer.info/s/<id>`): se busca en el
+  /// catálogo, se pone su colección en cola y se abre el reproductor.
+  Future<void> _openSharedSong(String songId) async {
+    final home = context.read<HomeModel>();
+    await home.ensureLoaded();
+    // ensureLoaded no espera si otra pantalla ya inició la carga.
+    if (!home.hasData) await _waitForCatalog(home);
+    if (!mounted) return;
+    final target = DeepLinks.queueFor(home.catalog, songId);
+    if (target == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+          content: Text('No encontramos esa canción en el catálogo.'),
+          duration: Duration(seconds: 4),
+        ));
+      return;
+    }
+    final songModel = context.read<SongModel>();
+    songModel.setSongs(target.queue, context);
+    songModel.setCurrentIndex(target.index);
+    // PlayPage con nowPlay abre la cola en la pista actual (igual que al tocar
+    // una canción de una lista); abrirla aquí también la interrumpiría.
+    Navigator.of(context).push(SlideUpRouteBuilder(const PlayPage(nowPlay: true)));
+  }
+
+  /// Espera a que el catálogo tenga datos o a que la carga acabe sin ellos
+  /// (error o vacío), con tope de 20 s.
+  Future<void> _waitForCatalog(HomeModel home) {
+    final done = Completer<void>();
+    void check() {
+      if (done.isCompleted) return;
+      final finished = home.viewState == ViewState.error || home.viewState == ViewState.empty;
+      if (home.hasData || finished) done.complete();
+    }
+    home.addListener(check);
+    check();
+    return done.future
+        .timeout(const Duration(seconds: 20), onTimeout: () {})
+        .whenComplete(() => home.removeListener(check));
   }
 
   @override
   void dispose() {
+    _deepLinks?.detach();
     _noticeSub?.cancel();
     _pageController.dispose();
     super.dispose();
