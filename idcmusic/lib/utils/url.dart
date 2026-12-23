@@ -94,7 +94,13 @@ class Connection {
 
   static const Duration timeout = Duration(seconds: 45);
 
-  Dio _dio() => Dio(BaseOptions(
+  /// Cliente inyectable (en tests, un Dio con adaptador falso).
+  final Dio? _client;
+  Connection({Dio? dio}) : _client = dio;
+
+  Dio _dio() =>
+      _client ??
+      Dio(BaseOptions(
         connectTimeout: timeout,
         receiveTimeout: timeout,
         headers: {"X-Requested-With": "XMLHttpRequest"},
