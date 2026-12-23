@@ -10,7 +10,9 @@ import 'package:provider/provider.dart';
 
 /// Pestaña "Listas": listas de reproducción creadas por el usuario.
 class PlaylistsPage extends StatelessWidget {
-  const PlaylistsPage({super.key});
+  /// Con [showBack] se abre como pantalla propia (desde Inicio) y no como pestaña.
+  final bool showBack;
+  const PlaylistsPage({super.key, this.showBack = false});
 
   @override
   Widget build(BuildContext context) {
@@ -32,9 +34,18 @@ class PlaylistsPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(4, 4, 20, 4),
-              child: HeaderText(text: 'Mis listas'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 20, 4),
+              child: Row(
+                children: [
+                  if (showBack)
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_ios, color: Colors.grey, size: 25),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  const Expanded(child: HeaderText(text: 'Mis listas')),
+                ],
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
