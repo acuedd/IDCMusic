@@ -5,6 +5,7 @@ import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/ui/widgets/backup_flow.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
@@ -14,7 +15,7 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Ajustes agrupados: Apariencia, Apoya Acaplayer, Reproducción, Descargas y Acerca de.
+/// Ajustes agrupados: Apariencia, Apoya Acaplayer, Reproducción, Descargas, Datos y Acerca de.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -185,6 +186,24 @@ class _SettingsPageState extends State<SettingsPage>
                   onChanged: (v) => downloads.wifiOnly = v,
                 ),
               ]),
+            SettingsGroup(title: 'Datos', children: [
+              ListTile(
+                leading: const LeadIcon(Icons.upload_file_outlined, Color(0xFF5C6BC0)),
+                title: const Text('Exportar respaldo'),
+                subtitle: const Text(
+                    'Guarda tus favoritas y listas en un archivo para llevarlas a otro teléfono'),
+                trailing: Icon(Icons.chevron_right, color: muted),
+                onTap: () => BackupFlow.exportBackup(context),
+              ),
+              ListTile(
+                leading: const LeadIcon(Icons.download_outlined, Color(0xFF66BB6A)),
+                title: const Text('Importar respaldo'),
+                subtitle: const Text(
+                    'Recupera favoritas y listas desde un archivo de respaldo'),
+                trailing: Icon(Icons.chevron_right, color: muted),
+                onTap: () => BackupFlow.importBackup(context),
+              ),
+            ]),
             SettingsGroup(title: 'Acerca de', children: [
               ListTile(
                 leading: const LeadIcon(Icons.info_outline, Color(0xFF42A5F5)),
