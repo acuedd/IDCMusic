@@ -11,7 +11,10 @@ import 'package:church_of_christ/service/authenticate.dart';
 import 'package:church_of_christ/service/push_notificacions_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:church_of_christ/player/audio/just_audio_engine.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:just_audio_background/just_audio_background.dart';
+import 'dart:io';
 import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 
@@ -25,8 +28,14 @@ void main() async {
   final audioReady = JustAudioBackground.init(
     androidNotificationChannelId: 'gt.com.acuedd.idcmusic.channel.audio',
     androidNotificationChannelName: 'Reproducción',
+    androidNotificationChannelDescription: 'Controles de la música en reproducción',
     androidNotificationOngoing: true,
+    androidNotificationIcon: 'drawable/ic_stat_acaplayer',
+    notificationColor: AppPalette.accent,
   );
+  // Portada de respaldo para la notificación y la pantalla de bloqueo cuando
+  // la canción no trae imagen: el logo de la app copiado a un archivo local.
+  JustAudioEngine.fallbackArtUri = await _copyLogoForArtwork();
 
   await SystemChrome.setPreferredOrientations(
       [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
@@ -86,5 +95,19 @@ class _MyAppState extends State<MyApp> {
         },
       ),
     );
+  }
+}
+
+Future<Uri?> _copyLogoForArtwork() async {
+  try {
+    final file = File('${StorageManager.documentsDirectory.path}/artwork_fallback.png');
+    if (!file.existsSync()) {
+      final data = await rootBundle.load('assets/icons/acamusic.png');
+      await file.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), flush: true);
+    }
+    return file.uri;
+  } catch (e) {
+    debugPrint('portada de respaldo no disponible: $e');
+    return null;
   }
 }

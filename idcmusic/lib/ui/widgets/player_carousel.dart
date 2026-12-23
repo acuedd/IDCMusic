@@ -6,6 +6,7 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 
@@ -64,7 +65,7 @@ class PlayerState extends State<Player> {
   }
 
   Widget _timer(BuildContext context, Duration position, Duration? duration) {
-    const style = TextStyle(color: Colors.grey, fontSize: 12);
+    final style = TextStyle(color: AppPalette.mutedOf(context), fontSize: 12);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       mainAxisSize: MainAxisSize.max,
@@ -112,9 +113,10 @@ class PlayerState extends State<Player> {
   List<Widget> _controllers(BuildContext context) {
     final downloadModel = Provider.of<DownloadModel>(context);
     final favouriteModel = Provider.of<FavoriteModel>(context);
-    final accent = Theme.of(context).colorScheme.secondary;
+    final accent = AppPalette.accentOnOf(context);
+    final muted = AppPalette.mutedOf(context);
     final disabled = Theme.of(context).brightness == Brightness.dark
-        ? Colors.grey.shade700
+        ? AppPalette.faint
         : Colors.grey.shade300;
     final song = _songData.currentSong;
 
@@ -156,7 +158,7 @@ class PlayerState extends State<Player> {
                     onPressed: () => favouriteModel.collect(song),
                     icon: favouriteModel.isCollect(song)
                         ? Icon(Icons.favorite, size: 25.0, color: accent)
-                        : const Icon(Icons.favorite_border, size: 25.0, color: Colors.grey),
+                        : Icon(Icons.favorite_border, size: 25.0, color: muted),
                   ),
                   if (!Platform.isIOS)
                     IconButton(
@@ -166,16 +168,16 @@ class PlayerState extends State<Player> {
                               width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                           : downloadModel.isDownload(song)
                               ? Icon(Icons.cloud_done, size: 25.0, color: accent)
-                              : const Icon(Icons.cloud_download, size: 25.0, color: Colors.grey),
+                              : Icon(Icons.cloud_download, size: 25.0, color: muted),
                     ),
                   IconButton(
                     tooltip: 'Agregar a lista',
                     onPressed: () => AddToPlaylistSheet.show(context, song),
-                    icon: const Icon(Icons.playlist_add, size: 25.0, color: Colors.grey),
+                    icon: Icon(Icons.playlist_add, size: 25.0, color: muted),
                   ),
                   IconButton(
                     onPressed: () => Utils.share(song),
-                    icon: const Icon(Icons.share_rounded, size: 25.0, color: Colors.grey),
+                    icon: Icon(Icons.share_rounded, size: 25.0, color: muted),
                   ),
                 ],
               ),
@@ -197,7 +199,7 @@ class PlayerState extends State<Player> {
                     );
                     _songData.changeSuffle();
                   },
-                  icon: Icon(Icons.shuffle, size: 25.0, color: _songData.isShuffle ? accent : Colors.grey),
+                  icon: Icon(Icons.shuffle, size: 25.0, color: _songData.isShuffle ? accent : muted),
                 ),
                 IconButton(
                   onPressed: _songData.canGoPrevious ? _songData.previous : null,
@@ -214,7 +216,7 @@ class PlayerState extends State<Player> {
                 ),
                 ClipOval(
                   child: Container(
-                    color: accent.withAlpha(30),
+                    color: accent.withAlpha(AppPalette.isDark(context) ? 46 : 30),
                     width: 70.0,
                     height: 70.0,
                     child: _songData.isBuffering && !_songData.currentFailed
@@ -253,7 +255,7 @@ class PlayerState extends State<Player> {
                 IconButton(
                   onPressed: _songData.toggleLoop,
                   icon: switch (_songData.repeat) {
-                    RepeatMode.off => const Icon(Icons.repeat, size: 25.0, color: Colors.grey),
+                    RepeatMode.off => Icon(Icons.repeat, size: 25.0, color: muted),
                     RepeatMode.all => Icon(Icons.repeat, size: 25.0, color: accent),
                     RepeatMode.one => Icon(Icons.repeat_one, size: 25.0, color: accent),
                   },
