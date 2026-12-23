@@ -42,7 +42,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
             ),
             _Group(title: 'Apariencia', children: [
               SwitchListTile(
-                secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode, color: muted),
+                secondary: _LeadIcon(isDark ? Icons.dark_mode : Icons.light_mode, const Color(0xFF6C7BD9)),
                 title: const Text('Modo oscuro'),
                 subtitle: MediaQuery.platformBrightnessOf(context) == Brightness.dark
                     ? const Text('Sigue el modo oscuro del teléfono')
@@ -53,14 +53,14 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                     : (v) => theme.switchTheme(useDarkMode: v),
               ),
               ListTile(
-                leading: Icon(Icons.palette_outlined, color: muted),
+                leading: const _LeadIcon(Icons.palette_outlined, AppPalette.accent),
                 title: const Text('Color de acento'),
-                subtitle: const Text('El azul de Acaplayer es el predeterminado'),
+                subtitle: const Text('El naranja de Acaplayer es el predeterminado'),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Wrap(spacing: 10, runSpacing: 10, children: [
-                  for (final c in Colors.primaries)
+                  for (final c in ThemeModel.accentChoices)
                     _Swatch(
                       color: c,
                       selected: theme.themeColor == c,
@@ -69,7 +69,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                 ]),
               ),
               ListTile(
-                leading: Icon(Icons.text_fields, color: muted),
+                leading: const _LeadIcon(Icons.text_fields, Color(0xFF26A69A)),
                 title: const Text('Tipografía'),
                 trailing: SegmentedButton<int>(
                   showSelectedIcon: false,
@@ -86,7 +86,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
               ValueListenableBuilder<Duration?>(
                 valueListenable: songModel.sleepRemaining,
                 builder: (context, left, _) => ListTile(
-                  leading: Icon(Icons.bedtime_outlined, color: muted),
+                  leading: const _LeadIcon(Icons.bedtime_outlined, Color(0xFF9C6ADE)),
                   title: const Text('Temporizador de apagado'),
                   subtitle: Text(left == null
                       ? 'Se activa desde el menú del reproductor'
@@ -97,7 +97,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                 ),
               ),
               ListTile(
-                leading: Icon(Icons.headphones_outlined, color: muted),
+                leading: const _LeadIcon(Icons.headphones_outlined, Color(0xFFE2B93B)),
                 title: const Text('Auriculares y llamadas'),
                 subtitle: const Text('Se pausa al desconectar los auriculares y cede el audio en llamadas'),
               ),
@@ -105,7 +105,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
             if (!Platform.isIOS)
               _Group(title: 'Descargas', children: [
                 ListTile(
-                  leading: Icon(Icons.cloud_done_outlined, color: muted),
+                  leading: const _LeadIcon(Icons.cloud_done_outlined, AppPalette.success),
                   title: const Text('Canciones descargadas'),
                   subtitle: Text(_downloadsSummary(downloads)),
                   trailing: downloads.downloadSong.isEmpty
@@ -118,13 +118,13 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
               ]),
             _Group(title: 'Acerca de', children: [
               ListTile(
-                leading: Icon(Icons.info_outline, color: muted),
+                leading: const _LeadIcon(Icons.info_outline, Color(0xFF42A5F5)),
                 title: const Text('Información de la app'),
                 trailing: Icon(Icons.chevron_right, color: muted),
                 onTap: () => Navigator.of(context).pushNamed('/about'),
               ),
               ListTile(
-                leading: Icon(Icons.new_releases_outlined, color: muted),
+                leading: const _LeadIcon(Icons.new_releases_outlined, Color(0xFFEF5350)),
                 title: const Text('Novedades de esta versión'),
                 trailing: Icon(Icons.chevron_right, color: muted),
                 onTap: () => Navigator.of(context).pushNamed('/changelog'),
@@ -225,6 +225,23 @@ class _Swatch extends StatelessWidget {
         ),
         child: selected ? const Icon(Icons.check, size: 18, color: Colors.white) : null,
       ),
+    );
+  }
+}
+
+/// Icono de fila con su propio color sobre un círculo tenue del mismo tono.
+class _LeadIcon extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  const _LeadIcon(this.icon, this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(color: color.withAlpha(AppPalette.isDark(context) ? 46 : 32), shape: BoxShape.circle),
+      child: Icon(icon, size: 20, color: color),
     );
   }
 }
