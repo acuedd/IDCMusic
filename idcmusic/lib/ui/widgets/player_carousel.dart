@@ -4,6 +4,7 @@ import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
+import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
@@ -163,6 +164,11 @@ class PlayerState extends State<Player> {
                               ? Icon(Icons.cloud_done, size: 25.0, color: accent)
                               : const Icon(Icons.cloud_download, size: 25.0, color: Colors.grey),
                     ),
+                  IconButton(
+                    tooltip: 'Agregar a lista',
+                    onPressed: () => AddToPlaylistSheet.show(context, song),
+                    icon: const Icon(Icons.playlist_add, size: 25.0, color: Colors.grey),
+                  ),
                   IconButton(
                     onPressed: () => Utils.share(song),
                     icon: const Icon(Icons.share_rounded, size: 25.0, color: Colors.grey),

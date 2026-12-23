@@ -9,6 +9,7 @@ import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
 import 'package:church_of_christ/ui/widgets/player_carousel.dart';
 import 'package:church_of_christ/ui/widgets/song_list_carrousel.dart';
 import 'package:church_of_christ/utils/anims/player_anim.dart';
+import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -126,6 +127,11 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                               ? Icon(Icons.cloud_done, size: 25.0, color: accent)
                               : const Icon(Icons.cloud_download, size: 25.0, color: Colors.grey),
                     ),
+                  IconButton(
+                    tooltip: 'Agregar a lista',
+                    onPressed: () => AddToPlaylistSheet.show(context, song),
+                    icon: const Icon(Icons.playlist_add, size: 25.0, color: Colors.grey),
+                  ),
                   IconButton(
                     onPressed: () => Utils.share(song),
                     icon: const Icon(Icons.share_rounded, size: 25.0, color: Colors.grey),

@@ -2,6 +2,7 @@ import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/changelog_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
@@ -62,6 +63,7 @@ class _MyAppState extends State<MyApp> {
         ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
         ChangeNotifierProvider<FavoriteModel>(create: (_) => FavoriteModel()),
         ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
+        ChangeNotifierProvider<PlaylistsModel>(create: (_) => PlaylistsModel()..load()),
         ChangeNotifierProvider<SongModel>(create: (_) => SongModel(ready: widget.audioReady)),
         ChangeNotifierProvider<ChangelogModel>(create: (_) => ChangelogModel()),
         ChangeNotifierProvider<Authentication>(create: (_) => Authentication.instance()),

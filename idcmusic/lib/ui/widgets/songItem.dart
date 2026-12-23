@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
+import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -31,6 +32,7 @@ class SongItem extends StatelessWidget{
         children: <Widget>[          
           Expanded(
             child: InkWell( 
+              onLongPress: () => AddToPlaylistSheet.show(context, song),
               onTap: (){
                 if(null != song.url){
                   SongModel songModel = Provider.of<SongModel>(context, listen: false);

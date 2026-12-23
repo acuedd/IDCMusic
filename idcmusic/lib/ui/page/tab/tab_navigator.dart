@@ -6,6 +6,7 @@ import 'package:church_of_christ/provider/provider_widget.dart';
 import 'package:church_of_christ/ui/page/tab/download_page.dart';
 import 'package:church_of_christ/ui/page/tab/favorite_page.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
+import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -26,7 +27,8 @@ class _TabNavigatorState extends State<Tabnavigator>{
   List<Widget> pages = <Widget>[ 
     HomePage(),
     MusicPage(),
-    FavoritePage(), 
+    FavoritePage(),
+    PlaylistsPage(),
     SettingsPage(),
   ];
 
@@ -35,7 +37,8 @@ class _TabNavigatorState extends State<Tabnavigator>{
     if(Platform.isIOS){
       pages = <Widget>[ 
         HomePage(),
-        FavoritePage(), 
+        FavoritePage(),
+        PlaylistsPage(),
         SettingsPage(),
       ];
     }
@@ -104,6 +107,11 @@ class _TabNavigatorState extends State<Tabnavigator>{
               icon: Icon(Icons.favorite, size: 25.0),
               activeIcon: Icon(Icons.favorite, size: 25.0, color: Colors.white),
               label: "Favoritas",
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.queue_music, size: 25.0),
+              activeIcon: Icon(Icons.queue_music, size: 25.0, color: Colors.white),
+              label: "Listas",
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.settings, size: 25.0),
