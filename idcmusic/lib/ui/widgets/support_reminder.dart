@@ -1,0 +1,57 @@
+import 'package:church_of_christ/model/support_model.dart';
+import 'package:church_of_christ/ui/widgets/coffee_sheet.dart';
+import 'package:church_of_christ/utils/palette.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+/// Fila discreta en Inicio, cada ~30 días de uso, que invita a colaborar con un café.
+/// Se pinta como el aviso de «sin conexión»: nunca interrumpe la música.
+class SupportReminder extends StatelessWidget {
+  const SupportReminder({super.key});
+
+  /// Decide si Inicio debe pintarla (sin provider, en iOS o fuera de plazo: no).
+  static bool due(BuildContext context) {
+    final support = context.watch<SupportModel?>();
+    return support != null && support.shouldRemind;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final support = context.read<SupportModel>();
+    final muted = AppPalette.mutedOf(context);
+    final accent = AppPalette.accentOnOf(context);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      padding: const EdgeInsets.fromLTRB(12, 2, 0, 2),
+      decoration: BoxDecoration(color: AppPalette.surface2Of(context), borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          Icon(Icons.coffee_outlined, size: 18, color: accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '¿Te sirve Acaplayer? Un café ayuda a pagar los servidores.',
+              style: TextStyle(fontSize: 12, color: muted),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              support.snoozeReminder();
+              CoffeeSheet.show(context);
+            },
+            child: const Text('Colaborar'),
+          ),
+          IconButton(
+            tooltip: 'Ahora no',
+            iconSize: 18,
+            visualDensity: VisualDensity.compact,
+            onPressed: support.snoozeReminder,
+            icon: Icon(Icons.close, color: muted),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -8,6 +8,7 @@ import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:flutter/material.dart';
@@ -140,6 +141,9 @@ class _MyAppState extends State<MyApp> {
         ChangeNotifierProvider<HomeModel>(create: (_) => HomeModel()),
         ChangeNotifierProvider<SongModel>(create: (_) => SongModel(ready: widget.audioReady)),
         ChangeNotifierProvider<ChangelogModel>(create: (_) => ChangelogModel()),
+        // «Invítame un café»: escucha las compras desde el arranque para no
+        // perder una que Google Play confirme tarde.
+        ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel()..load()),
         // Enlaces compartidos (https://acaplayer.info/s/<id>): se escuchan desde
         // el arranque y la pestaña principal los atiende cuando está lista.
         Provider<DeepLinkHandler>(

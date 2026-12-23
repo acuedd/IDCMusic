@@ -1,12 +1,15 @@
 import 'dart:io';
 
+import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
+import 'package:church_of_christ/ui/widgets/coffee_sheet.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
 import 'package:in_app_review/in_app_review.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Información de la app: cabecera con logo y versión, y grupos al estilo de Ajustes.
@@ -39,6 +42,8 @@ class _AboutScreenState extends State<AboutScreen> {
   @override
   Widget build(BuildContext context) {
     final muted = AppPalette.mutedOf(context);
+    // Puede faltar en tests; en iOS no hay Play Billing.
+    final support = Platform.isIOS ? null : context.watch<SupportModel?>();
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -65,6 +70,14 @@ class _AboutScreenState extends State<AboutScreen> {
                         await InAppReview.instance.openStoreListing(appStoreId: Url.appStoreID);
                       },
                     ),
+                    if (support != null)
+                      ListTile(
+                        leading: const LeadIcon(Icons.coffee_outlined, AppPalette.accent),
+                        title: const Text('Invítame un café'),
+                        subtitle: const Text('Ayuda a pagar los servidores de la música'),
+                        trailing: Icon(Icons.chevron_right, color: muted),
+                        onTap: () => CoffeeSheet.show(context),
+                      ),
                   ]),
                   SettingsGroup(title: 'Autor', children: [
                     ListTile(
@@ -89,20 +102,28 @@ class _AboutScreenState extends State<AboutScreen> {
                       onTap: () => _openUrl(Url.apiInstagram),
                     ),
                   ]),
-                  const SettingsGroup(title: 'Agradecimientos', children: [
-                    _ExpandableRow(
+                  SettingsGroup(title: 'Agradecimientos', children: [
+                    if (support != null && support.isSupporter)
+                      ListTile(
+                        leading: LeadIcon(Icons.workspace_premium_outlined, AppPalette.successOf(context)),
+                        title: const Text('Colaborador'),
+                        subtitle: Text(support.coffees == 1
+                            ? 'Has invitado 1 café. ¡Gracias!'
+                            : 'Has invitado ${support.coffees} cafés. ¡Gracias!'),
+                      ),
+                    const _ExpandableRow(
                       icon: LeadIcon(Icons.church_outlined, Color(0xFF6C7BD9)),
                       title: 'Iglesia de Cristo GT',
                       subtitle: 'Iglesia de Cristo en Mixco Nueva Jerusalén',
                       text: Url.strAcknoledgementChurch,
                     ),
-                    _ExpandableRow(
+                    const _ExpandableRow(
                       icon: LeadIcon(Icons.favorite_outline, AppPalette.accent),
                       title: 'Con gratitud',
                       subtitle: 'A personas especiales',
                       text: Url.strAcknoledgement,
                     ),
-                    _ExpandableRow(
+                    const _ExpandableRow(
                       icon: LeadIcon(Icons.mic_none, AppPalette.success),
                       title: 'A los artistas',
                       subtitle: 'Gracias por compartir su música',
