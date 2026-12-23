@@ -66,15 +66,16 @@ class PlayerWidget extends StatelessWidget {
           SizedBox(
             width: 45.0,
             height: 45.0,
-            child: StreamBuilder<bool>(
-              stream: _songData.player.playingStream,
-              builder: (context, snapshot) {
-                final playing = _songData.isPlaying;
-                return IconButton(
-                  onPressed: _songData.playOrPause,
-                  icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                );
-              },
+            child: ListenableBuilder(
+              listenable: _songData,
+              builder: (context, _) => IconButton(
+                onPressed: _songData.playOrPause,
+                icon: Icon(_songData.currentFailed
+                    ? Icons.refresh
+                    : _songData.isPlaying
+                        ? Icons.pause
+                        : Icons.play_arrow),
+              ),
             ),
           ),
         ],

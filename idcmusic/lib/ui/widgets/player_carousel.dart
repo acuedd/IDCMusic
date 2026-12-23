@@ -5,7 +5,7 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/utils/functions.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 
 /// Controles del reproductor: barra de progreso, tiempos y botones.
@@ -71,40 +71,34 @@ class PlayerState extends State<Player> {
   }
 
   Widget _progress(BuildContext context) {
-    final player = _songData.player;
-    return StreamBuilder<Duration?>(
-      stream: player.durationStream,
-      builder: (context, durSnap) {
-        final duration = durSnap.data;
-        return StreamBuilder<Duration>(
-          stream: player.positionStream,
-          builder: (context, posSnap) {
-            final position = _dragPosition ?? posSnap.data ?? Duration.zero;
-            final total = duration?.inMilliseconds ?? 0;
-            final value = total > 0 ? (position.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
-            return Column(
-              children: [
-                Slider(
-                  value: value,
-                  activeColor: Theme.of(context).colorScheme.secondary,
-                  onChanged: total > 0
-                      ? (v) => setState(() {
-                            _dragPosition = Duration(milliseconds: (total * v).round());
-                          })
-                      : null,
-                  onChangeEnd: (v) {
-                    final target = Duration(milliseconds: (total * v).round());
-                    _songData.seek(target);
-                    setState(() => _dragPosition = null);
-                  },
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: _timer(context, position, duration),
-                ),
-              ],
-            );
-          },
+    return StreamBuilder<EngineSnapshot>(
+      stream: _songData.snapshots,
+      builder: (context, snap) {
+        final duration = snap.data?.duration ?? _songData.duration;
+        final position = _dragPosition ?? snap.data?.position ?? _songData.position;
+        final total = duration?.inMilliseconds ?? 0;
+        final value = total > 0 ? (position.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
+        return Column(
+          children: [
+            Slider(
+              value: value,
+              activeColor: Theme.of(context).colorScheme.secondary,
+              onChanged: total > 0
+                  ? (v) => setState(() {
+                        _dragPosition = Duration(milliseconds: (total * v).round());
+                      })
+                  : null,
+              onChangeEnd: (v) {
+                final target = Duration(milliseconds: (total * v).round());
+                _songData.seek(target);
+                setState(() => _dragPosition = null);
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: _timer(context, position, duration),
+            ),
+          ],
         );
       },
     );
@@ -114,6 +108,9 @@ class PlayerState extends State<Player> {
     final downloadModel = Provider.of<DownloadModel>(context);
     final favouriteModel = Provider.of<FavoriteModel>(context);
     final accent = Theme.of(context).colorScheme.secondary;
+    final disabled = Theme.of(context).brightness == Brightness.dark
+        ? Colors.grey.shade700
+        : Colors.grey.shade300;
     final song = _songData.currentSong;
 
     return [
@@ -121,10 +118,19 @@ class PlayerState extends State<Player> {
       if (_songData.lastError != null)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            _songData.lastError!,
-            style: const TextStyle(color: Colors.redAccent, fontSize: 12),
-            textAlign: TextAlign.center,
+          child: Row(
+            children: [
+              const Icon(Icons.error_outline, color: Colors.redAccent, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _songData.lastError!,
+                  style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                ),
+              ),
+              if (_songData.currentFailed && _songData.canGoNext)
+                TextButton(onPressed: _songData.next, child: const Text('Saltar')),
+            ],
           ),
         ),
       Padding(
@@ -184,13 +190,16 @@ class PlayerState extends State<Player> {
                   icon: Icon(Icons.shuffle, size: 25.0, color: _songData.isShuffle ? accent : Colors.grey),
                 ),
                 IconButton(
-                  onPressed: _songData.previous,
+                  onPressed: _songData.canGoPrevious ? _songData.previous : null,
+                  tooltip: 'Anterior',
                   icon: Icon(
                     Icons.skip_previous,
                     size: 40.0,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? accent
-                        : const Color(0xFF787878),
+                    color: !_songData.canGoPrevious
+                        ? disabled
+                        : Theme.of(context).brightness == Brightness.dark
+                            ? accent
+                            : const Color(0xFF787878),
                   ),
                 ),
                 ClipOval(
@@ -198,35 +207,45 @@ class PlayerState extends State<Player> {
                     color: accent.withAlpha(30),
                     width: 70.0,
                     height: 70.0,
-                    child: StreamBuilder<bool>(
-                      stream: _songData.player.playingStream,
-                      builder: (context, _) => IconButton(
-                        onPressed: _songData.playOrPause,
-                        icon: Icon(
-                          _songData.isPlaying ? Icons.pause : Icons.play_arrow,
-                          size: 45.0,
-                          color: accent,
-                        ),
-                      ),
-                    ),
+                    child: _songData.isBuffering && !_songData.currentFailed
+                        ? Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: CircularProgressIndicator(strokeWidth: 3, color: accent),
+                          )
+                        : IconButton(
+                            onPressed: _songData.playOrPause,
+                            tooltip: _songData.currentFailed ? 'Reintentar' : null,
+                            icon: Icon(
+                              _songData.currentFailed
+                                  ? Icons.refresh
+                                  : _songData.isPlaying
+                                      ? Icons.pause
+                                      : Icons.play_arrow,
+                              size: 45.0,
+                              color: accent,
+                            ),
+                          ),
                   ),
                 ),
                 IconButton(
-                  onPressed: _songData.next,
+                  onPressed: _songData.canGoNext ? _songData.next : null,
+                  tooltip: 'Siguiente',
                   icon: Icon(
                     Icons.skip_next,
                     size: 40.0,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? accent
-                        : const Color(0xFF787878),
+                    color: !_songData.canGoNext
+                        ? disabled
+                        : Theme.of(context).brightness == Brightness.dark
+                            ? accent
+                            : const Color(0xFF787878),
                   ),
                 ),
                 IconButton(
                   onPressed: _songData.toggleLoop,
-                  icon: switch (_songData.loopMode) {
-                    LoopMode.off => const Icon(Icons.repeat, size: 25.0, color: Colors.grey),
-                    LoopMode.all => Icon(Icons.repeat, size: 25.0, color: accent),
-                    LoopMode.one => Icon(Icons.repeat_one, size: 25.0, color: accent),
+                  icon: switch (_songData.repeat) {
+                    RepeatMode.off => const Icon(Icons.repeat, size: 25.0, color: Colors.grey),
+                    RepeatMode.all => Icon(Icons.repeat, size: 25.0, color: accent),
+                    RepeatMode.one => Icon(Icons.repeat_one, size: 25.0, color: accent),
                   },
                 ),
               ],
