@@ -2,6 +2,7 @@ import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/changelog_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
@@ -138,7 +139,15 @@ class _MyAppState extends State<MyApp> {
         ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel()..load()),
         ChangeNotifierProvider<PlaylistsModel>(create: (_) => PlaylistsModel()..load()),
         ChangeNotifierProvider<HomeModel>(create: (_) => HomeModel()),
-        ChangeNotifierProvider<SongModel>(create: (_) => SongModel(ready: widget.audioReady)),
+        ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()..load()),
+        // Cada canción que empieza a sonar queda en el historial local. La
+        // suscripción vive lo mismo que el SongModel (se cierra en su dispose).
+        ChangeNotifierProvider<SongModel>(create: (context) {
+          final history = context.read<HistoryModel>();
+          final model = SongModel(ready: widget.audioReady);
+          model.songStarted.listen(history.record);
+          return model;
+        }),
         ChangeNotifierProvider<ChangelogModel>(create: (_) => ChangelogModel()),
         // Enlaces compartidos (https://acaplayer.info/s/<id>): se escuchan desde
         // el arranque y la pestaña principal los atiende cuando está lista.
