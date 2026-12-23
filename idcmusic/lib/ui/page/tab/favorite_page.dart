@@ -5,6 +5,7 @@ import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -111,7 +112,31 @@ class _FavoritePageState extends State<FavoritePage> with AutomaticKeepAliveClie
                   : ListView.builder(
                       padding: const EdgeInsets.only(bottom: 24),
                       itemCount: songs.length,
-                      itemBuilder: (context, i) => SongItem(song: songs[i], songs: songs, index: i),
+                      itemBuilder: (context, i) {
+                        final song = songs[i];
+                        return Dismissible(
+                          key: ValueKey('fav-${song.songid}'),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.only(right: 24),
+                            color: Colors.redAccent.withAlpha(140),
+                            child: const Icon(Icons.heart_broken_outlined, color: Colors.white),
+                          ),
+                          onDismissed: (_) {
+                            Haptics.medium();
+                            final favorites = context.read<FavoriteModel>();
+                            favorites.collect(song);
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(SnackBar(
+                                content: Text('Quitada de favoritas: ${song.title ?? ''}'),
+                                action: SnackBarAction(label: 'Deshacer', onPressed: () => favorites.collect(song)),
+                              ));
+                          },
+                          child: SongItem(song: song, songs: songs, index: i),
+                        );
+                      },
                     ),
             ),
           ],

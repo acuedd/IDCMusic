@@ -67,5 +67,9 @@ abstract class AudioEngine {
   /// Mueve la pista [from] a la posición [to] dentro de la cola cargada.
   Future<void> move(int from, int to);
 
+  /// Inserta [song] en [index] de la cola cargada (al final si [index] es
+  /// igual al tamaño), sin recargar la cola ni cortar lo que suena.
+  Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf});
+
   Future<void> dispose();
 }

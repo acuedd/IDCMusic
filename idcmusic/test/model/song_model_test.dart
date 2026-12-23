@@ -47,6 +47,9 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> move(int from, int to) async => calls.add('move:$from:$to');
   @override
+  Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf}) async =>
+      calls.add('insertAt:$index:${song.songid}');
+  @override
   Future<void> dispose() async {
     await snaps.close();
     await errs.close();

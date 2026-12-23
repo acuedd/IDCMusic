@@ -5,6 +5,7 @@ import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -96,9 +97,36 @@ class _MusicPageState extends State<MusicPage> with TickerProviderStateMixin, Au
                   itemCount: downloadModel.downloadSong.length,
                   itemBuilder: (BuildContext context, int index){
                     Song data = downloadModel.downloadSong[index];
-                    return SongItem(song: data,songs: new List<Song>.from(
+                    return Dismissible(
+                      key: ValueKey('dl-${data.songid}'),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 24),
+                        color: Colors.redAccent.withAlpha(140),
+                        child: const Icon(Icons.delete_outline, color: Colors.white),
+                      ),
+                      // Borrar el archivo no se puede deshacer: se confirma.
+                      confirmDismiss: (_) async {
+                        Haptics.select();
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('¿Eliminar descarga?'),
+                            content: Text('"${data.title ?? ''}" se borrará del teléfono.'),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+                              TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Eliminar')),
+                            ],
+                          ),
+                        );
+                        return ok == true;
+                      },
+                      onDismissed: (_) => downloadModel.removeFile(data),
+                      child: SongItem(song: data,songs: new List<Song>.from(
                             downloadModel.downloadSong
-                          ),index: index);
+                          ),index: index),
+                    );
                   },
                 )
               ,
