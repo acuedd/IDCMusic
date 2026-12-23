@@ -6,6 +6,7 @@ import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
 import 'package:church_of_christ/ui/page/library/library_tabs.dart';
+import 'package:church_of_christ/ui/page/stats_page.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/skeleton.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
@@ -65,6 +66,12 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
         ]),
       );
 
+  Widget _statsButton(BuildContext context) => IconButton(
+        tooltip: 'Estadísticas de escucha',
+        icon: Icon(Icons.insights_outlined, color: AppPalette.mutedOf(context)),
+        onPressed: () => StatsPage.open(context),
+      );
+
   @override
   Widget build(BuildContext context) {
     final home = context.watch<HomeModel>();
@@ -87,14 +94,14 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
       body: SafeArea(
         child: Column(children: [
           if (widget.showBack)
-            const AppBarCarrousel(title: 'Biblioteca')
+            AppBarCarrousel(title: 'Biblioteca', trailing: _statsButton(context))
           else
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Biblioteca', style: GetTextStyle.XL(context)),
-              ),
+              padding: const EdgeInsets.fromLTRB(20, 16, 8, 4),
+              child: Row(children: [
+                Expanded(child: Text('Biblioteca', style: GetTextStyle.XL(context))),
+                _statsButton(context),
+              ]),
             ),
           TabBar(
             controller: _tabs,

@@ -7,7 +7,7 @@ import 'package:church_of_christ/model/song_model.dart';
 class RadioPick {
   final List<Song> songs;
 
-  /// Texto del aviso: "canciones de <artista>", "del álbum <x>"…
+  /// Texto del aviso: «canciones de» y el artista o el álbum.
   final String reason;
   const RadioPick(this.songs, this.reason);
 
