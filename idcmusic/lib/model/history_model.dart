@@ -4,18 +4,50 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Una canción del historial: cuándo sonó por última vez y cuántas veces.
+/// Una reproducción concreta: cuándo empezó y cuántos segundos sonó de
+/// verdad. [seconds] es null si no se sabe (historial anterior a esta versión
+/// o la app se cerró antes de terminar la pista); las estadísticas lo estiman.
+class PlayRecord {
+  final DateTime at;
+  final int? seconds;
+
+  const PlayRecord(this.at, [this.seconds]);
+
+  PlayRecord withSeconds(int s) => PlayRecord(at, s);
+
+  Map<String, dynamic> toJson() => {'at': at.toIso8601String(), if (seconds != null) 's': seconds};
+
+  static PlayRecord? fromJson(dynamic json) {
+    if (json is! Map) return null;
+    final at = DateTime.tryParse(json['at']?.toString() ?? '');
+    if (at == null) return null;
+    final s = json['s'];
+    return PlayRecord(at, s is int ? s : int.tryParse('${s ?? ''}'));
+  }
+}
+
+/// Una canción del historial: cuándo sonó por última vez, cuántas veces, y
+/// las últimas reproducciones con fecha ([plays], de la más antigua a la más
+/// reciente). Las entradas guardadas antes de que existiera [plays] cargan con
+/// una sola reproducción fechada (la última); el resto de [count] queda sin
+/// fecha y solo cuenta en los totales de "siempre".
 class HistoryEntry {
   final Song song;
   final DateTime at;
   final int count;
+  final List<PlayRecord> plays;
 
-  const HistoryEntry({required this.song, required this.at, required this.count});
+  /// Reproducciones fechadas que se guardan por canción.
+  static const maxPlays = 100;
+
+  HistoryEntry({required this.song, required this.at, required this.count, List<PlayRecord>? plays})
+      : plays = plays ?? [PlayRecord(at)];
 
   Map<String, dynamic> toJson() => {
         'song': song.toJson(),
         'at': at.toIso8601String(),
         'count': count,
+        'plays': plays.map((p) => p.toJson()).toList(),
       };
 
   static HistoryEntry? fromJson(Map<String, dynamic> json) {
@@ -26,7 +58,10 @@ class HistoryEntry {
     final at = DateTime.tryParse(json['at']?.toString() ?? '');
     if (at == null) return null;
     final count = json['count'] is int ? json['count'] as int : int.tryParse('${json['count']}') ?? 1;
-    return HistoryEntry(song: song, at: at, count: count < 1 ? 1 : count);
+    final rawPlays = json['plays'];
+    final plays = rawPlays is List ? rawPlays.map(PlayRecord.fromJson).whereType<PlayRecord>().toList() : null;
+    return HistoryEntry(
+        song: song, at: at, count: count < 1 ? 1 : count, plays: plays == null || plays.isEmpty ? null : plays);
   }
 }
 
@@ -52,6 +87,9 @@ class HistoryModel with ChangeNotifier {
   static String _idOf(Song s) => '${s.songid}';
 
   bool get isEmpty => _entries.isEmpty;
+
+  /// Entradas, la más reciente primero (para estadísticas y listas inteligentes).
+  List<HistoryEntry> get entries => List.unmodifiable(_entries);
 
   /// Canciones por última escucha, la más reciente primero.
   List<Song> get recent => _entries.map((e) => e.song).toList();
@@ -106,18 +144,40 @@ class HistoryModel with ChangeNotifier {
     await load();
     final id = _idOf(song);
     var count = 0;
+    var plays = <PlayRecord>[];
     final rest = <HistoryEntry>[];
     for (final e in _entries) {
       if (_idOf(e.song) == id) {
         count = e.count;
+        plays = List.of(e.plays);
       } else {
         rest.add(e);
       }
     }
+    final now = _now();
+    plays.add(PlayRecord(now));
+    if (plays.length > HistoryEntry.maxPlays) plays = plays.sublist(plays.length - HistoryEntry.maxPlays);
     _entries = [
-      HistoryEntry(song: song, at: _now(), count: count + 1),
+      HistoryEntry(song: song, at: now, count: count + 1, plays: plays),
       ...rest.take(maxEntries - 1),
     ];
+    notifyListeners();
+    await _save();
+  }
+
+  /// Suma [listened] a la última reproducción de [song] (lo que de verdad
+  /// sonó, sin contar pausas ni saltos con la barra).
+  Future<void> addListened(Song song, Duration listened) async {
+    if (song.songid == null || listened.inSeconds <= 0) return;
+    await load();
+    final id = _idOf(song);
+    final i = _entries.indexWhere((e) => _idOf(e.song) == id);
+    if (i < 0) return;
+    final e = _entries[i];
+    final plays = List.of(e.plays);
+    final last = plays.removeLast();
+    plays.add(last.withSeconds((last.seconds ?? 0) + listened.inSeconds));
+    _entries = List.of(_entries)..[i] = HistoryEntry(song: e.song, at: e.at, count: e.count, plays: plays);
     notifyListeners();
     await _save();
   }
