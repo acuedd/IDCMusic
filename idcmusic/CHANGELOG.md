@@ -1,95 +1,98 @@
-# IDCMusic
-a music app acapella songs of IDC
+# Acaplayer
+Música cristiana a capela, sin cuenta y sin anuncios.
 
-## [3.4.1] - Nov 8th, 2021
-* Adding improvement of user interface.
-* Adding option to share a name of song.
-* Improvement of cache manager of images when connection is limited. 
-* Adding authentication of users. 
-* Improve of general performance. 
+## [3.6.0] - 23 de diciembre de 2026
+* La app se llama Acaplayer y estrena paleta naranja derivada del logo, en modo oscuro y claro.
+* Reproductor renovado: controles grandes, cola visible, velocidad de reproducción, temporizador para dormir y transición animada desde el mini reproductor.
+* Al abrir la app se retoma la última sesión en el punto exacto donde quedó.
+* Inicio con accesos rápidos a Aleatorio, Descargadas y Recientes, y catálogo guardado en caché para seguir navegando sin conexión.
+* Descargas: botón "Descargar todo" por lista y opción "Solo con wifi" en Ajustes.
+* Importación de archivos de audio del teléfono en la pestaña Locales de la Biblioteca.
+* Favoritas, Mis listas y Ajustes rediseñados; cada ajuste con su propio icono de color.
+* Nueva pantalla de Información con el disclaimer y los agradecimientos a la vista, y Novedades en formato de tarjeta.
+* Pantallas de carga con esqueletos y mensajes claros cuando no hay conexión.
+* Limpieza interna: se retiraron pantallas y componentes que ya no se usaban.
 
-## [3.2.0] - May 17th, 2021
-* Fixing player widget to update data when play another song of playlist 
-* Fixing selection of playlist to play right song 
-* Change ui image to player widget, to improve performance it quit a record animation, in devices with small memory runs with delay, it's better quit and put a static image
-* Adding first attemp of widget player 
-* Adding widget player to Bottom Navigation Bar, above of tab navigator
+## [3.5.8] - 14 de mayo de 2022
+* Migración a Flutter 2.10.3 y SDK de Android más reciente, con soporte para versiones nuevas del sistema.
+* Nuevo punto de conexión de la API.
+* Información de patrocinadores actualizada.
 
-## [3.1.2] - April 30th, 2021
-* Fixing info about appstore
-* Adding next version in pubspect
-* Fixing version to iOS
+## [3.5.7] - 10 de diciembre de 2021
+* Letras de las canciones con una interfaz mejorada.
+* Información del autor de la app.
 
-## [3.0.1] - April 3rd, 2021
-* Adding support to change and load playliste witn user interaction
-* Adding suport to Audioplayers library 
-* Create a search bar and models 
-* Addding support to change theme of app and makes more customizable 
-* Adding about page and include support to 'contact me' and 'email me'
+## [3.5.6] - 8 de diciembre de 2021
+* Letras (anotaciones) por canción.
+* Lista de reproducción dentro del reproductor, con mejor interfaz.
+* Inicio de sesión con Google en dispositivos Apple.
+* Corrección de la portada en la página del reproductor.
+* Sincronización opcional de canciones favoritas.
+* Actualización de paquetes para mayor compatibilidad.
 
-## [3.0.0] - December 3rd, 2020
-* Remove BLoC pattern because it's not functionality to behavior of app
-* Refactor all the app to Providers patthern 
-* Adding abstract classes to manage states in models 
-* Creating a home model and consume API 
-* Creating animations to app 
-* Creating albums carrousel to see in home screen
+## [3.5.4] - 17 de noviembre de 2021
+* Notificaciones dentro de la app.
+* Nuevo estilo del botón de reproducir en álbumes y artistas, y nueva página de artista.
+* Correcciones de interfaz en pantallas con zoom activado.
+* Texto del disclaimer actualizado.
 
-## [2.7.0] - Sept 25th, 2020
-* Webpage ready to load a musical library
-* Creating a API in backend to consume songs 
-* Create models to include metadata of songs 
-* Adding filters in API of resources 
-* Adding API to see information about authors 
+## [3.5.0] - 11 de noviembre de 2021
+* Mezclas diarias para descubrir música.
+* Página con todos los artistas y navegación por artista.
+* Nueva forma de navegar las canciones y fila extra de álbumes en Inicio.
+* Portada animada en el reproductor y mejor gesto en el mini reproductor.
+* Corrección de descargas desde otros servidores.
 
-## [2.5.0] - May 25th, 2020
-* Improve behavior when load another playlist 
-* Fixing a performance, the app takes a lot of memory in devices with middle gamma
-* Create a backend to save all songs, albums and authors 
+## [3.4.1] - 8 de noviembre de 2021
+* Mejoras en la interfaz.
+* Opción para compartir el nombre de una canción.
+* Mejor caché de imágenes con conexión limitada.
+* Autenticación de usuarios.
+* Mejoras generales de rendimiento.
 
+## [3.2.0] - 17 de mayo de 2021
+* El mini reproductor actualiza sus datos al cambiar de canción en una lista.
+* Corrección al elegir una lista para reproducir la canción correcta.
+* Imagen estática en el mini reproductor en lugar del disco animado, para dispositivos con poca memoria.
+* Primera versión del mini reproductor, sobre la barra de navegación.
 
-## [2.4.0] - April 3rd, 2020
-* Adding support to Bloc patther to manage all project
-* Create a user iterface to navite between albums and songs
+## [3.1.2] - 30 de abril de 2021
+* Corrección de la información de la tienda.
+* Corrección de la versión en iOS.
 
-## [2.0.8] - March 1st, 2020
-* Creating a storyboard to Acapella Music
+## [3.0.1] - 3 de abril de 2021
+* Cambio y carga de listas de reproducción con interacción del usuario.
+* Nueva librería de audio.
+* Barra de búsqueda.
+* Temas personalizables.
+* Página de información con contacto.
 
-## [2.0.7] - October 12th, 2019
-* Fixing a select date of baptism and birthday
+## [3.0.0] - 3 de diciembre de 2020
+* Reescritura de la app con Provider en lugar de BLoC.
+* Modelo de inicio conectado a la API.
+* Animaciones y carrusel de álbumes en Inicio.
 
-## [2.0.5] - October 11th, 2019
-* Adding presentation dialog
-* Adding option in about for display sponsor
-* Adding contact me to whatsapp
+## [2.7.0] - 25 de septiembre de 2020
+* Sitio web para cargar la biblioteca musical.
+* API con canciones, autores, metadatos y filtros.
 
-## [2.0.4] - October 9th, 2019
-* Fix in colors of charts in admissions statistics
-* Adding detail list of admissions
+## [2.5.0] - 25 de mayo de 2020
+* Mejor comportamiento al cargar otra lista.
+* Menor consumo de memoria en dispositivos de gama media.
+* Backend para guardar canciones, álbumes y autores.
 
+## [2.4.0] - 3 de abril de 2020
+* Patrón BLoC en todo el proyecto.
+* Interfaz para navegar entre álbumes y canciones.
 
-## [2.0.2] - September 30th, 2019
-* Various fixes to performance
+## [2.0.8] - 1 de marzo de 2020
+* Storyboard de Acapella Music.
 
-## [2.0.1] - September 30th, 2019
-* Adding support to statisctics admissions for events
-* Adding Checkout to income in admissions
+## [2.0.5] - 11 de octubre de 2019
+* Diálogo de presentación, patrocinador en Información y contacto por WhatsApp.
 
-## [1.0.3] - September 30th, 2019
-* Adding support to admissions for events
+## [1.0.0] - 23 de septiembre de 2019
+* Agenda, oradores y eventos.
 
-## [1.0.0] - September 23th, 2019
-* Adding support for Schedule
-* Adding support for assign speakers to Events
-* Adding screen for speakers
-
-## [0.6.0] - September 15th, 2019
-* Deploy fist version of events
-
-## [0.4.0] - September 3rd, 2019
-
-* First beta release
-
-## [0.1.0] - August 24th, 2019
-
-* First alpha release
+## [0.1.0] - 24 de agosto de 2019
+* Primera versión alfa.
