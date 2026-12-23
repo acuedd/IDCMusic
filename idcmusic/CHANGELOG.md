@@ -1,6 +1,14 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [3.6.1] - 23 de diciembre de 2026
+* La app pide una vez el permiso de notificaciones en Android 13+ para que los controles de reproducción aparezcan también en teléfonos Samsung.
+* Compartir una canción envía su enlace directo (acaplayer.info/s/…): quien tiene la app la abre en el reproductor; quien no, llega a la tienda.
+* El aviso de actualización ahora se verifica con Google Play; el servicio propio solo se usa como respaldo y nunca avisa si la versión instalada ya es la más reciente.
+* Gestos nuevos: arrastra el reproductor hacia abajo para cerrarlo, desliza la portada para cambiar de canción y tócala dos veces para marcarla favorita; en el mini reproductor desliza arriba para abrir, a los lados para cambiar y abajo para detener. Mantén pulsado anterior/siguiente para avanzar o retroceder rápido, y mantén pulsada una canción para ver su menú (reproducir a continuación, cola, listas, favorita, descarga, compartir, artista, álbum). Deslizar para quitar en favoritas y descargas con opción de deshacer, vibración sutil en las acciones y ayudas al mantener pulsados los botones.
+* Letra rediseñada: tarjeta con vista previa centrada y degradado, y al tocarla la letra completa en una hoja grande con secciones resaltadas, tamaño de texto ajustable y botón para copiarla.
+* Accesibilidad: todos los botones de icono, las portadas, la barra de progreso y los colores de acento tienen etiqueta para TalkBack; el botón «atrás» en una pestaña vuelve a Inicio antes de salir de la app.
+
 ## [3.6.0] - 23 de diciembre de 2026
 * La app se llama Acaplayer y estrena paleta naranja derivada del logo, en modo oscuro y claro.
 * Reproductor renovado: controles grandes, cola visible, velocidad de reproducción, temporizador para dormir y transición animada desde el mini reproductor.
@@ -14,12 +22,6 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * Limpieza interna: se retiraron pantallas y componentes que ya no se usaban.
 * Se eliminó por completo el inicio de sesión con Google: la app no pide ni guarda cuenta; favoritas y listas viven solo en el dispositivo.
 * Se retiran las notificaciones push y Firebase: la app ya no usa ningún servicio de Google.
-* Gestos nuevos: arrastra el reproductor hacia abajo para cerrarlo, desliza la portada para cambiar de canción y tócala dos veces para marcarla favorita; en el mini reproductor desliza arriba para abrir, a los lados para cambiar y abajo para detener. Mantén pulsado anterior/siguiente para avanzar o retroceder rápido, y mantén pulsada una canción para ver su menú (reproducir a continuación, cola, listas, favorita, descarga, compartir, artista, álbum). Deslizar para quitar en favoritas y descargas con opción de deshacer, vibración sutil en las acciones y ayudas al mantener pulsados los botones.
-* Letra rediseñada: tarjeta con vista previa centrada y degradado, y al tocarla la letra completa en una hoja grande con secciones resaltadas, tamaño de texto ajustable y botón para copiarla.
-* Accesibilidad: todos los botones de icono, las portadas, la barra de progreso y los colores de acento tienen etiqueta para TalkBack; el botón «atrás» en una pestaña vuelve a Inicio antes de salir de la app.
-* Compartir una canción envía su enlace directo (acaplayer.info/s/…): quien tiene la app la abre en el reproductor; quien no, llega a la tienda.
-* El aviso de actualización ahora se verifica con Google Play; el servicio propio solo se usa como respaldo y nunca avisa si la versión instalada ya es la más reciente.
-* La app pide una vez el permiso de notificaciones en Android 13+ para que los controles de reproducción aparezcan también en teléfonos Samsung.
 
 ## [3.5.8] - 14 de mayo de 2022
 * Migración a Flutter 2.10.3 y SDK de Android más reciente, con soporte para versiones nuevas del sistema.
