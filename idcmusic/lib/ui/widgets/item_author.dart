@@ -2,15 +2,16 @@
 import 'package:church_of_christ/model/artist_model.dart';
 import 'package:church_of_christ/ui/page/artist_page.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
+import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart';
 
 class itemAuthor extends StatelessWidget{
   final Author author;
-  final int index;
-  final int length;
+  final int? index;
+  final int? length;
 
-  const itemAuthor({Key key, @required this.author, this.index, this.length}): super(key: key);
+  const itemAuthor({super.key, required this.author, this.index, this.length});
 
   @override
   Widget build(BuildContext context) {
@@ -37,14 +38,14 @@ class itemAuthor extends StatelessWidget{
       }      
     }
 
-    final image = Utils.image(author.path_image, width: screenAspectRatio, height: screenAspectRatio, fit: BoxFit.cover);  
+    final image = CoverArt(imageUrl: author.path_image, label: author.fullname?.toString() ?? '', seed: author.id, size: screenAspectRatio, radius: 20);
     return InkWell(
       onTap: () =>{
         Navigator.push(context, SlideLeftRouteBuilder(ArtistPage(author, image:image,)))
       },
       child: Container( 
         width: 140,
-        margin: index == length -1
+        margin: (length != null && index == length! - 1)
           ? EdgeInsets.only(right: 20.0)
           : EdgeInsets.only(right: 0.0),
         child: Padding(  
@@ -57,7 +58,7 @@ class itemAuthor extends StatelessWidget{
               ),
               SizedBox(height: 3,),
               Text(
-                author.fullname,
+                author.fullname ?? '',
                 textAlign: TextAlign.center,
                 style: GetTextStyle.M(context),
                 maxLines: 1,

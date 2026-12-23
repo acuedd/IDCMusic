@@ -1,0 +1,58 @@
+import 'package:church_of_christ/model/song_model.dart';
+
+enum RepeatMode { off, all, one }
+
+/// Instantánea del estado del reproductor, independiente de la librería.
+class EngineSnapshot {
+  final bool isPlaying;
+  final bool isBuffering;
+  final bool completed;
+  final int? currentIndex;
+  final Duration position;
+  final Duration? duration;
+  final Duration buffered;
+  final bool shuffle;
+  final RepeatMode repeat;
+
+  const EngineSnapshot({
+    this.isPlaying = false,
+    this.isBuffering = false,
+    this.completed = false,
+    this.currentIndex,
+    this.position = Duration.zero,
+    this.duration,
+    this.buffered = Duration.zero,
+    this.shuffle = false,
+    this.repeat = RepeatMode.off,
+  });
+}
+
+/// Fallo del motor con un mensaje ya legible para el usuario.
+class EngineFailure implements Exception {
+  final String message;
+  const EngineFailure(this.message);
+  @override
+  String toString() => message;
+}
+
+/// Resuelve la ruta local de una canción descargada, o null si debe sonar
+/// desde la red.
+typedef LocalPathResolver = String? Function(Song song);
+
+/// Puerto del motor de audio. `SongModel` y la UI solo conocen esta interfaz.
+abstract class AudioEngine {
+  Stream<EngineSnapshot> get snapshots;
+  Stream<String> get errors;
+
+  Future<void> setQueue(List<Song> songs, {int startIndex = 0, LocalPathResolver? localPathOf});
+  Future<void> play();
+  Future<void> pause();
+  Future<void> stop();
+  Future<void> seek(Duration position);
+  Future<void> seekToIndex(int index);
+  Future<void> next();
+  Future<void> previous();
+  Future<void> setShuffle(bool enabled);
+  Future<void> setRepeat(RepeatMode mode);
+  Future<void> dispose();
+}

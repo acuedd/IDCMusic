@@ -13,15 +13,16 @@ import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 
 class ArtistGridCarousel extends StatefulWidget{
-  ArtistGridCarousel();
+  const ArtistGridCarousel({super.key});
 
-  _ArtistGridCarouselState createState() => _ArtistGridCarouselState();
+  @override
+  State<ArtistGridCarousel> createState() => _ArtistGridCarouselState();
 }
 
 class _ArtistGridCarouselState extends State<ArtistGridCarousel>{
   @override
   Widget build(BuildContext context) {
-    SongModel songModel = Provider.of(context);
+    SongModel songModel = Provider.of<SongModel>(context);
     return Scaffold(
       body: SafeArea( 
         child: Column( 
@@ -46,7 +47,7 @@ class _ArtistGridCarouselState extends State<ArtistGridCarousel>{
                     );
                   }
                   else if(model.error && model.list["valido"] == 0){
-                    return ViewStateEmptyWidget(onPressed: model.initData());
+                    return ViewStateEmptyWidget(onPressed: () => model.initData());
                   }
 
                   return SmartRefresher(

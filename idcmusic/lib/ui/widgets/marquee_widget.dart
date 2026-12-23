@@ -5,12 +5,13 @@ class MarqueeWidget extends StatefulWidget{
   final Axis direction; 
   final Duration animationDuration, backDuration, pauseDuration;
 
-  MarqueeWidget({
-    @required this.child, 
-    this.direction: Axis.horizontal, 
-    this.animationDuration: const Duration(milliseconds: 3000), 
-    this.backDuration: const Duration(milliseconds: 800), 
-    this.pauseDuration: const Duration(milliseconds: 800),
+  const MarqueeWidget({
+    super.key,
+    required this.child, 
+    this.direction = Axis.horizontal, 
+    this.animationDuration = const Duration(milliseconds: 3000), 
+    this.backDuration = const Duration(milliseconds: 800), 
+    this.pauseDuration = const Duration(milliseconds: 800),
   });
 
   @override
@@ -18,7 +19,7 @@ class MarqueeWidget extends StatefulWidget{
 }
 
 class _MarqueeWidgetState extends State<MarqueeWidget>{
-  ScrollController scrollController;
+  late ScrollController scrollController;
 
   @override
   void initState() {

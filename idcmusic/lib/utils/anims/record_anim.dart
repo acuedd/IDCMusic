@@ -8,14 +8,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 class RotateRecord extends AnimatedWidget{
-  String imagePath;
-  RotateRecord({Key key, Animation<double> animation, this.imagePath = null})
-    : super(key: key, listenable: animation);
+  final String? imagePath;
+  const RotateRecord({super.key, required Animation<double> animation, this.imagePath})
+    : super(listenable: animation);
 
   @override
   Widget build(BuildContext context) {
-    final Animation<double> animation = listenable; 
-    SongModel songModel = Provider.of(context); 
+    final Animation<double> animation = listenable as Animation<double>;
+    SongModel songModel = Provider.of<SongModel>(context); 
     return GestureDetector( 
       onTap: (){
         if(songModel.songs != null){
@@ -35,8 +35,8 @@ class RotateRecord extends AnimatedWidget{
               image: DecorationImage( 
                 image: CachedNetworkImageProvider(songModel.songs != null
                   ? (imagePath != null)
-                    ? imagePath
-                    : songModel.currentSong.pic
+                    ? imagePath!
+                    : (songModel.currentSongOrNull?.pic ?? Utils.randomUrl())
                   : Utils.randomUrl()
                 ),
               )

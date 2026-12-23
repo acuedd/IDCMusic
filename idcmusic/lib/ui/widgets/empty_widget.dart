@@ -7,7 +7,7 @@ class EmptyWidget extends StatelessWidget{
   final String description; 
   
 
-  EmptyWidget({this.title = "", this.description = "",});
+  const EmptyWidget({super.key, this.title = "", this.description = ""});
   
   @override
   Widget build(BuildContext context) {

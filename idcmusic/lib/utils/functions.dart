@@ -6,14 +6,14 @@ import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_share/flutter_share.dart';
+import 'package:share_plus/share_plus.dart';
 import "dart:math";
 import 'dart:io';
 
 
 Widget loadingIndicator() => Loader();
 
-void goToIndex(context){
+void goToIndex(BuildContext context){
   Navigator.of(context).pushReplacementNamed(RouteName.afterFistLayout);
 }
 
@@ -22,12 +22,12 @@ enum Themes { light, dark, black, monokai, system }
 class Utils {
   static Color convertIntColor(String color) {
     return Color(int.parse(color.replaceAll('#', ''), radix: 16))
-        .withOpacity(1.0);
+        .withValues(alpha: 1.0);
   }
 
-  static image(String src, {height, width, fit, justprovide}) {
+  static image(String? src, {height, width, fit, justprovide}) {
     try{
-      if(src != '') {
+      if(src != null && src != '') {
         if (src.startsWith('http')) {
           if(justprovide == true){
             return CachedNetworkImageProvider(src);
@@ -36,18 +36,20 @@ class Utils {
             return Image(image: CachedNetworkImageProvider(src),
               height: height,
               width: width,
-              fit: fit);
+              fit: fit,
+              errorBuilder: (_, __, ___) => Image.asset('assets/icons/acamusic.png',
+                  height: height, width: width, fit: fit));
           }          
         }
         else{
           return Image.asset(src, height: height, width: width, fit: fit);
         }
       }else{
-        return new Image.asset('assets/images/place_holder.jpg');
+        return Image.asset('assets/icons/acamusic.png');
       }
 
     }catch(e){
-      return new Image.asset('assets/images/place_holder.jpg');
+      return Image.asset('assets/icons/acamusic.png');
     }
   }
 
@@ -55,14 +57,14 @@ class Utils {
     return "assets/images/" + url;
   }
 
-  static Widget placeHolder({double width, double height}) {
+  static Widget placeHolder({double? width, double? height}) {
     return SizedBox(
         width: width,
         height: height,
-        child: CupertinoActivityIndicator(radius: min(10.0, width / 3)));
+        child: CupertinoActivityIndicator(radius: min(10.0, (width ?? 30.0) / 3)));
   }
 
-  static Widget error({double width, double height, double size}) {
+  static Widget error({double? width, double? height, double? size}) {
     return SizedBox(
         width: width,
         height: height,
@@ -80,14 +82,13 @@ class Utils {
   static Future<void> share(Song s) async {
     String finalUrl = (Platform.isIOS)?Url.appStore: Url.playStore;
 
-    await FlutterShare.share(
-        title: 'Acapella Music IDC',
-        text: 'Escucha hoy *${s.title}* de ${s.author} solo en ${Url.appName}',
-        linkUrl: "$finalUrl");
+    await SharePlus.instance.share(ShareParams(
+        subject: 'Acapella Music IDC',
+        text: 'Escucha hoy *${s.title}* de ${s.author} solo en ${Url.appName}\n$finalUrl'));
   }
 
   static List shuffle(List items) {
-    var random = new Random();
+    var random = Random();
 
     // Go through all elements.
     for (var i = items.length - 1; i > 0; i--) {
@@ -117,7 +118,7 @@ class GetTextStyle{
   static S( BuildContext context){
     return TextStyle(
       fontSize: 11, 
-      color: Theme.of(context).textTheme.caption.color.withOpacity(0.5),
+      color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
       fontWeight: FontWeight.w700,
       fontFamily: "Lato",
     );    
@@ -126,7 +127,7 @@ class GetTextStyle{
   static SM( BuildContext context){
     return TextStyle(
       fontSize: 12, 
-      //color: Theme.of(context).textTheme.caption.color.withOpacity(0.5),
+      //color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
       fontWeight: FontWeight.w600,
       fontFamily: "Lato",
     );    
@@ -144,7 +145,7 @@ class GetTextStyle{
   static L(BuildContext context){
     return TextStyle(
       fontSize: 18, 
-      //color: Theme.of(context).textTheme.caption.color.withOpacity(0.5),
+      //color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
       fontWeight: FontWeight.w700,
       fontFamily: "Lato",
     );    
@@ -209,14 +210,14 @@ class GetTextStyle{
   }
 
   static subtitle1(BuildContext context){
-    return Theme.of(context).textTheme.subtitle1.copyWith(
-      color: Theme.of(context).textTheme.caption.color,
+    return Theme.of(context).textTheme.titleMedium?.copyWith(
+      color: Theme.of(context).textTheme.bodySmall?.color,
     );
   }
 
   static headline6(BuildContext context){
-    return Theme.of(context).textTheme.headline6.copyWith(
-      color: Theme.of(context).textTheme.caption.color,
+    return Theme.of(context).textTheme.titleLarge?.copyWith(
+      color: Theme.of(context).textTheme.bodySmall?.color,
     );
   }
 
@@ -243,11 +244,11 @@ class IconFonts {
   static const pageUnAuth = Icons.person_add_disabled;//IconData(0xe65f, fontFamily: fontFamily);
 }
 
-List<Song>  convertResponseToListSong(data){
+List<Song>  convertResponseToListSong(dynamic data){
     List<Song> response = [];
 
     for(var i = 0; i<data.length; i++){    
-      Map<dynamic,dynamic> mySong = Map<dynamic,dynamic>();
+      Map<dynamic,dynamic> mySong = <dynamic,dynamic>{};
       mySong["type"] = "netease";      
       mySong["songid"] = data[i]["id_resource"];
       mySong["title"] = data[i]["title_resource"];
@@ -265,12 +266,8 @@ List<Song>  convertResponseToListSong(data){
         mySong["link"] = "${Url.getURL()}/${data[i]["path"]}";
       }
 
-      if(strImagePath.startsWith('http')){
-        mySong["pic"] = "${data[i]["path_image"]}";
-      }
-      else{
-        mySong["pic"] = "${Url.getURL()}/${data[i]["path_image"]}";
-      }
+      // Sin imagen no se arma una URL al directorio raíz (devolvía HTML).
+      mySong["pic"] = Url.media(data[i]["path_image"]);
                   
       mySong["sourcetype"] = data[i]["sourcetype"];
       mySong["name_collection"] = data[i]["name_collection"];
@@ -465,16 +462,14 @@ List<Song>  convertResponseToListSong(data){
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData sharealt = IconData(58993,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
-  static const IconData setting = IconData(58994,
-      fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
+  static const IconData setting = Icons.settings;
   static const IconData picture = IconData(58996,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData phone = IconData(58997,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData paperclip = IconData(58998,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
-  static const IconData notification = IconData(58999,
-      fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
+  static const IconData notification = Icons.notifications;
   static const IconData menuunfold = IconData(59001,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData inbox = IconData(59002,
@@ -753,8 +748,7 @@ List<Song>  convertResponseToListSong(data){
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData find = IconData(59099,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
-  static const IconData copyright = IconData(59102,
-      fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
+  static const IconData copyright = Icons.copyright;
   static const IconData sound = IconData(59113,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData earth = IconData(59121,
@@ -875,12 +869,10 @@ List<Song>  convertResponseToListSong(data){
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData file_markdown = IconData(59140,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
-  static const IconData instagram = IconData(59147,
-      fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
+  static const IconData instagram = Icons.camera_alt_outlined;
   static const IconData yuque = IconData(59148,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
-  static const IconData slack = IconData(59141,
-      fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
+  static const IconData slack = Icons.forum;
   static const IconData slack_square = IconData(59142,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
 }

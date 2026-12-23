@@ -8,9 +8,9 @@ import 'package:flutter/material.dart';
 class ForYouCarousel extends StatefulWidget{
   final List<Song> forYou; 
 
-  ForYouCarousel(this.forYou); 
+  const ForYouCarousel(this.forYou, {super.key});
   @override
-  _ForYouCarouselState createState() => _ForYouCarouselState();
+  State<ForYouCarousel> createState() => _ForYouCarouselState();
 }
 
 class _ForYouCarouselState extends State<ForYouCarousel>{
@@ -44,7 +44,7 @@ class _ForYouCarouselState extends State<ForYouCarousel>{
           shrinkWrap: true,
           physics: new NeverScrollableScrollPhysics(),
           scrollDirection: Axis.vertical,
-          itemCount: intLimitShowRecently,
+          itemCount: widget.forYou.length < intLimitShowRecently ? widget.forYou.length : intLimitShowRecently,
           itemBuilder: (BuildContext context, int index){
             Song data = widget.forYou[index];
             return SongItem(song: data, songs: new List<Song>.from(widget.forYou),index: index,);

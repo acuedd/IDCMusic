@@ -8,20 +8,18 @@ import 'package:church_of_christ/ui/widgets/list_cell.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_mailer/flutter_mailer.dart';
-import 'package:flutter_web_browser/flutter_web_browser.dart';
-import 'package:launch_review/launch_review.dart';
-import 'package:package_info/package_info.dart';
-import 'package:row_collection/row_collection.dart';
+import 'package:in_app_review/in_app_review.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AboutScreen extends StatefulWidget{
+  const AboutScreen({super.key});
+
   @override
-  _AboutScreenState createState() => _AboutScreenState();  
+  State<AboutScreen> createState() => _AboutScreenState();  
 }
 
 class _AboutScreenState extends State<AboutScreen>{
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-
   PackageInfo _packageInfo = PackageInfo( 
     version: "Unknown",
     buildNumber: "Unknown", appName: '', packageName: '',
@@ -33,11 +31,16 @@ class _AboutScreenState extends State<AboutScreen>{
     _initPackageInfo();
   }
 
-  Future<Null> _initPackageInfo() async {
+  Future<void> _initPackageInfo() async {
     final PackageInfo info = await PackageInfo.fromPlatform();
+    if (!mounted) return;
     setState(() => _packageInfo = info);
   }
   
+
+  Future<void> _openUrl(String url) async {
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
 
   @override
   Widget build(BuildContext context) {    
@@ -57,10 +60,10 @@ class _AboutScreenState extends State<AboutScreen>{
                   subtitle: "Echa un vistazo a los nuevos cambios",
                   onTap: () => Navigator.of(context).pushNamed("/changelog"),
                 ), 
-                Separator.divider(indent: 72),
+                const Divider(indent: 72, height: 1),
                   ListCell.icon(
                     context: context,
-                    icon: AntDesign.copyright,
+                    icon: Icons.copyright,
                     trailing: Icon(Icons.chevron_right),
                     title: "Disclaimer",
                     subtitle: "Importante sobre la música",
@@ -78,7 +81,7 @@ class _AboutScreenState extends State<AboutScreen>{
                       ),
                     ),
                   ),                  
-                Separator.divider(indent: 72),
+                const Divider(indent: 72, height: 1),
                 ListCell.icon( 
                   context: context,
                   icon: Icons.star,
@@ -86,9 +89,8 @@ class _AboutScreenState extends State<AboutScreen>{
                   title: "¿Disfrutando de la app?",
                   subtitle: "Deja tu experiencia de tienda",
                   onTap: () async =>{
-                    await LaunchReview.launch(
-                      androidAppId: _packageInfo.packageName, 
-                      iOSAppId: Url.appStoreID),
+                    await InAppReview.instance.openStoreListing(
+                      appStoreId: Url.appStoreID),
                   },
                 ),
                 HeaderText(text: "Autor"),
@@ -100,28 +102,16 @@ class _AboutScreenState extends State<AboutScreen>{
                     subtitle: "Bien diseñadas y hechas con amor",
                     onTap: () async => {
                       if(Platform.isAndroid){
-                        await FlutterWebBrowser.openWebPage(
-                          url: Url.authorStore,
-                          customTabsOptions: CustomTabsOptions(
-                            toolbarColor: Theme.of(context).primaryColor,
-                            secondaryToolbarColor: Theme.of(context).colorScheme.secondary
-                          )
-                        ),
+                        await _openUrl(Url.authorStore),
                       }
                       else{
-                        await FlutterWebBrowser.openWebPage(
-                          url: Url.authorAppStore,
-                          safariVCOptions: SafariViewControllerOptions(
-                            barCollapsingEnabled: true,
-                            preferredBarTintColor: Theme.of(context).colorScheme.secondary,
-                          ),
-                        ),
+                        await _openUrl(Url.authorAppStore),
                       }
                     }
                   ),
                   ListCell.icon(
                     context: context,
-                    icon: AntDesign.slack,
+                    icon: Icons.chat,
                     trailing: Icon(Icons.chevron_right),
                     title: "Platiquemos del app",
                     subtitle: "Agrégate al grupo en Telegram",
@@ -129,25 +119,21 @@ class _AboutScreenState extends State<AboutScreen>{
                       context: context,
                       builder: (context) => PresentationDialog.about(context, ()async{
                         Navigator.pop(context, true);
-                        await FlutterWebBrowser.openWebPage(
-                          url: Url.apiTelegramGroup
-                        );
+                        await _openUrl(Url.apiTelegramGroup);
                       },
                       "Contáctame"
                       ),
                     ),
                   ),
-                  Separator.divider(indent: 72),
+                  const Divider(indent: 72, height: 1),
                   ListCell.icon(
                     context: context,
-                    icon: AntDesign.instagram,
+                    icon: Icons.camera_alt,
                     trailing: Icon(Icons.chevron_right),
                     title: "Conóceme",
                     subtitle: "Contácta al autor",
                     onTap: () async {
-                      await FlutterWebBrowser.openWebPage(
-                          url: Url.apiInstagram
-                        );                    
+                      await _openUrl(Url.apiInstagram);                    
                     },
                   ),
                   HeaderText(text: "Agradecimientos"),
@@ -171,7 +157,7 @@ class _AboutScreenState extends State<AboutScreen>{
                       ),
                     ),
                   ),
-                  Separator.divider(indent: 72),
+                  const Divider(indent: 72, height: 1),
                   ListCell.icon(
                     context: context,
                     icon: Icons.favorite,
@@ -192,7 +178,7 @@ class _AboutScreenState extends State<AboutScreen>{
                       ),
                     ),
                   ),
-                  Separator.divider(indent: 72),
+                  const Divider(indent: 72, height: 1),
                   ListCell.icon(
                     context: context,
                     icon: Icons.thumb_up,

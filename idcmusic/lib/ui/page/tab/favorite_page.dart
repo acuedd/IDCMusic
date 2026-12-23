@@ -13,14 +13,16 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:provider/provider.dart';
 
 class FavoritePage extends StatefulWidget{
+  const FavoritePage({super.key});
+
   @override
   _FavoritePageState createState() => _FavoritePageState();
 }
 
 class _FavoritePageState extends State<FavoritePage> with TickerProviderStateMixin , AutomaticKeepAliveClientMixin{
     
-  AnimationController controllerRecord; 
-  Animation<double> animationRecord; 
+  late AnimationController controllerRecord;
+  late Animation<double> animationRecord;
   final _commonTween = new Tween<double>(begin: 0.0, end: 1.0); 
   
   @override
@@ -81,21 +83,17 @@ class _FavoritePageState extends State<FavoritePage> with TickerProviderStateMix
               ),
             ),  
             //if(!Platform.isIOS)           
-            Consumer(
-            // ignore: missing_return
+            Consumer<Authentication>(
             builder: (context, Authentication user, _) {
               switch (user.status){
-                case Status.Authenticated: 
+                case Status.authenticated: 
                   return UserLibrary(login: true,);
-                case Status.Authenticating: 
+                case Status.authenticating: 
                   return loadingIndicator();
-                  break;
-                case Status.Unauthenticated:
+                case Status.unauthenticated:
                   return UserLibrary(login: false,);
-                  break;
-                case Status.Uninitialized:
+                case Status.uninitialized:
                   return loadingIndicator();
-                  break;
               }
             }),
             Expanded( 

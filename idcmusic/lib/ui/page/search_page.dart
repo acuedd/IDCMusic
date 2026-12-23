@@ -7,14 +7,12 @@ import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
-import 'package:church_of_christ/ui/page/player_page.dart';
-import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 
 class SearchPage extends StatefulWidget{
   final String input; 
 
-  SearchPage({this.input});
+  const SearchPage({super.key, required this.input});
 
   @override
   _SearchPageState createState() => _SearchPageState();
@@ -33,7 +31,7 @@ class _SearchPageState extends State<SearchPage>{
             Container( 
               margin: EdgeInsets.only(bottom: 40),
               alignment: Alignment.center,
-              child: Text('Resultados de: '+ widget.input),
+              child: Text('Resultados de: ' + widget.input),
             ), 
             Expanded(
               child: ProviderWidget<SongListModel>( 
@@ -54,7 +52,7 @@ class _SearchPageState extends State<SearchPage>{
                     );
                   }
                   else if(model.error && model.list["valido"] == 0){
-                    return ViewStateEmptyWidget(onPressed: model.initData());
+                    return ViewStateEmptyWidget(onPressed: () => model.initData());
                   }
                   return SmartRefresher( 
                     controller: model.refreshController,

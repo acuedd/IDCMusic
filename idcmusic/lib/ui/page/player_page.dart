@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
@@ -10,39 +9,38 @@ import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
 import 'package:church_of_christ/ui/widgets/player_carousel.dart';
 import 'package:church_of_christ/ui/widgets/song_list_carrousel.dart';
 import 'package:church_of_christ/utils/anims/player_anim.dart';
+import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
-import 'package:markdown_widget/markdown_widget.dart';
 
-class PlayPage extends StatefulWidget{
-   final bool nowPlay; 
+class PlayPage extends StatefulWidget {
+  final bool nowPlay;
 
-   PlayPage({this.nowPlay});
+  const PlayPage({super.key, this.nowPlay = false});
 
-   @override
-  _PlayPageState createState() => _PlayPageState();
+  @override
+  State<PlayPage> createState() => _PlayPageState();
 }
 
-class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin{
-  AnimationController controllerPlayer; 
-  Animation<double> animationPlayer; 
-  final _commonTween = new Tween<double>(begin: 0.0, end: 1.0);
+class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
+  late final AnimationController controllerPlayer;
+  late final Animation<double> animationPlayer;
+  final _commonTween = Tween<double>(begin: 0.0, end: 1.0);
+  Future<Map<dynamic, dynamic>>? _annotations;
+  String? _annotationsFor;
 
   @override
   void initState() {
     super.initState();
-    controllerPlayer = new AnimationController( duration: const Duration(milliseconds: 15000), vsync: this);
-    animationPlayer = new CurvedAnimation(parent: controllerPlayer, curve: Curves.linear);
+    controllerPlayer =
+        AnimationController(duration: const Duration(milliseconds: 15000), vsync: this);
+    animationPlayer = CurvedAnimation(parent: controllerPlayer, curve: Curves.linear);
     animationPlayer.addStatusListener((status) {
-      if(status == AnimationStatus.completed){
+      if (status == AnimationStatus.completed) {
         controllerPlayer.repeat();
-      }
-      else if(status == AnimationStatus.dismissed){
+      } else if (status == AnimationStatus.dismissed) {
         controllerPlayer.forward();
       }
     });
@@ -54,239 +52,169 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin{
     super.dispose();
   }
 
-  String getSongUrl(Song s){
-    return s.url;
+  /// Las anotaciones se piden una vez por canción, no en cada rebuild.
+  Future<Map<dynamic, dynamic>> _annotationsOf(Song song) {
+    final id = '${song.songid}';
+    if (_annotations == null || _annotationsFor != id) {
+      _annotationsFor = id;
+      _annotations = BaseRepository.fetchAnnotations(idResource: id);
+    }
+    return _annotations!;
   }
-  
-   @override
-  Widget build(BuildContext context) {
-    SongModel songModel = Provider.of(context);
-    DownloadModel downloadModel = Provider.of(context);
-    FavoriteModel favouriteModel = Provider.of(context);
-    if (songModel.isPlaying) {
-      controllerPlayer.stop(canceled: false);
-      //controllerPlayer.forward();
-    } else {
-      controllerPlayer.stop(canceled: false);
-    }    
 
-    //To manage screen height looks of ui
-    double screenHeight = MediaQuery.of(context).size.height;
+  @override
+  Widget build(BuildContext context) {
+    final songModel = Provider.of<SongModel>(context);
+    final downloadModel = Provider.of<DownloadModel>(context);
+    final favouriteModel = Provider.of<FavoriteModel>(context);
+    final song = songModel.currentSongOrNull;
+    if (song == null) {
+      return Scaffold(
+        body: SafeArea(
+          child: Column(children: [
+            AppBarCarrousel(title: "", iconBottom: true),
+            const Expanded(child: Center(child: Text('No hay nada en reproducción'))),
+          ]),
+        ),
+      );
+    }
+    controllerPlayer.stop(canceled: false);
+    final accent = Theme.of(context).colorScheme.secondary;
+
+    // Ajuste de espacios según la altura de pantalla.
+    final screenHeight = MediaQuery.of(context).size.height;
     double screenAspectRatio = 0;
-    if(screenHeight>800){
+    if (screenHeight > 800) {
       screenAspectRatio = 0.03;
-    }
-    else if(screenHeight>=600 && screenHeight <= 800){
+    } else if (screenHeight >= 600) {
       screenAspectRatio = 0.02;
-    }
-    else if(screenHeight <= 600){
+    } else {
       screenAspectRatio = 0.01;
     }
 
-    var _future =  BaseRepository.fetchAnnotations(idResource: songModel.currentSong.songid);
-    
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: <Widget>[
-                              
-                AppBarCarrousel(title: "", iconBottom: true,),
-                SizedBox(
-                    height:
-                        MediaQuery.of(context).size.height * screenAspectRatio),
-                RotatePlayer(
-                    animation:
-                        _commonTween.animate(controllerPlayer)),
-                SizedBox(
-                    height:
-                        MediaQuery.of(context).size.height * screenAspectRatio),
-                Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    mainAxisAlignment:
-                        MainAxisAlignment.spaceAround,
-                    children: <Widget>[
-                      Theme(
-                        data: Theme.of(context).copyWith(canvasColor: Colors.transparent),
-                        child: ModalTrigger(),
-                      ),
-                      IconButton(
-                        onPressed: () => favouriteModel
-                            .collect(songModel.currentSong),
-                        icon: favouriteModel.isCollect(
-                                    songModel.currentSong) ==
-                                true
-                            ? Icon(
-                                Icons.favorite,
-                                size: 25.0,
-                                color:
-                                    Theme.of(context).colorScheme.secondary,
-                              )
-                            : Icon(
-                                Icons.favorite_border,
-                                size: 25.0,
-                                color: Colors.grey,
-                              ),
-                      ),                                  
-                      if(!Platform.isIOS)
-                        IconButton(
-                          onPressed: () async{
-                            var status = await Permission.storage.request();
-                            if (status.isGranted) {
-                              downloadModel
-                              .download(songModel.currentSong);
-                            }
-                            else{
-                              showDialog(
-                                context: context,
-                                builder: (BuildContext context) => CupertinoAlertDialog(
-                                      title: Text('Permiso de almacenamiento'),
-                                      content: Text(
-                                          'El app necesita permiso para poder guardar las canciones descargadas en el almacenamiento del dispositivo.'),
-                                      actions: <Widget>[
-                                        CupertinoDialogAction(
-                                          child: Text('Deny'),
-                                          onPressed: () => Navigator.of(context).pop(),
-                                        ),
-                                        CupertinoDialogAction(
-                                          child: Text('Settings'),
-                                          onPressed: () => openAppSettings(),
-                                        ),
-                                      ],
-                                    )
-                                );
-                            }
-                          },
-                          icon: downloadModel
-                                  .isDownload(songModel.currentSong)
-                              ? Icon(
-                                  Icons.cloud_done,
-                                  size: 25.0,
-                                  color:
-                                      Theme.of(context).colorScheme.secondary,
-                                )
-                              : Icon(
-                                  Icons.cloud_download,
-                                  size: 25.0,
-                                  color: Colors.grey,
-                                ),
-                        ),
-                      IconButton(
-                        onPressed: () => Utils.share(songModel.currentSong),
-                        icon: Icon(
-                                Icons.share_rounded,
-                                size: 25.0,
-                                color: Colors.grey,
-                              ),
-                      ),
-                    ]),
-                SizedBox(
-                    height:
-                        MediaQuery.of(context).size.height * 0.02),
-                Text(
-                  songModel.currentSong.author,
-                  style:
-                      TextStyle(color: Colors.grey, fontSize: 15.0),
-                ),
-                SizedBox(
-                    height:
-                        MediaQuery.of(context).size.height * 0.01),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: MarqueeWidget(
-                    direction: Axis.horizontal,
-                    child: Text(
-                      songModel.currentSong.title,
-                      style: GetTextStyle.L(context),
-                    ),
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: <Widget>[
+              AppBarCarrousel(title: "", iconBottom: true),
+              SizedBox(height: screenHeight * screenAspectRatio),
+              RotatePlayer(animation: _commonTween.animate(controllerPlayer)),
+              SizedBox(height: screenHeight * screenAspectRatio),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: <Widget>[
+                  Theme(
+                    data: Theme.of(context).copyWith(canvasColor: Colors.transparent),
+                    child: const ModalTrigger(),
                   ),
+                  IconButton(
+                    onPressed: () => favouriteModel.collect(song),
+                    icon: favouriteModel.isCollect(song)
+                        ? Icon(Icons.favorite, size: 25.0, color: accent)
+                        : const Icon(Icons.favorite_border, size: 25.0, color: Colors.grey),
+                  ),
+                  if (!Platform.isIOS)
+                    IconButton(
+                      onPressed: () => downloadModel.download(song),
+                      icon: downloadModel.isDownloading(song)
+                          ? const SizedBox(
+                              width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : downloadModel.isDownload(song)
+                              ? Icon(Icons.cloud_done, size: 25.0, color: accent)
+                              : const Icon(Icons.cloud_download, size: 25.0, color: Colors.grey),
+                    ),
+                  IconButton(
+                    tooltip: 'Agregar a lista',
+                    onPressed: () => AddToPlaylistSheet.show(context, song),
+                    icon: const Icon(Icons.playlist_add, size: 25.0, color: Colors.grey),
+                  ),
+                  IconButton(
+                    onPressed: () => Utils.share(song),
+                    icon: const Icon(Icons.share_rounded, size: 25.0, color: Colors.grey),
+                  ),
+                ],
+              ),
+              SizedBox(height: screenHeight * 0.02),
+              Text(song.author ?? '', style: const TextStyle(color: Colors.grey, fontSize: 15.0)),
+              SizedBox(height: screenHeight * 0.01),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: MarqueeWidget(
+                  direction: Axis.horizontal,
+                  child: Text(song.title ?? '', style: GetTextStyle.L(context)),
                 ),
-                Text(
-                  songModel.currentSong.name_collection,
-                  style: GetTextStyle.M(context),
-                ),
-            
-                Player(
-                  songData: songModel,
-                  downloadData: downloadModel,
-                  nowPlay: widget.nowPlay,
-                ),                
-                FutureBuilder(
-                  future: _future,
-                  builder: (BuildContext context, AsyncSnapshot snapshot) {
-                    try {
-                      if (snapshot.data != null) {
-                        if(snapshot.data["valido"] == 1){
-                          String annotation = snapshot.data["first_annotation"];
-                          String parseAnnotation =  annotation.replaceAll("\\n", "\n");
-                          //String parseAnnotation =  parseAnnotationPre.replaceAll("\n", "\r");
-
-                          debugPrint("fuck fuck -> $parseAnnotation");
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-                            child: Container(
-                                height: 300,
-                                width: 300,                                  
-                                color: Theme.of(context).backgroundColor,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(8.0),                                  
-                                  child: Markdown( 
-                                    data: parseAnnotation,                                
-                                    styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-                                      blockSpacing: 12, 
-                                      h2: TextStyle( 
-                                        fontSize: 17, 
-                                        fontWeight: FontWeight.bold, 
-                                        color: Theme.of(context).textTheme.headline6.color, 
-                                        fontFamily: "ProductSans", 
-                                      ), 
-                                      p: TextStyle( 
-                                        fontSize: 15, 
-                                        color: Theme.of(context).textTheme.caption.color,
-                                      )
-                                    ),
-                                  ),
-                                ),
-                            ),
-                          );
-                        }
-                      }
-                    }
-                    catch(Error){
-
-                    }
-                    return Container();
+              ),
+              Text('${song.name_collection ?? ''}', style: GetTextStyle.M(context)),
+              Player(
+                songData: songModel,
+                downloadData: downloadModel,
+                nowPlay: widget.nowPlay,
+              ),
+              FutureBuilder<Map<dynamic, dynamic>>(
+                future: _annotationsOf(song),
+                builder: (context, snapshot) {
+                  final data = snapshot.data;
+                  if (data == null || data["valido"] != 1 || data["first_annotation"] == null) {
+                    return const SizedBox.shrink();
                   }
-                )                
-              ],
-            ),
+                  final annotation = data["first_annotation"].toString().replaceAll("\\n", "\n");
+                  final theme = Theme.of(context);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                    child: Container(
+                      height: 300,
+                      width: 300,
+                      color: theme.colorScheme.surface,
+                      child: Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: Markdown(
+                          data: annotation,
+                          styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                            blockSpacing: 12,
+                            h2: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: theme.textTheme.titleLarge?.color,
+                            ),
+                            p: TextStyle(fontSize: 15, color: theme.textTheme.bodySmall?.color),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
+        ),
       ),
     );
   }
 }
 
-class ModalTrigger extends StatelessWidget{
+class ModalTrigger extends StatelessWidget {
+  const ModalTrigger({super.key});
 
-  _showModalBottomSheet(context) {
+  void _showModalBottomSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,
       builder: (BuildContext context) {
         return Container(
           height: 500,
           decoration: BoxDecoration(
-            color: (Theme.of(context).brightness == Brightness.dark)? Theme.of(context).backgroundColor : Colors.white,
-            borderRadius: BorderRadius.only(
+            color: (Theme.of(context).brightness == Brightness.dark)
+                ? Theme.of(context).colorScheme.surface
+                : Colors.white,
+            borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(20),
               topRight: Radius.circular(20),
             ),
           ),
-          child: Column(children: [
-            SizedBox(height: 30,),
-            SongListCarousel()
-          ]),
+          child: const Column(children: [SizedBox(height: 30), SongListCarousel()]),
         );
       },
     );
@@ -295,15 +223,8 @@ class ModalTrigger extends StatelessWidget{
   @override
   Widget build(BuildContext context) {
     return IconButton(
-        onPressed: (){
-          _showModalBottomSheet(context);          
-          //SongListCarousel();
-        },
-        icon: Icon(
-          Icons.list,
-          size: 25.0,
-          color: Colors.grey,
-        ),
-      );  
+      onPressed: () => _showModalBottomSheet(context),
+      icon: const Icon(Icons.list, size: 25.0, color: Colors.grey),
+    );
   }
 }

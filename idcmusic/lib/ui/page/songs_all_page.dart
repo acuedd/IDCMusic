@@ -3,21 +3,20 @@
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
-import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 
 class SongsAllCarousel extends StatefulWidget{
   final bool recently;
   final String strTitle;
-  SongsAllCarousel({this.recently = false, this.strTitle =  "Todas las canciones"});
+  const SongsAllCarousel({super.key, this.recently = false, this.strTitle = "Todas las canciones"});
 
-  _SongsAllCarouselState createState() => _SongsAllCarouselState();
+  @override
+  State<SongsAllCarousel> createState() => _SongsAllCarouselState();
 }
 
 class _SongsAllCarouselState extends State<SongsAllCarousel>{
@@ -48,7 +47,7 @@ class _SongsAllCarouselState extends State<SongsAllCarousel>{
                     );
                   }
                   else if(model.error && model.list["valido"] == 0){
-                    return ViewStateEmptyWidget(onPressed: model.initData());
+                    return ViewStateEmptyWidget(onPressed: () => model.initData());
                   }
 
                   return SmartRefresher(

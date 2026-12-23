@@ -11,9 +11,9 @@ import 'package:church_of_christ/provider/provider_widget.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 
 class AlbumCarousel extends StatefulWidget{
-  final String input;
+  final String? input;
 
-  AlbumCarousel({this.input});
+  const AlbumCarousel({super.key, this.input});
 
   @override
   _AlbumCarouselState createState() => _AlbumCarouselState();
@@ -79,13 +79,13 @@ class _AlbumCarouselState extends State<AlbumCarousel>{
                             Icon( 
                               Icons.play_arrow, 
                               color: (Brightness.dark == Theme.of(context).brightness) 
-                                ? Theme.of(context).bottomAppBarColor
-                                : Theme.of(context).bottomAppBarColor,
+                                ? (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.white)
+                                : (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.white),
                             ), 
                             SizedBox(width: 5,), 
                             Text( 
                               'Play', 
-                              style: GetTextStyle.LXL(context, color: Theme.of(context).bottomAppBarColor),
+                              style: GetTextStyle.LXL(context, color: (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.white)),
                             )
                           ])
                         )

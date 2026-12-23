@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:row_collection/row_collection.dart';
 
 ///Wraper of the [RowItem.text] widget.export.   
 /*
@@ -16,7 +15,7 @@ class RowText extends StatelessWidget{
      titleStyle: TextStyle(fontSize: 15),
      descriptionStyle: TextStyle( 
        fontSize: 15, 
-       color: Theme.of(context).textTheme.caption.color,
+       color: Theme.of(context).textTheme.bodySmall?.color,
      ),
    );
   }
@@ -60,7 +59,7 @@ class RowDialog extends StatelessWidget {
       titleStyle: TextStyle(fontSize: 15),
       descriptionStyle: TextStyle(
         fontSize: 15,
-        color: Theme.of(context).textTheme.caption.color,
+        color: Theme.of(context).textTheme.bodySmall?.color,
       ),
       onTap:
       description == "Desconocido"

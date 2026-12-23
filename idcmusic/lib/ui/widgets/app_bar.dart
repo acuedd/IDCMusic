@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 class AppBarCarrousel extends StatelessWidget{
   final String title;
   final bool iconBottom;
-  final VoidCallback onPressed;
-  const AppBarCarrousel({Key key, this.title, this.iconBottom = false, this.onPressed,});
+  final VoidCallback? onPressed;
+  /// Widget a la derecha; por defecto, el icono "más" inerte de siempre.
+  final Widget? trailing;
+  const AppBarCarrousel({super.key, required this.title, this.iconBottom = false, this.onPressed, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +35,7 @@ class AppBarCarrousel extends StatelessWidget{
             ),
             onPressed: () => {
               if(onPressed != null){
-                onPressed()
+                onPressed!()
               }
               else{
                 FocusScope.of(context).unfocus(),
@@ -48,7 +50,7 @@ class AppBarCarrousel extends StatelessWidget{
               style: (screenAspectRatio)?GetTextStyle.XL(context):GetTextStyle.L(context),
             ),
           ),
-          IconButton(
+          trailing ?? IconButton(
             icon: Icon(
               Icons.more_vert,
               size: 25.0,

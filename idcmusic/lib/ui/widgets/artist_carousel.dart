@@ -11,9 +11,9 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
 class ArtistCarousel extends StatefulWidget{
-  final String input;
+  final String? input;
 
-  ArtistCarousel({this.input});
+  const ArtistCarousel({super.key, this.input});
 
   @override
   _ArtistCarouselState createState() => _ArtistCarouselState();
@@ -79,13 +79,13 @@ class _ArtistCarouselState extends State<ArtistCarousel>{
                             Icon( 
                               Icons.play_arrow, 
                               color: (Brightness.dark == Theme.of(context).brightness) 
-                                ? Theme.of(context).bottomAppBarColor
-                                : Theme.of(context).bottomAppBarColor,
+                                ? (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.white)
+                                : (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.white),
                             ), 
                             SizedBox(width: 5,), 
                             Text( 
                               'Play', 
-                              style: GetTextStyle.LXL(context, color: Theme.of(context).bottomAppBarColor),
+                              style: GetTextStyle.LXL(context, color: (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.white)),
                             )
                           ])
                         )

@@ -12,11 +12,12 @@ import 'package:provider/provider.dart';
 
 class ArtistPage extends StatefulWidget{
   final Author author;
-  final image;
+  final Widget? image;
 
-  ArtistPage(this.author, {this.image});
+  const ArtistPage(this.author, {super.key, this.image});
 
-  _ArtistPageState createState() => _ArtistPageState();
+  @override
+  State<ArtistPage> createState() => _ArtistPageState();
 }
 
 class _ArtistPageState extends State<ArtistPage>{
@@ -30,7 +31,7 @@ class _ArtistPageState extends State<ArtistPage>{
     double width = MediaQuery.of(context).size.width;
     double height = MediaQuery.of(context).size.height;
 
-    SongModel songModel = Provider.of(context);
+    SongModel songModel = Provider.of<SongModel>(context);
     return Scaffold(
       body: SafeArea( 
         child: Column(  
@@ -76,7 +77,7 @@ class _ArtistPageState extends State<ArtistPage>{
                                           height: 120,
                                         ),
                                         Text(
-                                          widget.author.fullname,
+                                          widget.author.fullname ?? '',
                                           style: GetTextStyle.LXL(context),
                                         ),
                                         SizedBox(

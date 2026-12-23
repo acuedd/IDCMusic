@@ -1,32 +1,22 @@
-import 'package:church_of_christ/config/net/base_api.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class BaseRepository{
+class BaseRepository {
   
-  static Future fetchSongListBase() async {
-    var response = await http.post('/', data: {      
-      'type': 'netease',
-      'filter': 'name',
-    });
-    return response.data
-        .map<Song>((item) => Song.fromJsonMap(item))
-        .toList();
-  }
-
-  static Future fetchShongList({
-    active, nameAuthor, nameTag, nameCollection, idCollection,titleResource,
-    lessTime, olderTime, randomSort, limitTo, limitFrom, recently, idAuthor,
-  }) async{
-    Connection conn = new Connection();
+  static Future<Map<dynamic, dynamic>> fetchShongList({
+    String? active, String? nameAuthor, String? nameTag, String? nameCollection,
+    String? idCollection, String? titleResource, String? lessTime, String? olderTime,
+    String? randomSort, String? limitTo, String? limitFrom, String? recently, String? idAuthor,
+  }) async {
+    final conn = Connection();
 
     SharedPreferences prefsApi = await SharedPreferences.getInstance();
-    String token = prefsApi.getString('token_user');
-    String userid = prefsApi.getString("userloged");
+    final token = prefsApi.getString('token_user');
+    final userid = prefsApi.getString("userloged");
 
-    Map params = Map<String, dynamic>();
+    final params = <String, dynamic>{};
     if(token != null && token.isNotEmpty){
       params["t"] = token;
     }
@@ -66,19 +56,18 @@ class BaseRepository{
 
     params["active"] = "Y";  
 
-    var response = await conn.connect("songs", params);
-    return response;
+    return _asMap(await conn.connect("songs", params));
   }
 
-  static Future fetchAuthors({
-    nameAuthor, randomSort, limitTo, limitFrom
-  })async{
-    Connection conn = new Connection();
+  static Future<Map<dynamic, dynamic>> fetchAuthors({
+    String? nameAuthor, String? randomSort, String? limitTo, String? limitFrom,
+  }) async {
+    final conn = Connection();
     SharedPreferences prefsApi = await SharedPreferences.getInstance();
-    String token = prefsApi.getString("token_user");
-    String userid = prefsApi.getString("userloged");
+    final token = prefsApi.getString("token_user");
+    final userid = prefsApi.getString("userloged");
 
-    Map params = Map<String, dynamic>();
+    final params = <String, dynamic>{};
     if(token != null && token.isNotEmpty){
       params["t"] = token;
     }
@@ -98,20 +87,19 @@ class BaseRepository{
       params["limit_to"] = limitTo;
     }
 
-    var response1 = await conn.connect("authors", params);
-    return response1;
+    return _asMap(await conn.connect("authors", params));
   }
 
-  static Future fetchCollections({
-    nameAuthor, releaseDate, lowerReleaseDate, nameCollection, randomSort, 
-    limitTo, limitFrom
-  })async{
-    Connection conn = new Connection();
+  static Future<Map<dynamic, dynamic>> fetchCollections({
+    String? nameAuthor, String? releaseDate, String? lowerReleaseDate, String? nameCollection,
+    String? randomSort, String? limitTo, String? limitFrom,
+  }) async {
+    final conn = Connection();
     SharedPreferences prefsApi = await SharedPreferences.getInstance();
-    String token = prefsApi.getString("token_user");
-    String userid = prefsApi.getString("userloged");
+    final token = prefsApi.getString("token_user");
+    final userid = prefsApi.getString("userloged");
 
-    Map params = Map<String, dynamic>();
+    final params = <String, dynamic>{};
     if(token != null && token.isNotEmpty){
       params["t"] = token;
     }
@@ -142,128 +130,116 @@ class BaseRepository{
     }
     params["activeCollection"] = "Y";  
 
-    //var response = await conn.con("collections", params);
-    var response1 = await conn.connect("collections", params);
-    return response1; 
+    return _asMap(await conn.connect("collections", params));
   }  
 
   static Future<Map<dynamic, dynamic>> fetchChangelog() async{
-    Connection conn = new Connection();
-    var response = await conn.fetchData(Url.changelog);
-
-    var myresponse = Map<dynamic, dynamic>();
-    myresponse["valido"] = 1; 
-    myresponse["data"] = response; 
-    return myresponse;
+    final conn = Connection();
+    final response = await conn.fetchData(Url.changelog);
+    return {"valido": 1, "data": response};
   }
 
   static Future<Map<dynamic, dynamic>> registerUser({
-    username, email, firstname, lastname, phone ,token
-  }) async{
+    String? username, String? email, String? firstname, String? lastname, String? phone, String? token,
+  }) async {
   
-    Connection conn = new Connection();
+    final conn = Connection();
 
-    Map params = Map<String, dynamic>();
+    final params = <String, dynamic>{};
     params["username"] = username;
     params["email"] = email;
     params["firstname"] = firstname;
     params["lastname"] = lastname;    
-    if(phone != null)
-      params["iPhone"] = phone;
-    if(token != null)
-      params["activation_token"] = token;
+    if (phone != null) params["iPhone"] = phone;
+    if (token != null) params["activation_token"] = token;
     params["passwd"] = token;
 
-    var response = await conn.connect("registerUser", params);
-    return response;
+    return _asMap(await conn.connect("registerUser", params));
   }
 
-  static Future<Map<dynamic, dynamic>> getLastVersionApp(os, appname, {version}) async{
-    Connection conn = new Connection();
-    Map params = Map<String, dynamic>();
+  static Future<Map<dynamic, dynamic>> getLastVersionApp(String os, String appname, {String? version}) async {
+    final conn = Connection();
+    final params = <String, dynamic>{};
     params["os"] = os;
     params["app"] = appname;
     if(version != null && version.toString().isNotEmpty){
       params["versionapp"] = version;
     }
-    debugPrint("VERSIONAPP ${params}");
-    var response = await conn.connect("versionApp", params);
-    return response;
+    debugPrint("VERSIONAPP $params");
+    return _asMap(await conn.connect("versionApp", params));
   }
 
-  static Future<Map<dynamic,dynamic>> login({
-    username, password, appversion, appname, os, device_id
-  })async{
-    Connection conn = new Connection();
-    Map params = Map<String, dynamic>();
+  static Future<Map<dynamic, dynamic>> login({
+    String? username, String? password, String? appversion, String? appname, String? os, String? deviceId,
+  }) async {
+    final conn = Connection();
+    final params = <String, dynamic>{};
     params["username"] = username;
     params["password"] = password;
     params["appversion"] = appversion;
     params["appname"] = appname;
     params["OS"] = os;
-    params["dispositivo_id"] = device_id;
+    params["dispositivo_id"] = deviceId;
 
-    var response = await conn.connect("login", params);
-    return response;
+    return _asMap(await conn.connect("login", params));
   }
 
-  static Future<Map<dynamic,dynamic>> loginWidthUid({
-    userid, appversion, appname, os, device_id
-  })async{
-    Connection conn = new Connection();
-    Map params = Map<String, dynamic>();
+  static Future<Map<dynamic, dynamic>> loginWidthUid({
+    String? userid, String? appversion, String? appname, String? os, String? deviceId,
+  }) async {
+    final conn = Connection();
+    final params = <String, dynamic>{};
     params["userid"] = userid;
     params["appversion"] = appversion;
     params["appname"] = appname;
     params["OS"] = os;
-    params["dispositivo_id"] = device_id;
+    params["dispositivo_id"] = deviceId;
 
-    var response = await conn.connect("login_uid", params);
-    return response;
+    return _asMap(await conn.connect("login_uid", params));
   }
 
   static Future<Map<dynamic, dynamic>> checkUpDateFavoriteList({
-    date, time, token
-  }) async{
-    Connection conn = new Connection();
-    Map params = Map<String, dynamic>();
+    String? date, String? time, String? token,
+  }) async {
+    final conn = Connection();
+    final params = <String, dynamic>{};
     if(token != null && token.isNotEmpty){
       params["t"] = token;
     }
     params["dateToCheck"] = date;
     params["timeToCheck"] = time;  
 
-    var response = await conn.connect("checkUpDateFavoriteList", params);
-    return response;
+    return _asMap(await conn.connect("checkUpDateFavoriteList", params));
 
   }
 
+  /// Pendiente de backend: todavía no existe la operación para guardar la
+  /// lista de favoritas, así que solo se arma el cuerpo y se devuelve vacío.
   static Future<Map<dynamic, dynamic>> saveFavoriteList({
-    token, List<Song> songs, 
-  })async{
-    Connection conn = new Connection();
-    Map params = Map<String, dynamic>();
-    if(token != null && token.isNotEmpty){
-      params["t"] = token;
-    }
-
+    String? token, List<Song> songs = const [],
+  }) async {
     final data = songs.map((s) => s.toJson()).toList();
-    //var response = await conn.connect("");
-    
-
+    debugPrint('saveFavoriteList: ${data.length} canciones (sin operación en el backend)');
+    return {};
   }
 
   static Future<Map<dynamic, dynamic>> fetchAnnotations({
-    idResource, token
-  }) async{
-    Connection conn = new Connection();
-    Map params = Map<String, dynamic>();
+    String? idResource, String? token,
+  }) async {
+    final conn = Connection();
+    final params = <String, dynamic>{};
     if(token != null && token.isNotEmpty){
       params["t"] = token;      
     }
     params["id-resource"] = idResource;
 
-    var response = await conn.connect("getAnnotations", params);
-      return response;
+    return _asMap(await conn.connect("getAnnotations", params));
+  }
+
+  /// El servidor debe devolver un objeto JSON; cualquier otra cosa (HTML de
+  /// un anti-bot, texto) se convierte en respuesta inválida con `razon`.
+  static Map<dynamic, dynamic> _asMap(dynamic response) {
+    if (response is Map) return response;
+    return {"valido": 0, "razon": "Respuesta inesperada del servidor"};
   }
 }

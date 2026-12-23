@@ -7,8 +7,8 @@ class HeaderText extends StatelessWidget{
   final String text;
 
   const HeaderText({
-    Key key,
-    @required this.text
+    super.key,
+    required this.text,
   });
 
   @override

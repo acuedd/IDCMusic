@@ -4,7 +4,6 @@ import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/widgets/album_carousel.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
-import 'package:church_of_christ/ui/widgets/item_collection.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart';
@@ -12,9 +11,9 @@ import 'package:provider/provider.dart';
 
 class AlbumsPage extends StatefulWidget{
   final Collection album; 
-  final image;
+  final Widget? image;
 
-  AlbumsPage(this.album, {this.image });
+  const AlbumsPage(this.album, {super.key, this.image});
 
   @override
   _AlbumsPageState createState() => _AlbumsPageState();
@@ -29,7 +28,7 @@ class _AlbumsPageState extends State<AlbumsPage>{
 
   @override
   Widget build(BuildContext context) {
-    SongModel songModel = Provider.of(context);
+    SongModel songModel = Provider.of<SongModel>(context);
     return Scaffold( 
       body: SafeArea( 
         child: Column( 
@@ -53,13 +52,13 @@ class _AlbumsPageState extends State<AlbumsPage>{
                   SizedBox(height: 20.0,), 
                   Center( 
                     child: Text( 
-                      widget.album.name_collection,
+                      widget.album.name_collection ?? '',
                       style: TextStyle(fontSize: 18.0),
                     ),
                   ),
                   Center( 
                     child: Text( 
-                      widget.album.fullname,
+                      widget.album.fullname ?? '',
                       style: TextStyle(fontSize: 12.0),
                     ),
                   ),                  
