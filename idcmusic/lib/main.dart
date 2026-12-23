@@ -8,7 +8,6 @@ import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
-import 'package:church_of_christ/service/push_notificacions_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
@@ -52,10 +51,6 @@ void main() async {
   await SystemChrome.setPreferredOrientations(
       [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
   runApp(MyApp(audioReady: audioReady));
-
-  // Firebase (push) se inicializa después del primer frame; si no está
-  // configurado en esta build, simplemente no hay push.
-  PushNotificationProvider.initialize();
 }
 
 class MyApp extends StatefulWidget {
@@ -69,14 +64,6 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
-
-  @override
-  void initState() {
-    super.initState();
-    PushNotificationProvider.mensajes.listen((argumento) {
-      navigatorKey.currentState?.pushNamed('/notifications', arguments: argumento);
-    });
-  }
 
   /// "Seguir escuchando": recupera la última cola en pausa. Primero se cargan
   /// las descargas para que las pistas guardadas suenen desde el archivo local.
