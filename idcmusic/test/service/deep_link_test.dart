@@ -89,6 +89,7 @@ void main() {
       final got = <String>[];
       handler.attach((id) async => got.add(id));
       ctrl.add(Uri.parse('acaplayer://s/9'));
+      ctrl.add(Uri.parse('acaplayer://s/9')); // repetido por el sistema: se ignora
       ctrl.add(Uri.parse('https://otro.com/s/1'));
       await Future<void>.delayed(Duration.zero);
       expect(got, ['9']);

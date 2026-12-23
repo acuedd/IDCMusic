@@ -80,13 +80,17 @@ class DeepLinkHandler {
   Future<void> Function(String songId)? _onSong;
 
   /// Empieza a escuchar. Seguro de llamar una sola vez al arrancar.
+  ///
+  /// `uriLinkStream` de app_links ya incluye el enlace con el que se abrió la
+  /// app, así que no se consulta además `getInitialLink`: hacerlo entregaba
+  /// el mismo enlace dos veces y la segunda apertura interrumpía la primera.
   Future<void> start() async {
     if (_sub != null) return;
     try {
-      final links = (_initial == null || _stream == null) ? AppLinks() : null;
-      final initial = await (_initial?.call() ?? links!.getInitialLink());
+      final initial = await _initial?.call();
       if (initial != null) _receive(initial);
-      _sub = (_stream ?? links!.uriLinkStream).listen(_receive, onError: (Object e) {
+      final stream = _stream ?? AppLinks().uriLinkStream;
+      _sub = stream.listen(_receive, onError: (Object e) {
         debugPrint('deep link: $e');
       });
     } catch (e) {
@@ -103,9 +107,18 @@ class DeepLinkHandler {
 
   void detach() => _onSong = null;
 
+  Uri? _lastUri;
+  DateTime? _lastAt;
+
   void _receive(Uri uri) {
     final id = DeepLinks.songIdOf(uri);
     if (id == null) return;
+    final now = DateTime.now();
+    if (_lastUri == uri && _lastAt != null && now.difference(_lastAt!) < const Duration(seconds: 3)) {
+      return; // el sistema repitió el mismo enlace
+    }
+    _lastUri = uri;
+    _lastAt = now;
     _pendingId = id;
     _flush();
   }
