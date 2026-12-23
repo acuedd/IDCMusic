@@ -362,6 +362,38 @@ class PlayerState extends State<Player> {
                 ),
               ],
             ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Semantics(
+                  button: true,
+                  label: 'Retroceder 10 segundos',
+                  excludeSemantics: true,
+                  child: IconButton(
+                    tooltip: 'Retroceder 10 s',
+                    onPressed: () {
+                      Haptics.light();
+                      _songData.skipBack();
+                    },
+                    icon: Icon(Icons.replay_10, size: 28.0, color: muted),
+                  ),
+                ),
+                const SizedBox(width: 48),
+                Semantics(
+                  button: true,
+                  label: 'Avanzar 10 segundos',
+                  excludeSemantics: true,
+                  child: IconButton(
+                    tooltip: 'Avanzar 10 s',
+                    onPressed: () {
+                      Haptics.light();
+                      _songData.skipForward();
+                    },
+                    icon: Icon(Icons.forward_10, size: 28.0, color: muted),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),

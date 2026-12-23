@@ -1,0 +1,68 @@
+import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/utils/palette.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+String crossfadeLabel(int seconds) => seconds == 0 ? 'Apagado' : '$seconds s';
+
+/// Elegir la duración del fundido entre canciones.
+class CrossfadeSheet extends StatelessWidget {
+  const CrossfadeSheet({super.key});
+
+  static Future<void> show(BuildContext context) {
+    final songModel = context.read<SongModel>();
+    return showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => ChangeNotifierProvider.value(value: songModel, child: const CrossfadeSheet()),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final songModel = context.watch<SongModel>();
+    final muted = AppPalette.mutedOf(context);
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+            child: Row(children: [
+              Icon(Icons.blur_linear, color: AppPalette.accentOnOf(context)),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('Fundido entre canciones', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              'Las canciones ya se encadenan sin silencios. El fundido baja el volumen al final '
+              'de cada una y lo sube al empezar la siguiente.',
+              style: TextStyle(fontSize: 13.5, color: muted),
+            ),
+          ),
+          RadioGroup<int>(
+            groupValue: songModel.crossfadeSeconds,
+            onChanged: (v) {
+              if (v == null) return;
+              songModel.setCrossfade(v);
+              Navigator.pop(context);
+            },
+            child: Column(children: [
+              for (final s in SongModel.crossfadeOptions)
+                RadioListTile<int>(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  value: s,
+                  title: Text(crossfadeLabel(s)),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}

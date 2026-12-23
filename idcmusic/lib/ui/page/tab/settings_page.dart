@@ -14,6 +14,8 @@ import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
 import 'package:church_of_christ/ui/widgets/support_card.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/ui/page/equalizer_page.dart';
+import 'package:church_of_christ/ui/widgets/crossfade_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -141,6 +143,29 @@ class _SettingsPageState extends State<SettingsPage>
                 value: songModel.pauseOnUnplug,
                 onChanged: songModel.setPauseOnUnplug,
               ),
+              ListTile(
+                leading: const LeadIcon(Icons.blur_linear, Color(0xFF4FA3A5)),
+                title: const Text('Fundido entre canciones'),
+                subtitle: Text(songModel.crossfadeSeconds == 0
+                    ? 'Apagado · las canciones ya se encadenan sin silencios'
+                    : '${crossfadeLabel(songModel.crossfadeSeconds)} · suaviza el cambio de canción'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => CrossfadeSheet.show(context),
+              ),
+              if (songModel.equalizer != null)
+                ListTile(
+                  leading: const LeadIcon(Icons.equalizer, Color(0xFFD9822B)),
+                  title: const Text('Ecualizador'),
+                  subtitle: ListenableBuilder(
+                    listenable: songModel.equalizer!,
+                    builder: (context, _) {
+                      final eq = songModel.equalizer!;
+                      return Text(!eq.enabled ? 'Desactivado' : (eq.preset?.label ?? 'Personalizado'));
+                    },
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => EqualizerPage.open(context),
+                ),
               if (Platform.isAndroid)
                 PlaybackControlsTile(service: context.read<PlaybackControlsService>()),
               ListTile(
