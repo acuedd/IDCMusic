@@ -122,13 +122,14 @@ class JustAudioEngine implements AudioEngine {
 
   @override
   Future<void> setQueue(List<Song> songs,
-      {int startIndex = 0, LocalPathResolver? localPathOf}) async {
+      {int startIndex = 0, LocalPathResolver? localPathOf, Duration? initialPosition}) async {
     _lastStreamError = null;
     try {
       await _ready;
       await _player.setAudioSources(
         songs.map((s) => _source(s, localPathOf)).toList(),
         initialIndex: startIndex.clamp(0, songs.isEmpty ? 0 : songs.length - 1),
+        initialPosition: initialPosition,
         preload: true,
       );
     } catch (e) {
@@ -185,6 +186,9 @@ class JustAudioEngine implements AudioEngine {
 
   @override
   Future<void> setRepeat(RepeatMode mode) => _player.setLoopMode(_toLoop(mode));
+
+  @override
+  Future<void> setSpeed(double speed) => _player.setSpeed(speed);
 
   @override
   Future<void> removeAt(int index) async {

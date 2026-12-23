@@ -12,6 +12,7 @@ import 'package:church_of_christ/utils/anims/player_anim.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
@@ -121,7 +122,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                   ),
                   if (!Platform.isIOS)
                     IconButton(
-                      onPressed: () => downloadModel.download(song),
+                      onPressed: () => downloadWithFeedback(context, downloadModel, song),
                       icon: downloadModel.isDownloading(song)
                           ? const SizedBox(
                               width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -238,6 +239,13 @@ class _PlayerMenu extends StatelessWidget {
     (60, '1 hora'),
   ];
 
+  /// Valores del menú para la velocidad (1075 → 0.75×, 1100 → 1.0×…), lejos
+  /// de los minutos del temporizador.
+  static int _speedValue(double speed) => 1000 + (speed * 100).round();
+  static double _speedOf(int value) => (value - 1000) / 100;
+  static String _speedLabel(double speed) =>
+      '${speed == speed.roundToDouble() ? speed.toStringAsFixed(1) : speed.toString()}×';
+
   @override
   Widget build(BuildContext context) {
     final songModel = context.read<SongModel>();
@@ -249,7 +257,9 @@ class _PlayerMenu extends StatelessWidget {
           tooltip: 'Más opciones',
           icon: Icon(left == null ? Icons.more_vert : Icons.bedtime, color: left == null ? muted : AppPalette.accentOnOf(context)),
           onSelected: (minutes) {
-            if (minutes == 0) {
+            if (minutes > 1000) {
+              songModel.setSpeed(_speedOf(minutes));
+            } else if (minutes == 0) {
               songModel.cancelSleepTimer();
             } else {
               songModel.startSleepTimer(Duration(minutes: minutes));
@@ -265,6 +275,24 @@ class _PlayerMenu extends StatelessWidget {
             ),
             for (final o in _options) PopupMenuItem<int>(value: o.$1, child: Text(o.$2)),
             if (left != null) const PopupMenuItem<int>(value: 0, child: Text('Cancelar temporizador')),
+            const PopupMenuDivider(),
+            PopupMenuItem<int>(
+              enabled: false,
+              child: Text(
+                'Velocidad: ${_speedLabel(songModel.speed)}',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: muted),
+              ),
+            ),
+            for (final v in SongModel.speeds)
+              PopupMenuItem<int>(
+                value: _speedValue(v),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(v == 1.0 ? 'Normal (1.0×)' : _speedLabel(v))),
+                    if (v == songModel.speed) Icon(Icons.check, size: 18, color: AppPalette.accentOnOf(context)),
+                  ],
+                ),
+              ),
           ],
         );
       },
