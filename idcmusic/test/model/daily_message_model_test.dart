@@ -47,10 +47,14 @@ void main() {
       }
     });
 
-    test('recorre la lista sin repetir dentro del ciclo', () {
+    test('hay mensajes para todo un año y ningún día del año repite', () {
       final n = kDailyMessages.length;
-      final seen = {for (var i = 0; i < n; i++) messageIndexFor(DateTime(2027, 1, 1 + i), n)};
-      expect(seen.length, n);
+      expect(n, greaterThanOrEqualTo(366));
+      for (final year in [2026, 2027, 2028]) {
+        final days = DateTime(year + 1).difference(DateTime(year)).inDays;
+        final seen = {for (var i = 0; i < days; i++) messageIndexFor(DateTime(year, 1, 1 + i), n)};
+        expect(seen.length, days, reason: '$year');
+      }
     });
   });
 

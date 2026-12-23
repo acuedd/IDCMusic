@@ -1,5 +1,6 @@
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/ui/page/saved_messages_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
@@ -20,6 +21,9 @@ class DailyMessageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Escucha también el catálogo: la canción sugerida (y con ella el botón de
+    // compartir) aparece cuando HomeModel termina de cargar, no solo al crearse.
+    context.watch<HomeModel?>();
     final model = context.watch<DailyMessageModel?>();
     if (model == null || !model.isLoaded || !model.enabled) return const SizedBox.shrink();
     final today = day ?? DateTime.now();
