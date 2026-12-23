@@ -1,7 +1,7 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## [Sin publicar]
+## [3.8.0] - 23 de diciembre de 2026
 * «Mensaje de hoy» en Inicio: un versículo (Reina-Valera 1909) o una frase de ánimo distinta cada día, con una canción sugerida para escucharla o compartir ambos con su enlace. Mantén pulsado el texto para copiarlo y toca el marcador para guardarlo en «Mensajes guardados» (también en Ajustes › Inicio; entran en el respaldo). Funciona sin conexión y se puede ocultar en Ajustes › Inicio.
 * Notificación diaria con el mensaje del día y su canción, a la hora que elijas en Ajustes › Inicio; al tocarla se abre la canción en el reproductor. Se apaga desde el mismo ajuste.
 * Icono de la app renovado con el emblema nuevo (audífonos con clave de sol, cruz y paloma) sobre fondo carbón; en Android es adaptativo y tiene versión monocroma para los iconos temáticos de Android 13+. El mismo emblema aparece en Información, el aviso inicial y como portada cuando una canción no trae imagen.
