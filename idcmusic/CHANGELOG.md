@@ -1,7 +1,8 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## [Sin publicar]
+## [3.7.0] - 23 de diciembre de 2026
+* «Invítame un café»: en Ajustes › Apoya Acaplayer (y en Información) puedes colaborar con 1, 3 o 5 cafés como pago único por Google Play. No es una suscripción y no desbloquea nada; ayuda a pagar los servidores de la música. Tras colaborar aparece la insignia «Colaborador» en Información, y cada 30 días de uso Inicio muestra un recordatorio discreto que puedes cerrar.
 * Letras sin conexión: al descargar una canción también se guarda su letra, y la que ya viste con internet queda disponible aunque después no tengas red.
 * «Descargar todo» también en Favoritas y en tus listas, con el mismo aviso de resultado y respetando «Solo con wifi».
 * Al borrar todas las descargas desde Ajustes también se borran las letras guardadas.
