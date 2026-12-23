@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/equalizer_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/provider/view_state_refresh_list_model.dart';
@@ -68,7 +69,33 @@ class SongModel with ChangeNotifier {
     _subs.add(this.engine.snapshots.listen(_onSnapshot));
     _subs.add(this.engine.errors.listen(_onEngineFailed));
     final saved = _prefs?.getDouble(kPlaybackSpeed);
-    if (saved != null && speeds.contains(saved)) _speed = saved;
+    if (saved != null && saved >= minSpeed && saved <= maxSpeed) _speed = _roundSpeed(saved);
+    _crossfadeSeconds = _prefs?.getInt(kCrossfadeSeconds) ?? 0;
+    if (!crossfadeOptions.contains(_crossfadeSeconds)) _crossfadeSeconds = 0;
+    if (_crossfadeSeconds > 0) _guard(() => this.engine.setCrossfade(_crossfadeSeconds));
+    final eq = this.engine.equalizer;
+    if (eq != null) equalizer = EqualizerModel(eq, _prefs);
+  }
+
+  /// Ecualizador (solo Android); null si el motor no lo ofrece.
+  EqualizerModel? equalizer;
+
+  // ---- fundido entre canciones --------------------------------------------
+
+  static const String kCrossfadeSeconds = 'kCrossfadeSeconds';
+
+  /// Opciones del ajuste "Fundido entre canciones" (0 = apagado).
+  static const List<int> crossfadeOptions = [0, 2, 4, 6];
+
+  int _crossfadeSeconds = 0;
+  int get crossfadeSeconds => _crossfadeSeconds;
+
+  Future<void> setCrossfade(int seconds) async {
+    if (!crossfadeOptions.contains(seconds) || seconds == _crossfadeSeconds) return;
+    _crossfadeSeconds = seconds;
+    _prefs?.setInt(kCrossfadeSeconds, seconds);
+    notifyListeners();
+    await _guard(() => engine.setCrossfade(seconds));
   }
 
   // ---- auriculares ---------------------------------------------------------
@@ -167,14 +194,25 @@ class SongModel with ChangeNotifier {
 
   // ---- velocidad ----------------------------------------------------------
 
-  /// Velocidades que ofrece el reproductor.
-  static const List<double> speeds = [0.75, 1.0, 1.25, 1.5];
+  /// Rango y paso de la velocidad de reproducción.
+  static const double minSpeed = 0.5;
+  static const double maxSpeed = 2.0;
+  static const double speedStep = 0.05;
+
+  /// Accesos rápidos de la hoja de velocidad.
+  static const List<double> speedPresets = [0.75, 1.0, 1.25, 1.5];
+
+  static double _roundSpeed(double v) => (v.clamp(minSpeed, maxSpeed) * 100).round() / 100;
 
   double _speed = 1.0;
   double get speed => _speed;
 
-  Future<void> setSpeed(double speed) async {
-    if (!speeds.contains(speed) || speed == _speed) return;
+  /// Acepta cualquier valor del rango [minSpeed]–[maxSpeed] (se recorta y se
+  /// redondea a dos decimales).
+  Future<void> setSpeed(double value) async {
+    if (value.isNaN) return;
+    final speed = _roundSpeed(value);
+    if (speed == _speed) return;
     _speed = speed;
     _prefs?.setDouble(kPlaybackSpeed, speed);
     notifyListeners();
@@ -681,6 +719,22 @@ class SongModel with ChangeNotifier {
     _savePosition(force: true);
   }
 
+  /// Paso de los botones de retroceder/avanzar.
+  static const Duration skipStep = Duration(seconds: 10);
+
+  /// Retrocede [skipStep] sin bajar de 0.
+  Future<void> skipBack() => seek(_clampPosition(_position - skipStep));
+
+  /// Avanza [skipStep] sin pasar de la duración de la pista.
+  Future<void> skipForward() => seek(_clampPosition(_position + skipStep));
+
+  Duration _clampPosition(Duration p) {
+    if (p < Duration.zero) return Duration.zero;
+    final d = _duration;
+    if (d != null && p > d) return d;
+    return p;
+  }
+
   Future<void> seek(Duration position) async {
     if (_restoredPending) {
       // Aún no hay nada cargado: se recuerda para la primera apertura.
@@ -808,6 +862,7 @@ class SongModel with ChangeNotifier {
 
   @override
   void dispose() {
+    equalizer?.dispose();
     _savePosition(force: true);
     _disposed = true;
     _cancelLoadTimer();
