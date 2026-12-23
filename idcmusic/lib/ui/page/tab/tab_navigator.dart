@@ -19,6 +19,7 @@ import 'package:church_of_christ/ui/page/tab/settings_page.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
+import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:provider/provider.dart';
 
 class Tabnavigator extends StatefulWidget {
@@ -48,6 +49,20 @@ class _TabNavigatorState extends State<Tabnavigator> {
     });
     _deepLinks = context.read<DeepLinkHandler>();
     _deepLinks!.attach(_onDeepLink);
+    _daily = context.read<DailyMessageModel?>();
+    _daily?.attachOpenHandler(_openDailySong);
+  }
+
+  DailyMessageModel? _daily;
+
+  /// Al tocar la notificación del mensaje del día: la canción sugerida ese
+  /// día va al reproductor (si el catálogo la tiene).
+  Future<void> _openDailySong(DateTime day) async {
+    final home = await _readyCatalog();
+    if (!mounted) return;
+    final song = songFor(messageFor(day), home.catalog.songs, day);
+    if (song == null) return;
+    await _openSharedSong('${song.songid}');
   }
 
   Future<void> _onDeepLink(DeepLinkTarget target) => switch (target) {
@@ -190,6 +205,7 @@ class _TabNavigatorState extends State<Tabnavigator> {
   @override
   void dispose() {
     _deepLinks?.detach();
+    _daily?.detachOpenHandler();
     _noticeSub?.cancel();
     _pageController.dispose();
     super.dispose();
