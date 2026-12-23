@@ -93,6 +93,10 @@ class Utils {
     await SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
   }
 
+  /// Comparte un texto ya armado (p. ej. el mensaje del día con su canción).
+  static Future<void> shareText(String text) =>
+      SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
+
   /// Comparte una lista con su enlace; quien tenga la app la importa con un
   /// toque. Devuelve false si la lista no se puede compartir por enlace
   /// (vacía o con más de [DeepLinks.maxPlaylistIds] canciones).

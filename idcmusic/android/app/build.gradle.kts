@@ -9,11 +9,16 @@ plugins {
 
 android {
     namespace = "gt.com.acuedd.idcmusic"
-    // Fijado explícito: Play exige API 36 para publicar/actualizar desde agosto 2026.
-    compileSdk = 36
+    // Compilación contra API 37: la exigen flutter_local_notifications 23 y
+    // androidx.core 1.19 (AAR metadata). No cambia el comportamiento: lo fija
+    // targetSdk, que sigue en 36 (lo que Play exige desde agosto 2026).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications (mensaje del día) usa APIs de java.time
+        // que en Android < 8 se resuelven con desugaring.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -75,4 +80,6 @@ flutter {
 dependencies {
     // Ajustes de notificaciones y estado de los controles de reproducción (MainActivity).
     implementation("androidx.core:core-ktx:1.15.0")
+    // Requerido por flutter_local_notifications (notificación del mensaje del día).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

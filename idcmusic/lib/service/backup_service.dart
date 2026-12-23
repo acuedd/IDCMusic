@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/song_notes_model.dart';
@@ -18,16 +19,20 @@ class BackupData {
   final List<Song> favorites;
   final List<Playlist> playlists;
   final List<SongNote> notes;
+
+  /// Mensajes del día guardados.
+  final List<SavedMessage> messages;
   final DateTime? exportedAt;
 
   const BackupData({
     this.favorites = const [],
     this.playlists = const [],
     this.notes = const [],
+    this.messages = const [],
     this.exportedAt,
   });
 
-  bool get isEmpty => favorites.isEmpty && playlists.isEmpty && notes.isEmpty;
+  bool get isEmpty => favorites.isEmpty && playlists.isEmpty && notes.isEmpty && messages.isEmpty;
 }
 
 /// Resultado de combinar un respaldo con los datos del teléfono.
@@ -35,6 +40,7 @@ class BackupMerge {
   final List<Song> favorites;
   final List<Playlist> playlists;
   final List<SongNote> notes;
+  final List<SavedMessage> messages;
 
   /// Favoritas que no estaban.
   final int addedFavorites;
@@ -45,13 +51,18 @@ class BackupMerge {
   /// Notas nuevas o más recientes que las del teléfono.
   final int importedNotes;
 
+  /// Mensajes guardados que no estaban (mismo texto y día).
+  final int importedMessages;
+
   const BackupMerge({
     required this.favorites,
     required this.playlists,
     this.notes = const [],
+    this.messages = const [],
     required this.addedFavorites,
     required this.importedPlaylists,
     this.importedNotes = 0,
+    this.importedMessages = 0,
   });
 }
 
@@ -73,6 +84,7 @@ class BackupService {
     required List<Song> favorites,
     required List<Playlist> playlists,
     List<SongNote> notes = const [],
+    List<SavedMessage> messages = const [],
     DateTime? now,
   }) {
     return const JsonEncoder.withIndent('  ').convert({
@@ -82,6 +94,7 @@ class BackupService {
       'favorites': favorites.map((s) => s.toJson()).toList(),
       'playlists': playlists.map((p) => p.toJson()).toList(),
       'notes': notes.map((n) => n.toJson()).toList(),
+      'messages': messages.map((m) => m.toJson()).toList(),
     });
   }
 
@@ -139,10 +152,22 @@ class BackupService {
         } catch (_) {}
       }
     }
+    // Respaldos anteriores no traen mensajes guardados.
+    final rawMessages = json['messages'];
+    final messages = <SavedMessage>[];
+    if (rawMessages is List) {
+      for (final m in rawMessages.whereType<Map>()) {
+        try {
+          final s = SavedMessage.fromJson(Map<String, dynamic>.from(m));
+          if (s != null && !messages.any((e) => e.key == s.key)) messages.add(s);
+        } catch (_) {}
+      }
+    }
     return BackupData(
       favorites: favorites,
       playlists: playlists,
       notes: notes,
+      messages: messages,
       exportedAt: DateTime.tryParse('${json['exportedAt'] ?? ''}'),
     );
   }
@@ -156,6 +181,7 @@ class BackupService {
     required List<Song> favorites,
     required List<Playlist> playlists,
     List<SongNote> notes = const [],
+    List<SavedMessage> messages = const [],
     required BackupData incoming,
     String Function()? newId,
   }) {
@@ -194,10 +220,21 @@ class BackupService {
       imported++;
     }
     final mergedNotes = SongNotesModel.merge(notes, incoming.notes);
+    // Mensajes guardados: se fusionan por texto y día; no se borra ninguno.
+    final msgs = List<SavedMessage>.from(messages);
+    var addedMsgs = 0;
+    for (final m in incoming.messages) {
+      if (!msgs.any((e) => e.key == m.key)) {
+        msgs.add(m);
+        addedMsgs++;
+      }
+    }
     return BackupMerge(
       favorites: favs,
       playlists: lists,
       notes: mergedNotes.notes,
+      messages: msgs,
+      importedMessages: addedMsgs,
       addedFavorites: addedFavs,
       importedPlaylists: imported,
       importedNotes: mergedNotes.changed,

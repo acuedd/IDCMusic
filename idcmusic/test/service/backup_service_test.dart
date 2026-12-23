@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/song_notes_model.dart';
@@ -172,5 +173,22 @@ void main() {
       expect(byId, {'1': 5, '2': 3});
       expect(r.importedNotes, 1);
     });
+  });
+
+  test('los mensajes guardados viajan en el respaldo y se fusionan por texto y día', () {
+    final a = SavedMessage(text: 'Jehová es mi pastor; nada me faltará.', source: 'Salmos 23:1', day: '2027-01-02', savedAt: DateTime(2027, 1, 2), songId: '5');
+    final b = SavedMessage(text: 'Todo lo puedo en Cristo que me fortalece.', source: 'Filipenses 4:13', day: '2027-01-03', savedAt: DateTime(2027, 1, 3));
+    final data = BackupService.decode(BackupService.encode(favorites: const [], playlists: const [], messages: [a, b]));
+    expect(data.messages.map((m) => m.key), [a.key, b.key]);
+    expect(data.messages.first.songId, '5');
+
+    final r = BackupService.merge(favorites: const [], playlists: const [], messages: [a], incoming: data);
+    expect(r.importedMessages, 1);
+    expect(r.messages.map((m) => m.key), containsAll([a.key, b.key]));
+  });
+
+  test('un respaldo sin mensajes guardados se sigue leyendo', () {
+    final raw = jsonEncode({'app': 'acaplayer', 'version': 1, 'favorites': [], 'playlists': []});
+    expect(BackupService.decode(raw).messages, isEmpty);
   });
 }

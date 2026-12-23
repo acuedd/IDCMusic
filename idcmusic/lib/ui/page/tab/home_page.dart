@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/catalog_cache.dart';
 import 'package:church_of_christ/model/collections_model.dart';
+import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
@@ -17,6 +18,7 @@ import 'package:church_of_christ/ui/page/search_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/page/welcome_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/daily_message_card.dart';
 import 'package:church_of_christ/ui/widgets/skeleton.dart';
 import 'package:church_of_christ/ui/widgets/dialog_presentation.dart';
 import 'package:church_of_christ/ui/widgets/home_sections.dart';
@@ -211,6 +213,12 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
       return ViewStateErrorWidget(error: home.viewStateError!, onPressed: home.initData);
     }
     final catalog = home.catalog;
+    // Con el catálogo listo, la notificación diaria ya puede nombrar la canción.
+    if (catalog.songs.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<DailyMessageModel?>()?.scheduleOnceWithCatalog();
+      });
+    }
     final discover = catalog.discover(n: 8);
     final novedades = catalog.novedades;
     final artists = catalog.topArtists(8);
@@ -227,6 +235,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
         padding: const EdgeInsets.only(bottom: 16),
         children: <Widget>[
           if (home.offline) _OfflineBanner(home: home),
+          const DailyMessageCard(),
           if (!Platform.isIOS && SupportReminder.due(context)) const SupportReminder(),
           const SizedBox(height: 8),
           _QuickAccess(catalog: catalog),

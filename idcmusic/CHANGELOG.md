@@ -2,6 +2,8 @@
 Música cristiana a capela, sin cuenta y sin anuncios.
 
 ## [Sin publicar]
+* «Mensaje de hoy» en Inicio: un versículo (Reina-Valera 1909) o una frase de ánimo distinta cada día, con una canción sugerida para escucharla o compartir ambos con su enlace. Mantén pulsado el texto para copiarlo y toca el marcador para guardarlo en «Mensajes guardados» (también en Ajustes › Inicio; entran en el respaldo). Funciona sin conexión y se puede ocultar en Ajustes › Inicio.
+* Notificación diaria con el mensaje del día y su canción, a la hora que elijas en Ajustes › Inicio; al tocarla se abre la canción en el reproductor. Se apaga desde el mismo ajuste.
 * Icono de la app renovado con el emblema nuevo (audífonos con clave de sol, cruz y paloma) sobre fondo carbón; en Android es adaptativo y tiene versión monocroma para los iconos temáticos de Android 13+. El mismo emblema aparece en Información, el aviso inicial y como portada cuando una canción no trae imagen.
 * Pantalla de inicio renovada con el logo nuevo: el emblema (audífonos con clave de sol, cruz y paloma) aparece desde el arranque nativo, luego entran el nombre «AcaPlayer» y el lema «A capela, para la gloria de Dios», con barras de voz mientras carga. Se adapta al modo claro u oscuro, sin el recuadro gris del logo anterior, y ya no hay botón «Saltar»: pasa sola a la app a los 1,8 s (1,2 s y sin animación si el sistema tiene «reducir movimiento»).
 * «Novedades» (Ajustes › Acerca de) ahora se lee del propio paquete de la app: siempre corresponde a la versión instalada y funciona sin conexión. Antes se descargaba de GitHub y mostraba una lista atrasada.

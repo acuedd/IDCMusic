@@ -1,6 +1,7 @@
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/changelog_model.dart';
+import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/radio.dart';
@@ -13,6 +14,7 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/service/daily_notification_service.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -180,6 +182,14 @@ class _MyAppState extends State<MyApp> {
           // Radio local: al terminar la cola sigue con canciones parecidas.
           model.radioSource = (last, exclude) => radioFor(last, home.catalog,
               history: history.recent.take(30).map((s) => '${s.songid}'), exclude: exclude);
+          return model;
+        }),
+        // Mensaje del día (Inicio y notificación diaria local). La canción
+        // sugerida sale del catálogo ya cargado.
+        ChangeNotifierProvider<DailyMessageModel>(create: (context) {
+          final home = context.read<HomeModel>();
+          final model = DailyMessageModel(notifier: LocalDailyNotifier(), songs: () => home.catalog.songs);
+          model.load().then((_) => model.initNotifications());
           return model;
         }),
         ChangeNotifierProvider<ChangelogModel>(create: (_) => ChangelogModel()),

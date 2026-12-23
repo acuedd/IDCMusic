@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/ui/page/saved_messages_page.dart';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/ui/page/stats_page.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
@@ -105,6 +107,7 @@ class _SettingsPageState extends State<SettingsPage>
                 ),
               ),
             ]),
+            const _DailyMessageSettings(),
             if (!Platform.isIOS) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
@@ -434,3 +437,57 @@ class _Swatch extends StatelessWidget {
 
 String _fmt(Duration d) =>
     '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+/// Ajustes › Inicio: mensaje del día, guardados y notificación diaria.
+class _DailyMessageSettings extends StatelessWidget {
+  const _DailyMessageSettings();
+
+  static String _time(BuildContext context, int h, int m) =>
+      TimeOfDay(hour: h, minute: m).format(context);
+
+  @override
+  Widget build(BuildContext context) {
+    final daily = context.watch<DailyMessageModel?>();
+    if (daily == null) return const SizedBox.shrink();
+    return SettingsGroup(title: 'Inicio', children: [
+      SwitchListTile(
+        secondary: const LeadIcon(Icons.wb_twilight_outlined, Color(0xFFE08A3C)),
+        title: const Text('Mensaje del día en Inicio'),
+        subtitle: const Text('Un versículo o una frase, con una canción sugerida'),
+        value: daily.enabled,
+        onChanged: daily.setEnabled,
+      ),
+      ListTile(
+        leading: const LeadIcon(Icons.bookmark_border, Color(0xFF6A8DDE)),
+        title: const Text('Mensajes guardados'),
+        subtitle: Text(daily.saved.isEmpty
+            ? 'Aún no hay ninguno'
+            : '${daily.saved.length} ${daily.saved.length == 1 ? 'mensaje' : 'mensajes'}'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => SavedMessagesPage.open(context),
+      ),
+      SwitchListTile(
+        secondary: const LeadIcon(Icons.notifications_none, Color(0xFF3C9A6B)),
+        title: const Text('Notificación diaria'),
+        subtitle: const Text('El mensaje del día y su canción'),
+        value: daily.notify,
+        onChanged: daily.setNotify,
+      ),
+      if (daily.notify)
+        ListTile(
+          leading: const LeadIcon(Icons.schedule, Color(0xFF9C6ADE)),
+          title: const Text('Hora del aviso'),
+          trailing: Text(_time(context, daily.hour, daily.minute),
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          onTap: () async {
+            final picked = await showTimePicker(
+              context: context,
+              initialTime: TimeOfDay(hour: daily.hour, minute: daily.minute),
+              helpText: 'Hora del mensaje del día',
+            );
+            if (picked != null) await daily.setTime(picked.hour, picked.minute);
+          },
+        ),
+    ]);
+  }
+}
