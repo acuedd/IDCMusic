@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
+import 'package:church_of_christ/ui/page/stats_page.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
@@ -14,6 +15,8 @@ import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
 import 'package:church_of_christ/ui/widgets/support_card.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/ui/page/equalizer_page.dart';
+import 'package:church_of_christ/ui/widgets/crossfade_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -141,8 +144,45 @@ class _SettingsPageState extends State<SettingsPage>
                 value: songModel.pauseOnUnplug,
                 onChanged: songModel.setPauseOnUnplug,
               ),
+              ListTile(
+                leading: const LeadIcon(Icons.blur_linear, Color(0xFF4FA3A5)),
+                title: const Text('Fundido entre canciones'),
+                subtitle: Text(songModel.crossfadeSeconds == 0
+                    ? 'Apagado · las canciones ya se encadenan sin silencios'
+                    : '${crossfadeLabel(songModel.crossfadeSeconds)} · suaviza el cambio de canción'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => CrossfadeSheet.show(context),
+              ),
+              if (songModel.equalizer != null)
+                ListTile(
+                  leading: const LeadIcon(Icons.equalizer, Color(0xFFD9822B)),
+                  title: const Text('Ecualizador'),
+                  subtitle: ListenableBuilder(
+                    listenable: songModel.equalizer!,
+                    builder: (context, _) {
+                      final eq = songModel.equalizer!;
+                      return Text(!eq.enabled ? 'Desactivado' : (eq.preset?.label ?? 'Personalizado'));
+                    },
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => EqualizerPage.open(context),
+                ),
               if (Platform.isAndroid)
                 PlaybackControlsTile(service: context.read<PlaybackControlsService>()),
+              SwitchListTile(
+                secondary: const LeadIcon(Icons.radio_outlined, Color(0xFF26A69A)),
+                title: const Text('Seguir con canciones parecidas al terminar la cola'),
+                subtitle: const Text('Radio: mismo artista, álbum o tema'),
+                value: songModel.radioEnabled,
+                onChanged: songModel.setRadioEnabled,
+              ),
+              ListTile(
+                leading: const LeadIcon(Icons.insights_outlined, Color(0xFF7E57C2)),
+                title: const Text('Estadísticas de escucha'),
+                subtitle: const Text('Minutos, racha y lo más escuchado'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => StatsPage.open(context),
+              ),
               ListTile(
                 enabled: !history.isEmpty,
                 leading: const LeadIcon(Icons.history, Color(0xFF5C6BC0)),

@@ -1,4 +1,5 @@
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/player/audio/equalizer.dart';
 
 enum RepeatMode { off, all, one }
 
@@ -70,6 +71,13 @@ abstract class AudioEngine {
   /// Inserta [song] en [index] de la cola cargada (al final si [index] es
   /// igual al tamaño), sin recargar la cola ni cortar lo que suena.
   Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf});
+
+  /// Fundido entre pistas en segundos (0 = apagado). La cola ya suena sin
+  /// silencios entre pistas; el fundido solo suaviza el cambio.
+  Future<void> setCrossfade(int seconds);
+
+  /// Ecualizador del dispositivo, o null si la plataforma no lo ofrece.
+  EqualizerController? get equalizer;
 
   Future<void> dispose();
 }

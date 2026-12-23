@@ -7,9 +7,12 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
+import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
 import 'package:church_of_christ/ui/widgets/player_carousel.dart';
+import 'package:church_of_christ/ui/page/equalizer_page.dart';
 import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
+import 'package:church_of_christ/ui/widgets/speed_sheet.dart';
 import 'package:church_of_christ/ui/widgets/song_list_carrousel.dart';
 import 'package:church_of_christ/utils/anims/player_anim.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
@@ -268,6 +271,13 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                 downloadData: downloadModel,
                 nowPlay: widget.nowPlay,
               ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: SongNotesButton(song: song),
+                ),
+              ),
               LyricsCard(song: song, future: _annotationsOf(song)),
             ],
           ),
@@ -292,7 +302,7 @@ class ModalTrigger extends StatelessWidget {
 }
 
 /// Controles de la barra superior del reproductor: temporizador (reloj) y
-/// menú "⋮" con la velocidad.
+/// menú "⋮" con la velocidad y el ecualizador.
 class _PlayerMenu extends StatelessWidget {
   const _PlayerMenu();
 
@@ -338,38 +348,38 @@ class _SleepTimerButton extends StatelessWidget {
   static String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 }
 
-/// Menú "⋮": velocidad de reproducción.
+/// Menú "⋮": velocidad de reproducción y ecualizador.
 class _SpeedMenu extends StatelessWidget {
   const _SpeedMenu();
-
-  static String _speedLabel(double speed) =>
-      '${speed == speed.roundToDouble() ? speed.toStringAsFixed(1) : speed.toString()}×';
 
   @override
   Widget build(BuildContext context) {
     final songModel = context.watch<SongModel>();
     final muted = AppPalette.mutedOf(context);
-    return PopupMenuButton<double>(
+    return PopupMenuButton<String>(
       tooltip: 'Más opciones',
       icon: Icon(Icons.more_vert, color: muted),
-      onSelected: songModel.setSpeed,
+      onSelected: (v) {
+        if (v == 'speed') SpeedSheet.show(context);
+        if (v == 'eq') EqualizerPage.open(context);
+      },
       itemBuilder: (_) => [
-        PopupMenuItem<double>(
-          enabled: false,
-          child: Text(
-            'Velocidad: ${_speedLabel(songModel.speed)}',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: muted),
-          ),
+        PopupMenuItem<String>(
+          value: 'speed',
+          child: Row(children: [
+            Icon(Icons.speed, size: 20, color: muted),
+            const SizedBox(width: 12),
+            Expanded(child: Text('Velocidad: ${speedLabel(songModel.speed)}')),
+          ]),
         ),
-        for (final v in SongModel.speeds)
-          PopupMenuItem<double>(
-            value: v,
-            child: Row(
-              children: [
-                Expanded(child: Text(v == 1.0 ? 'Normal (1.0×)' : _speedLabel(v))),
-                if (v == songModel.speed) Icon(Icons.check, size: 18, color: AppPalette.accentOnOf(context)),
-              ],
-            ),
+        if (songModel.equalizer != null)
+          PopupMenuItem<String>(
+            value: 'eq',
+            child: Row(children: [
+              Icon(Icons.equalizer, size: 20, color: muted),
+              const SizedBox(width: 12),
+              const Expanded(child: Text('Ecualizador')),
+            ]),
           ),
       ],
     );

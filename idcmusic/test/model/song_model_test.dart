@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
+import 'package:church_of_christ/player/audio/equalizer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Motor falso: registra llamadas y permite emitir instantáneas y errores.
@@ -49,6 +50,10 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf}) async =>
       calls.add('insertAt:$index:${song.songid}');
+  @override
+  Future<void> setCrossfade(int seconds) async => calls.add('crossfade:$seconds');
+  @override
+  EqualizerController? get equalizer => null;
   @override
   Future<void> dispose() async {
     await snaps.close();

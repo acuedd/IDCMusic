@@ -3,9 +3,11 @@ import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/changelog_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
+import 'package:church_of_christ/model/radio.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -166,12 +168,18 @@ class _MyAppState extends State<MyApp> {
         ChangeNotifierProvider<PlaylistsModel>(create: (_) => PlaylistsModel()..load()),
         ChangeNotifierProvider<HomeModel>(create: (_) => HomeModel()),
         ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()..load()),
+        ChangeNotifierProvider<SongNotesModel>(create: (_) => SongNotesModel()..load()),
         // Cada canción que empieza a sonar queda en el historial local. La
         // suscripción vive lo mismo que el SongModel (se cierra en su dispose).
         ChangeNotifierProvider<SongModel>(create: (context) {
           final history = context.read<HistoryModel>();
+          final home = context.read<HomeModel>();
           final model = SongModel(ready: widget.audioReady);
           model.songStarted.listen(history.record);
+          model.songListened.listen((e) => history.addListened(e.$1, e.$2));
+          // Radio local: al terminar la cola sigue con canciones parecidas.
+          model.radioSource = (last, exclude) => radioFor(last, home.catalog,
+              history: history.recent.take(30).map((s) => '${s.songid}'), exclude: exclude);
           return model;
         }),
         ChangeNotifierProvider<ChangelogModel>(create: (_) => ChangelogModel()),

@@ -6,6 +6,7 @@ import 'package:church_of_christ/provider/view_state_widget.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
+import 'package:church_of_christ/ui/widgets/song_list_controls.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
@@ -50,21 +51,28 @@ class _SongsAllCarouselState extends State<SongsAllCarousel>{
                     return ViewStateEmptyWidget(onPressed: () => model.initData());
                   }
 
-                  return SmartRefresher(
-                    controller: model.refreshController, 
-                    header: WaterDropHeader(),
-                    enablePullUp: true,
-                    onRefresh: ()async{
-                      await model.refresh();
-                      model.showErrorMessage(context);
-                    },
-                    child: ListView.builder(
-                      itemCount: mylist.length,
-                      itemBuilder: (context, index){
-                        Song data = mylist[index];
-                        return SongItem(song: data,songs: mylist,index: index);
-                      }
-                    ),
+                  return SongListFilter(
+                    screenKey: widget.recently ? 'songs_recent' : 'songs_all',
+                    songs: mylist,
+                    builder: (context, visible, controls) => Column(children: [
+                      controls,
+                      Expanded(
+                        child: SmartRefresher(
+                          controller: model.refreshController,
+                          header: WaterDropHeader(),
+                          enablePullUp: true,
+                          onRefresh: () async {
+                            await model.refresh();
+                            if (context.mounted) model.showErrorMessage(context);
+                          },
+                          child: ListView.builder(
+                            itemCount: visible.length,
+                            itemBuilder: (context, index) =>
+                                SongItem(song: visible[index], songs: visible, index: index),
+                          ),
+                        ),
+                      ),
+                    ]),
                   );
                 },
               ),
