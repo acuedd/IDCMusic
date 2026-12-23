@@ -1,9 +1,7 @@
-import 'dart:io';
-
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
-import 'package:church_of_christ/ui/page/tab/download_page.dart';
+import 'package:church_of_christ/ui/page/library/library_page.dart';
 import 'package:church_of_christ/ui/page/tab/favorite_page.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
@@ -24,9 +22,9 @@ class _TabNavigatorState extends State<Tabnavigator>{
   var _pageController = PageController();
   int _selectedIndex = 0;
 
-  List<Widget> pages = <Widget>[ 
+  final List<Widget> pages = const <Widget>[
     HomePage(),
-    MusicPage(),
+    LibraryPage(showBack: false),
     FavoritePage(),
     PlaylistsPage(),
     SettingsPage(),
@@ -34,15 +32,6 @@ class _TabNavigatorState extends State<Tabnavigator>{
 
   @override
   Widget build(BuildContext context) {
-    if(Platform.isIOS){
-      pages = <Widget>[ 
-        HomePage(),
-        FavoritePage(),
-        PlaylistsPage(),
-        SettingsPage(),
-      ];
-    }
-
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle( 
       statusBarColor: Colors.transparent, 
       statusBarBrightness: Theme.of(context).brightness == Brightness.dark 
@@ -93,16 +82,15 @@ class _TabNavigatorState extends State<Tabnavigator>{
           },
           items: <BottomNavigationBarItem>[
             BottomNavigationBarItem(
-              icon: Icon(Icons.music_note, size: 25.0),
-              activeIcon: Icon(Icons.music_note, size: 25.0, color: Colors.white),
-              label: "En línea",
+              icon: Icon(Icons.home_outlined, size: 25.0),
+              activeIcon: Icon(Icons.home, size: 25.0, color: Colors.white),
+              label: "Inicio",
             ),
-            if(!Platform.isIOS)
-              BottomNavigationBarItem(
-                icon: Icon(Icons.file_download, size: 25.0),
-                activeIcon: Icon(Icons.file_download, size: 25.0, color: Colors.white),
-                label: "Descargas",
-              ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.library_music_outlined, size: 25.0),
+              activeIcon: Icon(Icons.library_music, size: 25.0, color: Colors.white),
+              label: "Biblioteca",
+            ),
             BottomNavigationBarItem(
               icon: Icon(Icons.favorite, size: 25.0),
               activeIcon: Icon(Icons.favorite, size: 25.0, color: Colors.white),
