@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/service/backup_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -134,6 +135,42 @@ void main() {
       final u = PlaylistsModel.uniqueName(long, [long]);
       expect(u.length, PlaylistsModel.maxNameLength);
       expect(u, endsWith(' (2)'));
+    });
+  });
+
+  group('notas personales', () {
+    SongNote n(String id, int rating, int day) =>
+        SongNote(songId: id, rating: rating, key: 'Re', voice: 'Bajo', updatedAt: DateTime(2026, 12, day));
+
+    test('se exportan e importan', () {
+      final raw = BackupService.encode(favorites: [], playlists: [], notes: [n('1', 4, 2)]);
+      final data = BackupService.decode(raw);
+      final note = data.notes.single;
+      expect(note.songId, '1');
+      expect(note.rating, 4);
+      expect(note.key, 'Re');
+      expect(note.voice, 'Bajo');
+      expect(note.updatedAt, DateTime(2026, 12, 2));
+    });
+
+    test('un respaldo sin notas sigue siendo válido', () {
+      final data = BackupService.decode(jsonEncode({'app': 'acaplayer', 'version': 1, 'favorites': []}));
+      expect(data.notes, isEmpty);
+      expect(data.isEmpty, isTrue);
+    });
+
+    test('la fusión se queda con la nota más reciente por canción', () {
+      final incoming = BackupService.decode(
+          BackupService.encode(favorites: [], playlists: [], notes: [n('1', 5, 9), n('2', 1, 1)]));
+      final r = BackupService.merge(
+        favorites: [],
+        playlists: [],
+        notes: [n('1', 2, 5), n('2', 3, 5)],
+        incoming: incoming,
+      );
+      final byId = {for (final x in r.notes) x.songId: x.rating};
+      expect(byId, {'1': 5, '2': 3});
+      expect(r.importedNotes, 1);
     });
   });
 }

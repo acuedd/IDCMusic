@@ -7,6 +7,7 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
+import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
 import 'package:church_of_christ/ui/widgets/player_carousel.dart';
 import 'package:church_of_christ/ui/page/equalizer_page.dart';
@@ -269,6 +270,13 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                 songData: songModel,
                 downloadData: downloadModel,
                 nowPlay: widget.nowPlay,
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: SongNotesButton(song: song),
+                ),
               ),
               LyricsCard(song: song, future: _annotationsOf(song)),
             ],
