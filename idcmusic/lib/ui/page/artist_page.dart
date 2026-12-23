@@ -126,7 +126,7 @@ class _ArtistPageState extends State<ArtistPage>{
                         ),
                       ),
                   ),                  
-                  ArtistCarousel(input: widget.author.id,),
+                  ArtistCarousel(input: widget.author.id?.toString()),
                 ]
               ),
             ),

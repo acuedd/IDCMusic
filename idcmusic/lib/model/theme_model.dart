@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/ui/helper/theme_helper.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -18,11 +19,11 @@ class ThemeModel with ChangeNotifier {
   int _fontIndex;
 
   ThemeModel()
-      : _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? false,
+      : _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? true,
         _themeColor = Colors.primaries[
             (StorageManager.sharedPreferences.getInt(kThemeColorIndex) ?? 5)
                 .clamp(0, Colors.primaries.length - 1)],
-        _fontIndex = StorageManager.sharedPreferences.getInt(kFontIndex) ?? 0;
+        _fontIndex = StorageManager.sharedPreferences.getInt(kFontIndex) ?? 1;
 
   int get fontIndex => _fontIndex;
   bool get userDarkMode => _userDarkMode;
@@ -74,9 +75,13 @@ class ThemeModel with ChangeNotifier {
     final brightness = isDark ? Brightness.dark : Brightness.light;
 
     final themeColor = _themeColor;
-    final Color accentColor = isDark ? themeColor[600]! : _themeColor;
-    final scaffoldBackgroundColor = isDark ? const Color(0xFF373331) : Colors.white;
-    final onBackground = isDark ? Colors.white : Colors.black87;
+    // En oscuro, el azul por defecto usa la paleta sobria del mockup; un color
+    // elegido por el usuario se respeta.
+    final defaultBlue = Colors.primaries.indexOf(themeColor) == 5;
+    final Color accentColor = isDark ? (defaultBlue ? AppPalette.accent : themeColor[700]!) : _themeColor;
+    final scaffoldBackgroundColor = isDark ? AppPalette.bg : Colors.white;
+    final onBackground = isDark ? AppPalette.text : Colors.black87;
+    final accentOn = isDark ? (defaultBlue ? AppPalette.accentOn : themeColor[200]!) : _themeColor;
 
     final colorScheme = ColorScheme(
       brightness: brightness,
@@ -86,10 +91,11 @@ class ThemeModel with ChangeNotifier {
       onSecondary: Colors.white,
       error: Colors.red,
       onError: Colors.white,
-      surface: scaffoldBackgroundColor,
+      surface: isDark ? AppPalette.surface : scaffoldBackgroundColor,
       onSurface: onBackground,
       primaryContainer: themeColor,
-      secondaryContainer: themeColor,
+      secondaryContainer: isDark ? accentColor.withAlpha(72) : themeColor[100]!,
+      onSecondaryContainer: accentOn,
     );
 
     var themeData = ThemeData(
@@ -103,15 +109,60 @@ class ThemeModel with ChangeNotifier {
       cupertinoOverrideTheme: CupertinoThemeData(primaryColor: themeColor, brightness: brightness),
       appBarTheme: themeData.appBarTheme.copyWith(elevation: 0),
       splashColor: themeColor.withAlpha(50),
-      hintColor: themeData.hintColor.withAlpha(90),
       textTheme: themeData.textTheme.copyWith(
         titleMedium: themeData.textTheme.titleMedium?.copyWith(textBaseline: TextBaseline.alphabetic),
       ),
+      cardColor: isDark ? AppPalette.surface2 : Colors.grey.shade100,
+      dividerColor: isDark ? AppPalette.divider : Colors.grey.shade300,
+      hintColor: isDark ? AppPalette.muted : themeData.hintColor.withAlpha(90),
+      iconTheme: themeData.iconTheme.copyWith(color: isDark ? AppPalette.muted : null),
       chipTheme: themeData.chipTheme.copyWith(
         pressElevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        labelStyle: themeData.textTheme.bodySmall,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        labelStyle: themeData.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13, color: onBackground),
+        secondaryLabelStyle: themeData.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13, color: onBackground),
+        backgroundColor: Colors.transparent,
+        selectedColor: accentColor.withAlpha(isDark ? 115 : 50),
+        side: BorderSide(color: isDark ? AppPalette.outline : Colors.grey.shade400),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        showCheckmark: true,
+        checkmarkColor: accentOn,
       ),
+      tabBarTheme: themeData.tabBarTheme.copyWith(
+        labelColor: accentOn,
+        unselectedLabelColor: isDark ? AppPalette.muted : Colors.grey.shade600,
+        indicatorColor: accentOn,
+        dividerColor: isDark ? AppPalette.divider : Colors.grey.shade300,
+      ),
+      bottomAppBarTheme: themeData.bottomAppBarTheme.copyWith(
+        color: isDark ? AppPalette.mini : Colors.grey.shade100,
+        elevation: 0,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: accentColor,
+          foregroundColor: Colors.white,
+          textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          minimumSize: const Size(0, 40),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: accentOn,
+          side: BorderSide(color: isDark ? AppPalette.outline : accentColor),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: accentOn)),
+      sliderTheme: themeData.sliderTheme.copyWith(
+        activeTrackColor: accentOn,
+        thumbColor: accentOn,
+        inactiveTrackColor: isDark ? AppPalette.outline : null,
+        trackHeight: 3,
+      ),
+      progressIndicatorTheme: themeData.progressIndicatorTheme.copyWith(color: accentOn),
       inputDecorationTheme: ThemeHelper.inputDecorationTheme(themeData),
     );
 

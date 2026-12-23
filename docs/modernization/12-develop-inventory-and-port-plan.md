@@ -222,3 +222,26 @@ porcentaje; `DownloadModel` no expone progreso por canción.
 
 Evidencia en `evidence/develop/13-inicio-rediseno.png` … `19-tema-lista.png`.
 `fvm flutter analyze --no-pub`: 0 errores. `fvm flutter test`: 49 tests en verde.
+
+## 10. Estilo sobrio del mockup y reproductor (2026-12-23)
+
+- `lib/utils/palette.dart`: paleta del mockup (fondo `#121A26`, superficies `#18222F` /
+  `#202D3E`, acento `#005B96`, acento legible `#8FC1EA`, texto `#E7EDF5`, atenuado `#93A3B8`).
+  El tema oscuro la usa y pasa a ser el predeterminado, con Lato; el claro conserva sus colores
+  y el usuario puede volver a él desde General. Un color de tema elegido por el usuario se respeta.
+- Tema: chips con borde y radio 8, pestañas con indicador en acento claro, botones relleno /
+  tonal / contorno, slider y barra inferior con "píldora" en la pestaña activa.
+- Inicio sin las tarjetas de "Mix diario" (ruido visual; los mixes siguen derivándose en el
+  catálogo por si se quieren recuperar). Título "Acaplayer". Filas de canción de 48 px con
+  portada generada cuando no hay imagen.
+- Reproductor: los controles usaban el acento `#005B96` sobre el fondo navy y no se veían;
+  ahora usan el acento claro y gris atenuado.
+- Segundo plano: la notificación ya existía (just_audio_background). Se le añade el icono
+  monocromo `drawable/ic_stat_acaplayer`, color de marca, descripción del canal y portada de
+  respaldo con el logo de la app (`assets/icons/acamusic.png` copiado a documentos) cuando la
+  canción no trae imagen. Controles: pausa, detener, siguiente / anterior y barra de progreso.
+- Arreglos: "Lo más reciente" pintaba 5 filas aunque llegaran menos (RangeError al hacer
+  scroll); `AlbumsPage` y `ArtistPage` pasaban el id numérico a un `String?` y reventaban.
+
+Evidencia: `evidence/develop/20-oscuro-inicio.png` … `25-notificacion-segundo-plano.png`.
+Pendiente: el botón "Play" de la pantalla de álbum conserva el degradado azul antiguo.

@@ -6,7 +6,9 @@ import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
+import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:provider/provider.dart';
@@ -70,29 +72,32 @@ class SongItem extends StatelessWidget{
                       )
                     : Stack( 
                       children: <Widget>[
-                        Container( 
-                          height: 50.0,
-                          width: 50.0,
-                          child: ClipRRect( 
-                            borderRadius: BorderRadius.circular(12.0),
-                            child: Utils.image(song.pic, fit: BoxFit.cover)
-                          ),
+                        CoverArt(
+                          imageUrl: song.pic,
+                          label: song.name_collection ?? song.title ?? '',
+                          seed: song.name_collection ?? song.songid,
+                          size: 48,
+                          radius: 10,
                         ),                        
                       ],
                     ),
-                    SizedBox(width: 20.0,),           
+                    SizedBox(width: 14.0,),           
                     Expanded( 
                       child: Column( 
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text( 
                             song.title ?? '', 
-                            style: GetTextStyle.M(context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                           ), 
-                          SizedBox(height: 8.0,),
+                          SizedBox(height: 3.0,),
                           Text( 
                             song.author ?? '', 
-                            style: GetTextStyle.S(context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context)),
                           )
                         ],
                       ),

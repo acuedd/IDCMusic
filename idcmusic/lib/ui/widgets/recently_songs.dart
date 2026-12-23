@@ -49,7 +49,7 @@ class _RecentlySongsState extends State<RecentlySongs>{
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         scrollDirection: Axis.vertical,
-        itemCount: intLimitShowRecently,
+        itemCount: widget.songs.length < intLimitShowRecently ? widget.songs.length : intLimitShowRecently,
         itemBuilder: (BuildContext context, int index){
           Song data = widget.songs[index];
           return SongItem(song: data, songs: List<Song>.from(widget.songs),index: index);

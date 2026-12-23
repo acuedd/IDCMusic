@@ -7,6 +7,7 @@ import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -64,51 +65,73 @@ class _TabNavigatorState extends State<Tabnavigator>{
             );
           }),
       bottomNavigationBar: Container(
-        padding: EdgeInsets.all(5.0),
-        decoration: BoxDecoration( 
-          color: Theme.of(context).colorScheme.secondary, 
+        padding: const EdgeInsets.only(top: 6.0, bottom: 2.0),
+        decoration: BoxDecoration(
+          color: AppPalette.isDark(context) ? AppPalette.nav : Theme.of(context).colorScheme.secondary,
+          border: AppPalette.isDark(context) ? const Border(top: BorderSide(color: AppPalette.divider)) : null,
         ),
         child: BottomNavigationBar(
           type: BottomNavigationBarType.fixed,
           currentIndex: _selectedIndex,
           backgroundColor: Colors.transparent,
           elevation: 0,
-          selectedItemColor: Colors.white,
-          unselectedItemColor: Colors.white,
-          selectedLabelStyle: TextStyle(color: Colors.white),
-          unselectedLabelStyle: TextStyle(color: Colors.white),
+          selectedItemColor: AppPalette.isDark(context) ? AppPalette.text : Colors.white,
+          unselectedItemColor: AppPalette.isDark(context) ? AppPalette.muted : Colors.white70,
+          selectedFontSize: 12,
+          unselectedFontSize: 12,
           onTap: (int index){
             _pageController.jumpToPage(index);
           },
           items: <BottomNavigationBarItem>[
             BottomNavigationBarItem(
               icon: Icon(Icons.home_outlined, size: 25.0),
-              activeIcon: Icon(Icons.home, size: 25.0, color: Colors.white),
+              activeIcon: _Pill(Icons.home),
               label: "Inicio",
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.library_music_outlined, size: 25.0),
-              activeIcon: Icon(Icons.library_music, size: 25.0, color: Colors.white),
+              activeIcon: _Pill(Icons.library_music),
               label: "Biblioteca",
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.favorite, size: 25.0),
-              activeIcon: Icon(Icons.favorite, size: 25.0, color: Colors.white),
+              activeIcon: _Pill(Icons.favorite),
               label: "Favoritas",
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.queue_music, size: 25.0),
-              activeIcon: Icon(Icons.queue_music, size: 25.0, color: Colors.white),
+              activeIcon: _Pill(Icons.queue_music),
               label: "Listas",
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.settings, size: 25.0),
-              activeIcon: Icon(Icons.settings, size: 25.0, color: Colors.white),
+              activeIcon: _Pill(Icons.settings),
               label: "General",
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Icono activo con "píldora" de acento, como en el mockup.
+class _Pill extends StatelessWidget {
+  final IconData icon;
+  const _Pill(this.icon);
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppPalette.isDark(context);
+    return Container(
+      width: 56,
+      height: 30,
+      margin: const EdgeInsets.only(bottom: 2),
+      decoration: BoxDecoration(
+        color: dark ? AppPalette.accent.withAlpha(115) : Colors.white.withAlpha(60),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Icon(icon, size: 22, color: dark ? AppPalette.text : Colors.white),
     );
   }
 }

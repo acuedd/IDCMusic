@@ -9,6 +9,10 @@ import 'package:rxdart/rxdart.dart';
 /// Implementación del motor sobre just_audio + just_audio_background
 /// (notificación, controles de pantalla de bloqueo y audio en segundo plano).
 class JustAudioEngine implements AudioEngine {
+  /// Portada que usan la notificación y la pantalla de bloqueo cuando la
+  /// canción no trae imagen (la fija `main` con el logo de la app).
+  static Uri? fallbackArtUri;
+
   final AudioPlayer _player;
   final Future<void> _ready;
   final _errors = StreamController<String>.broadcast();
@@ -109,7 +113,7 @@ class JustAudioEngine implements AudioEngine {
       title: s.title ?? '',
       artist: s.author,
       album: s.name_collection?.toString(),
-      artUri: (s.pic ?? '').isNotEmpty ? Uri.tryParse(s.pic!) : null,
+      artUri: (s.pic ?? '').isNotEmpty ? Uri.tryParse(s.pic!) : fallbackArtUri,
     );
     final local = localPathOf?.call(s);
     if (local != null) return AudioSource.file(local, tag: tag);
