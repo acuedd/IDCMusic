@@ -135,70 +135,92 @@ void main() {
     expect(model.error, contains('Google Play'));
   });
 
-  group('recordatorio de Inicio', () {
+  group('recordatorio de Inicio (días de uso)', () {
     final t0 = DateTime(2026, 1, 1, 12);
     late DateTime now;
 
-    Future<SupportModel> fresh({bool resetPrefs = true}) async {
-      if (resetPrefs) {
-        // El setUp del archivo ya creó un modelo con el reloj real; aquí el
-        // ancla debe fijarla este modelo con `now`.
-        SharedPreferences.setMockInitialValues({});
-        StorageManager.sharedPreferences = await SharedPreferences.getInstance();
-      }
+    Future<SupportModel> fresh({Map<String, Object> prefs = const {}}) async {
+      // El setUp del archivo ya creó un modelo con el reloj real; aquí el
+      // conteo de días lo lleva este modelo con `now`.
+      SharedPreferences.setMockInitialValues(Map.of(prefs));
+      StorageManager.sharedPreferences = await SharedPreferences.getInstance();
       final m = SupportModel(store: FakeCoffeeStore(), now: () => now);
       await m.load();
       return m;
     }
 
-    test('el primer arranque fija el ancla y no avisa hasta pasados 30 días', () async {
+    /// Simula abrir la app otro día: avanza el reloj y registra el uso.
+    Future<void> useOn(SupportModel m, DateTime day) async {
+      now = day;
+      await m.recordUsage();
+    }
+
+    test('el arranque cuenta un día; abrir varias veces el mismo día no suma', () async {
       now = t0;
       final m = await fresh();
-      expect(m.shouldRemind, isFalse);
-      expect(StorageManager.sharedPreferences.getInt(SupportModel.kReminderAnchor), t0.millisecondsSinceEpoch);
+      expect(m.usageDays, 1);
+      await m.recordUsage();
+      await useOn(m, t0.add(const Duration(hours: 5)));
+      expect(m.usageDays, 1);
+      await useOn(m, t0.add(const Duration(days: 1)));
+      expect(m.usageDays, 2);
+      m.dispose();
+    });
 
-      now = t0.add(const Duration(days: 29));
+    test('avisa al llegar a 30 días distintos de uso, aunque pasen meses', () async {
+      now = t0;
+      final m = await fresh();
+      // Se usa un día sí y otro no: 29 días de uso en ~2 meses, sin aviso.
+      for (var i = 1; i < 29; i++) {
+        await useOn(m, t0.add(Duration(days: 2 * i)));
+      }
+      expect(m.usageDays, 29);
       expect(m.shouldRemind, isFalse);
-      now = t0.add(const Duration(days: 30));
+      await useOn(m, t0.add(const Duration(days: 58)));
+      expect(m.usageDays, 30);
       expect(m.shouldRemind, isTrue);
       m.dispose();
     });
 
-    test('«Ahora no» lo pospone otros 30 días', () async {
+    test('«Ahora no» reinicia el conteo y vuelve tras otros 30 días de uso', () async {
       now = t0;
-      final m = await fresh();
-      now = t0.add(const Duration(days: 40));
+      final m = await fresh(prefs: {SupportModel.kUsageDays: 40, SupportModel.kLastUsageDay: 0});
       expect(m.shouldRemind, isTrue);
       await m.snoozeReminder();
+      expect(m.usageDays, 0);
       expect(m.shouldRemind, isFalse);
-      now = t0.add(const Duration(days: 69));
+      for (var i = 1; i <= 29; i++) {
+        await useOn(m, t0.add(Duration(days: i)));
+      }
       expect(m.shouldRemind, isFalse);
-      now = t0.add(const Duration(days: 70));
+      await useOn(m, t0.add(const Duration(days: 30)));
       expect(m.shouldRemind, isTrue);
       m.dispose();
     });
 
-    test('invitar un café cuenta como ancla', () async {
+    test('invitar un café también reinicia el conteo', () async {
       now = t0;
-      SharedPreferences.setMockInitialValues({
-        SupportModel.kReminderAnchor: t0.millisecondsSinceEpoch,
-        SupportModel.kLastCoffeeAt: t0.add(const Duration(days: 20)).millisecondsSinceEpoch,
-      });
+      final store = FakeCoffeeStore();
+      SharedPreferences.setMockInitialValues({SupportModel.kUsageDays: 35, SupportModel.kLastUsageDay: 0});
       StorageManager.sharedPreferences = await SharedPreferences.getInstance();
-      final m = await fresh(resetPrefs: false);
-      now = t0.add(const Duration(days: 35));
-      expect(m.shouldRemind, isFalse);
-      now = t0.add(const Duration(days: 50));
+      final m = SupportModel(store: store, now: () => now);
+      await m.load();
       expect(m.shouldRemind, isTrue);
+      await m.buy(m.byId('cafe_1')!);
+      store.emit(CoffeeEventKind.purchased, 'cafe_1');
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(m.usageDays, 0);
+      expect(m.shouldRemind, isFalse);
       m.dispose();
     });
 
     test('sin Google Play nunca avisa', () async {
       now = t0;
-      final s = FakeCoffeeStore()..available = false;
-      final m = SupportModel(store: s, now: () => now);
+      SharedPreferences.setMockInitialValues({SupportModel.kUsageDays: 90});
+      StorageManager.sharedPreferences = await SharedPreferences.getInstance();
+      final m = SupportModel(store: FakeCoffeeStore()..available = false, now: () => now);
       await m.load();
-      now = t0.add(const Duration(days: 90));
       expect(m.shouldRemind, isFalse);
       m.dispose();
     });

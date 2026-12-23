@@ -4,7 +4,7 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Fila discreta en Inicio, cada ~30 días, que invita a colaborar con un café.
+/// Fila discreta en Inicio, cada ~30 días de uso, que invita a colaborar con un café.
 /// Se pinta como el aviso de «sin conexión»: nunca interrumpe la música.
 class SupportReminder extends StatelessWidget {
   const SupportReminder({super.key});

@@ -12,10 +12,11 @@ enum SupportStatus { loading, ready, unavailable }
 class SupportModel with ChangeNotifier {
   static const kCoffeeCount = 'kSupportCoffeeCount';
   static const kLastCoffeeAt = 'kSupportLastCoffeeAt';
-  static const kReminderAnchor = 'kSupportReminderAnchor';
+  static const kUsageDays = 'kSupportUsageDays';
+  static const kLastUsageDay = 'kSupportLastUsageDay';
 
-  /// Cada cuánto vuelve a aparecer el recordatorio discreto de Inicio.
-  static const reminderEvery = Duration(days: 30);
+  /// Días distintos de uso entre un recordatorio de Inicio y el siguiente.
+  static const reminderEveryUsageDays = 30;
 
   /// Id del producto en Play Console → tazas que representa.
   static const products = <String, int>{'cafe_1': 1, 'cafe_3': 3, 'cafe_5': 5};
@@ -32,6 +33,7 @@ class SupportModel with ChangeNotifier {
   bool _purchasing = false;
   String? _error;
   int _coffees;
+  bool _disposed = false;
 
   /// Último café confirmado (tazas); la hoja lo consume para abrir las gracias.
   final ValueNotifier<int?> thanks = ValueNotifier<int?>(null);
@@ -41,11 +43,7 @@ class SupportModel with ChangeNotifier {
         _now = now ?? DateTime.now,
         _coffees = StorageManager.sharedPreferences.getInt(kCoffeeCount) ?? 0 {
     _sub = _store.events.listen(_onEvent);
-    // El primer arranque fija el ancla: el recordatorio espera 30 días desde
-    // que se instaló, no aparece el primer día.
-    if (StorageManager.sharedPreferences.getInt(kReminderAnchor) == null) {
-      StorageManager.sharedPreferences.setInt(kReminderAnchor, _now().millisecondsSinceEpoch);
-    }
+    recordUsage();
   }
 
   SupportStatus get status => _status;
@@ -63,23 +61,31 @@ class SupportModel with ChangeNotifier {
 
   bool get isAvailable => _status == SupportStatus.ready && _items.isNotEmpty;
 
-  /// Fecha desde la que cuentan los 30 días: lo último entre instalar,
-  /// cerrar el recordatorio o invitar un café.
-  DateTime get _reminderAnchor {
-    final ms = StorageManager.sharedPreferences.getInt(kReminderAnchor);
-    var anchor = ms == null ? _now() : DateTime.fromMillisecondsSinceEpoch(ms);
-    final coffee = lastCoffeeAt;
-    if (coffee != null && coffee.isAfter(anchor)) anchor = coffee;
-    return anchor;
+  /// Días distintos en que se abrió la app desde el último recordatorio
+  /// (o café). Se cuenta al arrancar y cuando Inicio se monta.
+  int get usageDays => StorageManager.sharedPreferences.getInt(kUsageDays) ?? 0;
+
+  /// Día de hoy como número (días desde 1970, en hora local).
+  int _dayOf(DateTime t) => DateTime(t.year, t.month, t.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+
+  /// Apunta hoy como día de uso si aún no estaba contado.
+  Future<void> recordUsage() async {
+    final today = _dayOf(_now());
+    if (StorageManager.sharedPreferences.getInt(kLastUsageDay) == today) return;
+    await Future.wait([
+      StorageManager.sharedPreferences.setInt(kLastUsageDay, today),
+      StorageManager.sharedPreferences.setInt(kUsageDays, usageDays + 1),
+    ]);
+    if (!_disposed) notifyListeners();
   }
 
-  /// Si toca mostrar el aviso discreto de Inicio: hay tienda y pasaron 30 días
-  /// desde el ancla. Nunca interrumpe nada; Inicio solo lo pinta como una fila.
-  bool get shouldRemind => isAvailable && !_now().difference(_reminderAnchor).isNegative && _now().difference(_reminderAnchor) >= reminderEvery;
+  /// Si toca mostrar el aviso discreto de Inicio: hay tienda y se usó la app
+  /// 30 días distintos desde el último aviso o café. Nunca interrumpe nada.
+  bool get shouldRemind => isAvailable && usageDays >= reminderEveryUsageDays;
 
-  /// «Ahora no» en el recordatorio (o abrir la hoja desde él): vuelve en 30 días.
+  /// «Ahora no» en el recordatorio (o abrir la hoja desde él): otros 30 días de uso.
   Future<void> snoozeReminder() async {
-    await StorageManager.sharedPreferences.setInt(kReminderAnchor, _now().millisecondsSinceEpoch);
+    await StorageManager.sharedPreferences.setInt(kUsageDays, 0);
     notifyListeners();
   }
 
@@ -142,6 +148,7 @@ class SupportModel with ChangeNotifier {
         await Future.wait([
           StorageManager.sharedPreferences.setInt(kCoffeeCount, _coffees),
           StorageManager.sharedPreferences.setInt(kLastCoffeeAt, _now().millisecondsSinceEpoch),
+          StorageManager.sharedPreferences.setInt(kUsageDays, 0),
         ]);
         thanks.value = cups;
       case CoffeeEventKind.canceled:
@@ -158,6 +165,7 @@ class SupportModel with ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _sub?.cancel();
     _store.dispose();
     thanks.dispose();

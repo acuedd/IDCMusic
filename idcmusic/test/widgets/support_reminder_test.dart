@@ -9,10 +9,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../model/support_model_test.dart' show FakeCoffeeStore;
 
 void main() {
-  testWidgets('aparece pasados 30 días, Colaborar abre la hoja y la cierra, Ahora no la oculta', (tester) async {
+  testWidgets('aparece a los 30 días de uso, Colaborar abre la hoja y la cierra, Ahora no la oculta', (tester) async {
     final t0 = DateTime(2026, 1, 1);
     var now = t0;
-    SharedPreferences.setMockInitialValues({SupportModel.kReminderAnchor: t0.millisecondsSinceEpoch});
+    // 29 días de uso ya contados, el último ayer: hoy será el día 30.
+    SharedPreferences.setMockInitialValues({SupportModel.kUsageDays: 29, SupportModel.kLastUsageDay: 0});
     StorageManager.sharedPreferences = await SharedPreferences.getInstance();
     final model = SupportModel(store: FakeCoffeeStore(), now: () => now);
     addTearDown(model.dispose);
@@ -36,11 +37,7 @@ void main() {
         );
 
     await tester.pumpWidget(host());
-    expect(find.byType(SupportReminder), findsNothing);
-
-    now = t0.add(const Duration(days: 31));
-    model.notifyListeners();
-    await tester.pump();
+    expect(model.usageDays, 30);
     expect(find.byType(SupportReminder), findsOneWidget);
     expect(find.textContaining('Un café ayuda'), findsOneWidget);
 
@@ -51,9 +48,11 @@ void main() {
     await tester.tap(find.text('Ahora no'));
     await tester.pumpAndSettle();
 
-    // Otro mes después vuelve, y la X la quita.
-    now = now.add(const Duration(days: 31));
-    model.notifyListeners();
+    // Treinta días de uso después vuelve, y la X la quita.
+    for (var i = 1; i <= 30; i++) {
+      now = t0.add(Duration(days: i));
+      await model.recordUsage();
+    }
     await tester.pump();
     expect(find.byType(SupportReminder), findsOneWidget);
     await tester.tap(find.byTooltip('Ahora no'));

@@ -6,6 +6,7 @@ import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
 import 'package:church_of_christ/service/base_repository.dart';
 import 'package:church_of_christ/ui/page/album_page.dart';
@@ -54,6 +55,8 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<HomeModel>().ensureLoaded();
+      // Cuenta el día de uso para el recordatorio de apoyo (ver SupportModel).
+      if (mounted) context.read<SupportModel?>()?.recordUsage();
     });
     Future.delayed(Duration.zero, _checkVersion);
   }
