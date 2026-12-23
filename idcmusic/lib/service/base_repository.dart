@@ -104,12 +104,6 @@ class BaseRepository {
     return _asMap(await conn.connect("collections", params));
   }  
 
-  static Future<Map<dynamic, dynamic>> fetchChangelog() async{
-    final conn = Connection();
-    final response = await conn.fetchData(Url.changelog);
-    return {"valido": 1, "data": response};
-  }
-
   static Future<Map<dynamic, dynamic>> getLastVersionApp(String os, String appname, {String? version}) async {
     final conn = Connection();
     final params = <String, dynamic>{};

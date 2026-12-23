@@ -68,11 +68,15 @@ flutter_launcher_icons:
   image_path: "assets/icons/acamusic.png"
 
 flutter_native_splash:
-  color: "#17151A"
-  image: assets/icons/acamusic.png
+  color: "#FBF7F0"
+  image: assets/icons/splash/emblema_claro.png
+  color_dark: "#17151A"
+  image_dark: assets/icons/splash/emblema_oscuro.png
   android_12:
-    color: "#17151A"
-    image: assets/icons/splash_android12.png
+    color: "#FBF7F0"
+    image: assets/icons/splash/android12_claro.png
+    color_dark: "#17151A"
+    image_dark: assets/icons/splash/android12_oscuro.png
   ios: true
   android: true
   web: false
@@ -93,4 +97,6 @@ flutter:
 
   assets:
     - assets/icons/
+    - assets/icons/splash/
     - assets/images/
+    - CHANGELOG.md
