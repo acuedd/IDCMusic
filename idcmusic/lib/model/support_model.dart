@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/service/coffee_store.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 enum SupportStatus { loading, ready, unavailable }
 
 /// «Invítame un café»: productos consumibles de Google Play, estado de la
 /// compra en curso y el recuento de cafés recibidos (para la insignia de
 /// Colaborador en Información). Nada de esto desbloquea funciones.
-class SupportModel with ChangeNotifier {
+class SupportModel with ChangeNotifier, WidgetsBindingObserver {
   static const kCoffeeCount = 'kSupportCoffeeCount';
   static const kLastCoffeeAt = 'kSupportLastCoffeeAt';
   static const kUsageDays = 'kSupportUsageDays';
@@ -43,7 +43,15 @@ class SupportModel with ChangeNotifier {
         _now = now ?? DateTime.now,
         _coffees = StorageManager.sharedPreferences.getInt(kCoffeeCount) ?? 0 {
     _sub = _store.events.listen(_onEvent);
+    WidgetsBinding.instance.addObserver(this);
     recordUsage();
+  }
+
+  /// Al volver del segundo plano también cuenta el día: la app puede quedar
+  /// abierta varios días sin arrancar de nuevo.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) recordUsage();
   }
 
   SupportStatus get status => _status;
@@ -62,7 +70,8 @@ class SupportModel with ChangeNotifier {
   bool get isAvailable => _status == SupportStatus.ready && _items.isNotEmpty;
 
   /// Días distintos en que se abrió la app desde el último recordatorio
-  /// (o café). Se cuenta al arrancar y cuando Inicio se monta.
+  /// (o café). Se cuenta al arrancar, al volver del segundo plano y cuando
+  /// Inicio se monta.
   int get usageDays => StorageManager.sharedPreferences.getInt(kUsageDays) ?? 0;
 
   /// Día de hoy como número (días desde 1970, en hora local).
@@ -166,6 +175,7 @@ class SupportModel with ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
     _store.dispose();
     thanks.dispose();

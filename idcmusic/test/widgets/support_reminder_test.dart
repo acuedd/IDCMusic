@@ -48,12 +48,14 @@ void main() {
     await tester.tap(find.text('Ahora no'));
     await tester.pumpAndSettle();
 
-    // Treinta días de uso después vuelve, y la X la quita.
+    // Treinta días de uso después vuelve, y la X la quita. Los días se
+    // cuentan al volver del segundo plano, sin reiniciar la app.
     for (var i = 1; i <= 30; i++) {
       now = t0.add(Duration(days: i));
-      await model.recordUsage();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
     }
-    await tester.pump();
+    expect(model.usageDays, 30);
     expect(find.byType(SupportReminder), findsOneWidget);
     await tester.tap(find.byTooltip('Ahora no'));
     await tester.pumpAndSettle();

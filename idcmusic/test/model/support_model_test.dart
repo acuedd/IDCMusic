@@ -48,6 +48,9 @@ class FakeCoffeeStore implements CoffeeStore {
 }
 
 void main() {
+  // SupportModel observa el ciclo de vida de la app (WidgetsBinding).
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late FakeCoffeeStore store;
   late SupportModel model;
 
