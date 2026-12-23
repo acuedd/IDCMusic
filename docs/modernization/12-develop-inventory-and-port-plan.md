@@ -153,3 +153,22 @@ Evidencia en `evidence/develop/05..08`: aviso rojo con "Saltar" al fallar la pis
 automático a la siguiente, primera pista con Anterior en gris, última pista con Siguiente en
 gris. La canción descargada siguió sonando desde el archivo local (0 GET al mock) y
 `dumpsys media_session` muestra la sesión con título, autor y álbum.
+
+## 7. Fase 2 realizada (2026-12-23)
+
+- **Listas locales** como `PlaylistsModel` (`lib/model/playlists_model.dart`), `ChangeNotifier`
+  con provider como el resto de develop; misma clave `playlists_v1` y mismo JSON que el
+  `PlaylistsCubit` de la rama vieja (acepta además canciones guardadas en el formato del
+  backend). Operaciones: crear, renombrar, eliminar, agregar una o varias sin duplicar,
+  quitar, reordenar. 8 tests en `test/model/playlists_model_test.dart`.
+- **UI**: pestaña **Listas** en la barra inferior (5 destinos en Android, 4 en iOS, donde
+  Descargas no se muestra), detalle de lista con Reproducir / Aleatorio / Agregar, reordenar
+  arrastrando y quitar deslizando con "Deshacer"; hoja "Agregar a lista" al mantener
+  presionada cualquier canción y desde el botón nuevo del reproductor; selector de canciones
+  del catálogo con búsqueda local y selección múltiple. `AppBarCarrousel` gana un `trailing`
+  opcional para el menú de la lista.
+- **Tema**: no se porta `ThemeCubit`; develop ya tiene `ThemeModel` (provider) con el mismo
+  alcance (claro/oscuro, acento, fuente).
+
+Evidencia en `evidence/develop/09..12`: hoja de agregar, pestaña Listas, detalle tras agregar
+dos canciones desde el selector, reproducción desde la lista.
