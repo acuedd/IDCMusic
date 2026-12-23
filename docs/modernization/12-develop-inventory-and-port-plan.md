@@ -384,3 +384,18 @@ Decisión del usuario: propuesta A. `AppPalette` deja el navy genérico y toma c
 - Tests: 100 en verde (`local_songs_model_test` con selector inyectado).
 - Evidencia: `56-locales-vacio.png`, `57-locales-lista.png`, `58-reproductor-local.png`,
   `59-ajustes-locales.png`.
+
+## 18. Información y Novedades (2026-12-24)
+
+- **Información de la app** con el lenguaje de Ajustes: cabecera con logo, nombre, lema y chip de
+  versión (toca para ver Novedades); grupos LA APP (Novedades, Disclaimer, Calificar), AUTOR (más
+  apps, Telegram, Instagram) y AGRADECIMIENTOS. Los textos largos ya no abren diálogos: se
+  despliegan dentro de la fila con animación. Se corrigió "asociadosy" en el disclaimer.
+- **Novedades**: el Markdown del `CHANGELOG.md` se muestra en una tarjeta con la tipografía del
+  tema y los encabezados de versión en el acento; estado vacío "Sin novedades registradas".
+- `SettingsGroup` y `LeadIcon` pasan a `lib/ui/widgets/settings_group.dart`, compartidos por
+  Ajustes e Información. Fuera `header_text.dart` y `list_cell.dart` (sin usos).
+- Pendiente de contenido (no de código): el `CHANGELOG.md` remoto sigue en inglés y termina en
+  3.4.1 (2021); la app va en 3.6.0. Conviene actualizarlo en `main` con las rondas de este plan.
+- Evidencia: `60-informacion.png`, `61-informacion-disclaimer.png`, `62-novedades.png`,
+  `63-informacion-claro.png`.
