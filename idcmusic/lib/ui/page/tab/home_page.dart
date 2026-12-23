@@ -20,6 +20,7 @@ import 'package:church_of_christ/ui/widgets/dialog_presentation.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/recently_songs.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
+import 'package:church_of_christ/ui/widgets/support_reminder.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -221,6 +222,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
         padding: const EdgeInsets.only(bottom: 16),
         children: <Widget>[
           if (home.offline) _OfflineBanner(home: home),
+          if (!Platform.isIOS && SupportReminder.due(context)) const SupportReminder(),
           const SizedBox(height: 8),
           _QuickAccess(catalog: catalog),
           if (themes.isNotEmpty) ...[

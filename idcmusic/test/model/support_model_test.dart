@@ -135,6 +135,75 @@ void main() {
     expect(model.error, contains('Google Play'));
   });
 
+  group('recordatorio de Inicio', () {
+    final t0 = DateTime(2026, 1, 1, 12);
+    late DateTime now;
+
+    Future<SupportModel> fresh({bool resetPrefs = true}) async {
+      if (resetPrefs) {
+        // El setUp del archivo ya creó un modelo con el reloj real; aquí el
+        // ancla debe fijarla este modelo con `now`.
+        SharedPreferences.setMockInitialValues({});
+        StorageManager.sharedPreferences = await SharedPreferences.getInstance();
+      }
+      final m = SupportModel(store: FakeCoffeeStore(), now: () => now);
+      await m.load();
+      return m;
+    }
+
+    test('el primer arranque fija el ancla y no avisa hasta pasados 30 días', () async {
+      now = t0;
+      final m = await fresh();
+      expect(m.shouldRemind, isFalse);
+      expect(StorageManager.sharedPreferences.getInt(SupportModel.kReminderAnchor), t0.millisecondsSinceEpoch);
+
+      now = t0.add(const Duration(days: 29));
+      expect(m.shouldRemind, isFalse);
+      now = t0.add(const Duration(days: 30));
+      expect(m.shouldRemind, isTrue);
+      m.dispose();
+    });
+
+    test('«Ahora no» lo pospone otros 30 días', () async {
+      now = t0;
+      final m = await fresh();
+      now = t0.add(const Duration(days: 40));
+      expect(m.shouldRemind, isTrue);
+      await m.snoozeReminder();
+      expect(m.shouldRemind, isFalse);
+      now = t0.add(const Duration(days: 69));
+      expect(m.shouldRemind, isFalse);
+      now = t0.add(const Duration(days: 70));
+      expect(m.shouldRemind, isTrue);
+      m.dispose();
+    });
+
+    test('invitar un café cuenta como ancla', () async {
+      now = t0;
+      SharedPreferences.setMockInitialValues({
+        SupportModel.kReminderAnchor: t0.millisecondsSinceEpoch,
+        SupportModel.kLastCoffeeAt: t0.add(const Duration(days: 20)).millisecondsSinceEpoch,
+      });
+      StorageManager.sharedPreferences = await SharedPreferences.getInstance();
+      final m = await fresh(resetPrefs: false);
+      now = t0.add(const Duration(days: 35));
+      expect(m.shouldRemind, isFalse);
+      now = t0.add(const Duration(days: 50));
+      expect(m.shouldRemind, isTrue);
+      m.dispose();
+    });
+
+    test('sin Google Play nunca avisa', () async {
+      now = t0;
+      final s = FakeCoffeeStore()..available = false;
+      final m = SupportModel(store: s, now: () => now);
+      await m.load();
+      now = t0.add(const Duration(days: 90));
+      expect(m.shouldRemind, isFalse);
+      m.dispose();
+    });
+  });
+
   test('el recuento de cafés se lee de preferencias al arrancar', () async {
     SharedPreferences.setMockInitialValues({SupportModel.kCoffeeCount: 4});
     StorageManager.sharedPreferences = await SharedPreferences.getInstance();

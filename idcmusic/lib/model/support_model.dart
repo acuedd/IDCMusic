@@ -12,6 +12,10 @@ enum SupportStatus { loading, ready, unavailable }
 class SupportModel with ChangeNotifier {
   static const kCoffeeCount = 'kSupportCoffeeCount';
   static const kLastCoffeeAt = 'kSupportLastCoffeeAt';
+  static const kReminderAnchor = 'kSupportReminderAnchor';
+
+  /// Cada cuánto vuelve a aparecer el recordatorio discreto de Inicio.
+  static const reminderEvery = Duration(days: 30);
 
   /// Id del producto en Play Console → tazas que representa.
   static const products = <String, int>{'cafe_1': 1, 'cafe_3': 3, 'cafe_5': 5};
@@ -20,6 +24,7 @@ class SupportModel with ChangeNotifier {
   static const defaultProductId = 'cafe_3';
 
   final CoffeeStore _store;
+  final DateTime Function() _now;
   StreamSubscription<CoffeeEvent>? _sub;
 
   SupportStatus _status = SupportStatus.loading;
@@ -31,10 +36,16 @@ class SupportModel with ChangeNotifier {
   /// Último café confirmado (tazas); la hoja lo consume para abrir las gracias.
   final ValueNotifier<int?> thanks = ValueNotifier<int?>(null);
 
-  SupportModel({CoffeeStore? store})
+  SupportModel({CoffeeStore? store, DateTime Function()? now})
       : _store = store ?? PlayCoffeeStore(),
+        _now = now ?? DateTime.now,
         _coffees = StorageManager.sharedPreferences.getInt(kCoffeeCount) ?? 0 {
     _sub = _store.events.listen(_onEvent);
+    // El primer arranque fija el ancla: el recordatorio espera 30 días desde
+    // que se instaló, no aparece el primer día.
+    if (StorageManager.sharedPreferences.getInt(kReminderAnchor) == null) {
+      StorageManager.sharedPreferences.setInt(kReminderAnchor, _now().millisecondsSinceEpoch);
+    }
   }
 
   SupportStatus get status => _status;
@@ -51,6 +62,26 @@ class SupportModel with ChangeNotifier {
   }
 
   bool get isAvailable => _status == SupportStatus.ready && _items.isNotEmpty;
+
+  /// Fecha desde la que cuentan los 30 días: lo último entre instalar,
+  /// cerrar el recordatorio o invitar un café.
+  DateTime get _reminderAnchor {
+    final ms = StorageManager.sharedPreferences.getInt(kReminderAnchor);
+    var anchor = ms == null ? _now() : DateTime.fromMillisecondsSinceEpoch(ms);
+    final coffee = lastCoffeeAt;
+    if (coffee != null && coffee.isAfter(anchor)) anchor = coffee;
+    return anchor;
+  }
+
+  /// Si toca mostrar el aviso discreto de Inicio: hay tienda y pasaron 30 días
+  /// desde el ancla. Nunca interrumpe nada; Inicio solo lo pinta como una fila.
+  bool get shouldRemind => isAvailable && !_now().difference(_reminderAnchor).isNegative && _now().difference(_reminderAnchor) >= reminderEvery;
+
+  /// «Ahora no» en el recordatorio (o abrir la hoja desde él): vuelve en 30 días.
+  Future<void> snoozeReminder() async {
+    await StorageManager.sharedPreferences.setInt(kReminderAnchor, _now().millisecondsSinceEpoch);
+    notifyListeners();
+  }
 
   /// El café más barato, para «Desde Q 8» en la tarjeta de Ajustes.
   CoffeeProduct? get cheapest => _items.isEmpty ? null : _items.first;
@@ -110,7 +141,7 @@ class SupportModel with ChangeNotifier {
         _coffees += cups;
         await Future.wait([
           StorageManager.sharedPreferences.setInt(kCoffeeCount, _coffees),
-          StorageManager.sharedPreferences.setInt(kLastCoffeeAt, DateTime.now().millisecondsSinceEpoch),
+          StorageManager.sharedPreferences.setInt(kLastCoffeeAt, _now().millisecondsSinceEpoch),
         ]);
         thanks.value = cups;
       case CoffeeEventKind.canceled:
