@@ -6,7 +6,7 @@ import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
-import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
+import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -36,7 +36,7 @@ class SongItem extends StatelessWidget{
         children: <Widget>[          
           Expanded(
             child: InkWell( 
-              onLongPress: () => AddToPlaylistSheet.show(context, song),
+              onLongPress: () => SongActionsSheet.show(context, song, songs: songs, index: index),
               onTap: (){
                 if(null != song.url){
                   SongModel songModel = Provider.of<SongModel>(context, listen: false);
@@ -110,6 +110,7 @@ class SongItem extends StatelessWidget{
           ),
                  
           IconButton(
+            tooltip: favoriteModel.isCollect(song) ? 'Quitar de favoritas' : 'Agregar a favoritas',
             onPressed: () => favoriteModel.collect(song),
             icon: song.url == null
                   ? Icon(
@@ -139,6 +140,7 @@ class SongItem extends StatelessWidget{
             )
           else if(!Platform.isIOS)
             IconButton(
+              tooltip: downloadModel.isDownload(song) ? 'Descargada' : 'Descargar',
               onPressed: () async{
                 await downloadWithFeedback(context, downloadModel, song);
               }, 

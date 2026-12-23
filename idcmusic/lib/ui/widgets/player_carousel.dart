@@ -1,11 +1,12 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
-import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
@@ -38,6 +39,35 @@ class Player extends StatefulWidget {
 class PlayerState extends State<Player> {
   SongModel get _songData => widget.songData;
   Duration? _dragPosition;
+
+  // Mantener pulsado anterior/siguiente: avance o retroceso rápido.
+  static const _seekStep = Duration(seconds: 5);
+  static const _seekEvery = Duration(milliseconds: 250);
+  Timer? _seekTimer;
+
+  void _startSeeking(int direction) {
+    final total = _songData.duration;
+    if (total == null || total == Duration.zero) return;
+    Haptics.select();
+    _seekTimer?.cancel();
+    _seekTimer = Timer.periodic(_seekEvery, (_) {
+      final next = _songData.position + _seekStep * direction;
+      final clamped =
+          next < Duration.zero ? Duration.zero : (next > total ? total : next);
+      _songData.seek(clamped);
+    });
+  }
+
+  void _stopSeeking() {
+    _seekTimer?.cancel();
+    _seekTimer = null;
+  }
+
+  @override
+  void dispose() {
+    _stopSeeking();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -83,9 +113,11 @@ class PlayerState extends State<Player> {
       stream: _songData.snapshots,
       builder: (context, snap) {
         final duration = snap.data?.duration ?? _songData.duration;
-        final position = _dragPosition ?? snap.data?.position ?? _songData.position;
+        final position =
+            _dragPosition ?? snap.data?.position ?? _songData.position;
         final total = duration?.inMilliseconds ?? 0;
-        final value = total > 0 ? (position.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
+        final value =
+            total > 0 ? (position.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
         return Column(
           children: [
             Slider(
@@ -93,7 +125,8 @@ class PlayerState extends State<Player> {
               activeColor: Theme.of(context).colorScheme.secondary,
               onChanged: total > 0
                   ? (v) => setState(() {
-                        _dragPosition = Duration(milliseconds: (total * v).round());
+                        _dragPosition =
+                            Duration(milliseconds: (total * v).round());
                       })
                   : null,
               onChangeEnd: (v) {
@@ -129,7 +162,8 @@ class PlayerState extends State<Player> {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             children: [
-              const Icon(Icons.error_outline, color: Colors.redAccent, size: 18),
+              const Icon(Icons.error_outline,
+                  color: Colors.redAccent, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -138,7 +172,8 @@ class PlayerState extends State<Player> {
                 ),
               ),
               if (_songData.currentFailed && _songData.canGoNext)
-                TextButton(onPressed: _songData.next, child: const Text('Saltar')),
+                TextButton(
+                    onPressed: _songData.next, child: const Text('Saltar')),
             ],
           ),
         ),
@@ -153,10 +188,14 @@ class PlayerState extends State<Player> {
                 mainAxisSize: MainAxisSize.max,
                 children: [
                   IconButton(
+                    tooltip: 'Cola',
                     onPressed: () => _songData.setShowList(!_songData.showList),
                     icon: Icon(Icons.list, size: 25.0, color: accent),
                   ),
                   IconButton(
+                    tooltip: favouriteModel.isCollect(song)
+                        ? 'Quitar de favoritas'
+                        : 'Agregar a favoritas',
                     onPressed: () => favouriteModel.collect(song),
                     icon: favouriteModel.isCollect(song)
                         ? Icon(Icons.favorite, size: 25.0, color: accent)
@@ -166,17 +205,27 @@ class PlayerState extends State<Player> {
                     IconButton(
                       tooltip: 'Archivo local',
                       onPressed: null,
-                      icon: Icon(Icons.sd_storage_outlined, size: 25.0, color: muted),
+                      icon: Icon(Icons.sd_storage_outlined,
+                          size: 25.0, color: muted),
                     )
                   else if (!Platform.isIOS)
                     IconButton(
-                      onPressed: () => downloadWithFeedback(context, downloadModel, song),
+                      tooltip: downloadModel.isDownload(song)
+                          ? 'Descargada'
+                          : 'Descargar',
+                      onPressed: () =>
+                          downloadWithFeedback(context, downloadModel, song),
                       icon: downloadModel.isDownloading(song)
                           ? const SizedBox(
-                              width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2))
                           : downloadModel.isDownload(song)
-                              ? Icon(Icons.cloud_done, size: 25.0, color: AppPalette.successOf(context))
-                              : Icon(Icons.cloud_download, size: 25.0, color: muted),
+                              ? Icon(Icons.cloud_done,
+                                  size: 25.0,
+                                  color: AppPalette.successOf(context))
+                              : Icon(Icons.cloud_download,
+                                  size: 25.0, color: muted),
                     ),
                   IconButton(
                     tooltip: 'Agregar a lista',
@@ -184,6 +233,7 @@ class PlayerState extends State<Player> {
                     icon: Icon(Icons.playlist_add, size: 25.0, color: muted),
                   ),
                   IconButton(
+                    tooltip: 'Compartir',
                     onPressed: () => Utils.share(song),
                     icon: Icon(Icons.share_rounded, size: 25.0, color: muted),
                   ),
@@ -195,46 +245,64 @@ class PlayerState extends State<Player> {
               mainAxisSize: MainAxisSize.max,
               children: <Widget>[
                 IconButton(
+                  // Alterna el modo en sitio: "siguiente" elegirá al azar sin
+                  // cortar lo que suena ni reconstruir la pantalla.
+                  tooltip: _songData.isShuffle
+                      ? 'Aleatorio: activado'
+                      : 'Aleatorio: desactivado',
                   onPressed: () {
-                    final shuffleSongs = List<Song>.from(Utils.shuffle(_songData.songs));
-                    _songData.stop();
-                    _songData.setSongs(shuffleSongs, context);
-                    _songData.setCurrentIndex(0);
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const PlayPage(nowPlay: true)),
-                    );
+                    Haptics.select();
                     _songData.changeSuffle();
                   },
-                  icon: Icon(Icons.shuffle, size: 25.0, color: _songData.isShuffle ? accent : muted),
+                  icon: Icon(Icons.shuffle,
+                      size: 25.0, color: _songData.isShuffle ? accent : muted),
                 ),
-                IconButton(
-                  onPressed: _songData.canGoPrevious ? _songData.previous : null,
-                  tooltip: 'Anterior',
-                  icon: Icon(
-                    Icons.skip_previous,
-                    size: 40.0,
-                    color: !_songData.canGoPrevious
-                        ? disabled
-                        : Theme.of(context).brightness == Brightness.dark
-                            ? accent
-                            : const Color(0xFF787878),
+                // Sin tooltip en el botón: el suyo ganaría la pulsación larga
+                // y el avance rápido nunca arrancaría. El rótulo queda para
+                // lectores de pantalla.
+                Semantics(
+                  label: 'Anterior (mantén para retroceder)',
+                  child: GestureDetector(
+                    onLongPressStart: (_) => _startSeeking(-1),
+                    onLongPressEnd: (_) => _stopSeeking(),
+                    onLongPressCancel: _stopSeeking,
+                    child: IconButton(
+                      onPressed:
+                          _songData.canGoPrevious ? _songData.previous : null,
+                      icon: Icon(
+                        Icons.skip_previous,
+                        size: 40.0,
+                        color: !_songData.canGoPrevious
+                            ? disabled
+                            : Theme.of(context).brightness == Brightness.dark
+                                ? accent
+                                : const Color(0xFF787878),
+                      ),
+                    ),
                   ),
                 ),
                 ClipOval(
                   child: Container(
-                    color: accent.withAlpha(AppPalette.isDark(context) ? 46 : 30),
+                    color:
+                        accent.withAlpha(AppPalette.isDark(context) ? 46 : 30),
                     width: 70.0,
                     height: 70.0,
                     child: _songData.isBuffering && !_songData.currentFailed
                         ? Padding(
                             padding: const EdgeInsets.all(20),
-                            child: CircularProgressIndicator(strokeWidth: 3, color: accent),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 3, color: accent),
                           )
                         : IconButton(
-                            onPressed: _songData.playOrPause,
-                            tooltip: _songData.currentFailed ? 'Reintentar' : null,
+                            onPressed: () {
+                              Haptics.light();
+                              _songData.playOrPause();
+                            },
+                            tooltip: _songData.currentFailed
+                                ? 'Reintentar'
+                                : (_songData.isPlaying
+                                    ? 'Pausa'
+                                    : 'Reproducir'),
                             icon: Icon(
                               _songData.currentFailed
                                   ? Icons.refresh
@@ -247,25 +315,46 @@ class PlayerState extends State<Player> {
                           ),
                   ),
                 ),
-                IconButton(
-                  onPressed: _songData.canGoNext ? _songData.next : null,
-                  tooltip: 'Siguiente',
-                  icon: Icon(
-                    Icons.skip_next,
-                    size: 40.0,
-                    color: !_songData.canGoNext
-                        ? disabled
-                        : Theme.of(context).brightness == Brightness.dark
-                            ? accent
-                            : const Color(0xFF787878),
+                // Sin tooltip en el botón: el suyo ganaría la pulsación larga
+                // y el avance rápido nunca arrancaría. El rótulo queda para
+                // lectores de pantalla.
+                Semantics(
+                  label: 'Siguiente (mantén para avanzar)',
+                  child: GestureDetector(
+                    onLongPressStart: (_) => _startSeeking(1),
+                    onLongPressEnd: (_) => _stopSeeking(),
+                    onLongPressCancel: _stopSeeking,
+                    child: IconButton(
+                      onPressed: _songData.canGoNext ? _songData.next : null,
+                      icon: Icon(
+                        Icons.skip_next,
+                        size: 40.0,
+                        color: !_songData.canGoNext
+                            ? disabled
+                            : Theme.of(context).brightness == Brightness.dark
+                                ? accent
+                                : const Color(0xFF787878),
+                      ),
+                    ),
                   ),
                 ),
                 IconButton(
-                  onPressed: _songData.toggleLoop,
+                  tooltip: switch (_songData.repeat) {
+                    RepeatMode.off => 'Repetir: desactivado',
+                    RepeatMode.all => 'Repetir: toda la cola',
+                    RepeatMode.one => 'Repetir: esta canción',
+                  },
+                  onPressed: () {
+                    Haptics.select();
+                    _songData.toggleLoop();
+                  },
                   icon: switch (_songData.repeat) {
-                    RepeatMode.off => Icon(Icons.repeat, size: 25.0, color: muted),
-                    RepeatMode.all => Icon(Icons.repeat, size: 25.0, color: accent),
-                    RepeatMode.one => Icon(Icons.repeat_one, size: 25.0, color: accent),
+                    RepeatMode.off =>
+                      Icon(Icons.repeat, size: 25.0, color: muted),
+                    RepeatMode.all =>
+                      Icon(Icons.repeat, size: 25.0, color: accent),
+                    RepeatMode.one =>
+                      Icon(Icons.repeat_one, size: 25.0, color: accent),
                   },
                 ),
               ],

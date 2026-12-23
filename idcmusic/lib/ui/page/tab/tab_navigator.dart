@@ -56,7 +56,14 @@ class _TabNavigatorState extends State<Tabnavigator>{
     // ensureLoaded no espera si otra pantalla ya inició la carga.
     if (!home.hasData) await _waitForCatalog(home);
     if (!mounted) return;
-    final target = DeepLinks.queueFor(home.catalog, songId);
+    var target = DeepLinks.queueFor(home.catalog, songId);
+    if (target == null && home.fromCache) {
+      // El catálogo en pantalla es la copia guardada; la canción puede estar
+      // en el refresco de red que ya está en marcha.
+      await _waitForRefresh(home);
+      if (!mounted) return;
+      target = DeepLinks.queueFor(home.catalog, songId);
+    }
     if (target == null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -87,6 +94,21 @@ class _TabNavigatorState extends State<Tabnavigator>{
     check();
     return done.future
         .timeout(const Duration(seconds: 20), onTimeout: () {})
+        .whenComplete(() => home.removeListener(check));
+  }
+
+  /// Espera a que termine el refresco de red del catálogo (deja de ser copia
+  /// o queda marcado sin conexión), con tope de 15 s.
+  Future<void> _waitForRefresh(HomeModel home) {
+    final done = Completer<void>();
+    void check() {
+      if (done.isCompleted) return;
+      if (!home.fromCache || home.offline || home.viewState == ViewState.error) done.complete();
+    }
+    home.addListener(check);
+    check();
+    return done.future
+        .timeout(const Duration(seconds: 15), onTimeout: () {})
         .whenComplete(() => home.removeListener(check));
   }
 

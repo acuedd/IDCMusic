@@ -74,6 +74,7 @@ class _SearchPageState extends State<SearchPage> {
                   controller: _controller,
                   autofocus: widget.input.isEmpty,
                   textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => FocusScope.of(context).unfocus(),
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
                     hintText: 'Buscar canción, artista, álbum o tema',
@@ -107,6 +108,7 @@ class _SearchPageState extends State<SearchPage> {
                         ]),
                       )
                     : ListView(
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.only(bottom: 24),
                         children: [
                           if (themes.isNotEmpty) ...[

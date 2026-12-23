@@ -247,6 +247,13 @@ class JustAudioEngine implements AudioEngine {
   }
 
   @override
+  Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf}) async {
+    final n = _player.audioSources.length;
+    final i = index.clamp(0, n);
+    await _player.insertAudioSource(i, _source(song, localPathOf));
+  }
+
+  @override
   Future<void> dispose() async {
     await _noisySub?.cancel();
     await _interruptionSub?.cancel();

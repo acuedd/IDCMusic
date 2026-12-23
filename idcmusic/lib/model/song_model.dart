@@ -307,9 +307,56 @@ class SongModel with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Añade al final de la cola. Si la cola ya suena, el motor también las
+  /// recibe para que "siguiente" llegue a ellas sin recargar nada.
   void addSongs(List<Song> songs, BuildContext context) {
+    if (songs.isEmpty) return;
+    final downloads = Provider.of<DownloadModel>(context, listen: false);
+    _localPathOf ??= downloads.localPathFor;
+    if (_songs.isEmpty) {
+      setQueue(songs, localPathOf: downloads.localPathFor);
+      return;
+    }
+    final start = _songs.length;
     _songs.addAll(songs);
     _saveQueue();
+    notifyListeners();
+    if (_restoredPending) return; // el motor aún no tiene la cola
+    for (var i = 0; i < songs.length; i++) {
+      final at = start + i;
+      final song = songs[i];
+      _guard(() => engine.insertAt(at, song, localPathOf: _localPathOf));
+    }
+  }
+
+  /// Inserta [song] en [index] (p. ej. "reproducir a continuación" o deshacer
+  /// un borrado de la cola). La pista actual sigue sonando.
+  Future<void> insertInQueue(int index, Song song) async {
+    final at = index.clamp(0, _songs.length);
+    if (_songs.isEmpty) {
+      setQueue([song]);
+      return;
+    }
+    _songs.insert(at, song);
+    if (at <= _currentSongIndex) _currentSongIndex++;
+    _saveQueue();
+    _saveIndex();
+    notifyListeners();
+    if (_restoredPending) return; // el motor aún no tiene la cola
+    await _guard(() => engine.insertAt(at, song, localPathOf: _localPathOf));
+  }
+
+  /// Detiene la reproducción y vacía la cola (gesto de cerrar el mini
+  /// reproductor). La sesión guardada también se olvida.
+  Future<void> dismissQueue() async {
+    await stop();
+    _songs = [];
+    _currentSongIndex = 0;
+    _failedIds.clear();
+    _restoredPending = false;
+    _pendingSeek = null;
+    _saveQueue();
+    _saveIndex();
     notifyListeners();
   }
 

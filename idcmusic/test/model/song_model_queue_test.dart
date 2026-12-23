@@ -42,6 +42,9 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> move(int from, int to) async => calls.add('move:$from:$to');
   @override
+  Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf}) async =>
+      calls.add('insertAt:$index:${song.songid}');
+  @override
   Future<void> dispose() async {
     await snaps.close();
     await errs.close();
@@ -62,6 +65,57 @@ void main() {
   });
 
   List<int> ids() => model.songs.map((s) => s.songid as int).toList();
+
+  group('insertInQueue', () {
+    test('insertar después de la actual no mueve el índice y avisa al motor', () async {
+      model.setCurrentIndex(1);
+      await model.insertInQueue(2, Song(songid: 9, title: 'S9', url: 'http://x/9.mp3'));
+      expect(ids(), [0, 1, 9, 2, 3]);
+      expect(model.currentSongIndex, 1);
+      expect(engine.calls, ['insertAt:2:9']);
+    });
+
+    test('insertar antes de la actual corre el índice para que siga sonando la misma', () async {
+      model.setCurrentIndex(2);
+      await model.insertInQueue(0, Song(songid: 9, title: 'S9', url: 'http://x/9.mp3'));
+      expect(ids(), [9, 0, 1, 2, 3]);
+      expect(model.currentSongIndex, 3);
+      expect(model.currentSong.songid, 2);
+    });
+
+    test('deshacer un borrado deja la cola como estaba', () async {
+      model.setCurrentIndex(1);
+      final removed = model.songs[3];
+      await model.removeFromQueue(3);
+      await model.insertInQueue(3, removed);
+      expect(ids(), [0, 1, 2, 3]);
+      expect(model.currentSongIndex, 1);
+    });
+
+    test('un índice fuera de rango se recorta al final', () async {
+      await model.insertInQueue(99, Song(songid: 9, title: 'S9', url: 'http://x/9.mp3'));
+      expect(ids(), [0, 1, 2, 3, 9]);
+      expect(engine.calls, ['insertAt:4:9']);
+    });
+
+    test('con la cola vacía se convierte en la cola', () async {
+      model.setQueue([]);
+      await model.insertInQueue(0, songs[2]);
+      expect(ids(), [2]);
+      expect(engine.calls, isEmpty); // setQueue no abre el motor
+    });
+  });
+
+  group('dismissQueue', () {
+    test('detiene el motor, vacía la cola y el mini reproductor desaparece', () async {
+      model.setCurrentIndex(2);
+      await model.dismissQueue();
+      expect(model.hasSongs, isFalse);
+      expect(model.currentSongOrNull, isNull);
+      expect(model.hasRestoredSession, isFalse);
+      expect(engine.calls, ['stop']);
+    });
+  });
 
   group('removeFromQueue', () {
     test('quitar una pista posterior no toca el índice actual y avisa al motor', () async {

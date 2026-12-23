@@ -26,6 +26,7 @@ class AppBarCarrousel extends StatelessWidget{
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
           IconButton(
+            tooltip: (this.iconBottom == true) ? 'Cerrar' : 'Atrás',
             icon: Icon(
               (this.iconBottom == true)
                 ? Icons.arrow_drop_down

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
@@ -12,6 +13,7 @@ import 'package:church_of_christ/ui/widgets/song_list_carrousel.dart';
 import 'package:church_of_christ/utils/anims/player_anim.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
@@ -35,9 +37,21 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
   Future<Map<dynamic, dynamic>>? _annotations;
   String? _annotationsFor;
 
+  // Arrastrar hacia abajo desde la cabecera o la portada cierra el reproductor:
+  // la pantalla sigue al dedo y, si no se suelta lo bastante lejos, vuelve.
+  static const double _closeDistance = 120;
+  static const double _closeVelocity = 700;
+  static const double _swipeVelocity = 250;
+  double _dragY = 0;
+  late final AnimationController _settle;
+  bool _heart = false;
+  Timer? _heartTimer;
+
   @override
   void initState() {
     super.initState();
+    _settle = AnimationController(vsync: this, duration: const Duration(milliseconds: 220))
+      ..addListener(() => setState(() => _dragY = _settleTween.evaluate(_settle)));
     controllerPlayer =
         AnimationController(duration: const Duration(milliseconds: 15000), vsync: this);
     animationPlayer = CurvedAnimation(parent: controllerPlayer, curve: Curves.linear);
@@ -50,10 +64,53 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
     });
   }
 
+  Tween<double> _settleTween = Tween<double>(begin: 0, end: 0);
+
   @override
   void dispose() {
+    _heartTimer?.cancel();
+    _settle.dispose();
     controllerPlayer.dispose();
     super.dispose();
+  }
+
+  void _onDragUpdate(DragUpdateDetails d) {
+    if (_settle.isAnimating) _settle.stop();
+    setState(() => _dragY = (_dragY + d.delta.dy).clamp(0.0, double.infinity));
+  }
+
+  void _onDragEnd(DragEndDetails d) {
+    final vy = d.velocity.pixelsPerSecond.dy;
+    if (_dragY > _closeDistance || vy > _closeVelocity) {
+      Haptics.light();
+      Navigator.of(context).maybePop();
+      return;
+    }
+    _settleTween = Tween<double>(begin: _dragY, end: 0);
+    _settle.forward(from: 0);
+  }
+
+  /// Deslizar sobre la portada: izquierda = siguiente, derecha = anterior.
+  void _onCoverSwipe(SongModel songModel, DragEndDetails d) {
+    final vx = d.velocity.pixelsPerSecond.dx;
+    if (vx < -_swipeVelocity && songModel.canGoNext) {
+      Haptics.light();
+      songModel.next();
+    } else if (vx > _swipeVelocity && songModel.canGoPrevious) {
+      Haptics.light();
+      songModel.previous();
+    }
+  }
+
+  /// Doble toque en la portada: favorita, con un corazón fugaz encima.
+  void _onCoverDoubleTap(FavoriteModel favorites, Song song) {
+    Haptics.medium();
+    favorites.collect(song);
+    _heartTimer?.cancel();
+    setState(() => _heart = true);
+    _heartTimer = Timer(const Duration(milliseconds: 650), () {
+      if (mounted) setState(() => _heart = false);
+    });
   }
 
   /// Las anotaciones se piden una vez por canción, no en cada rebuild.
@@ -97,16 +154,43 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
     }
 
     final muted = AppPalette.mutedOf(context);
-    return Scaffold(
+    final isFav = favouriteModel.isCollect(song);
+    return Transform.translate(
+      offset: Offset(0, _dragY),
+      child: Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: <Widget>[
-              AppBarCarrousel(title: "", iconBottom: true, trailing: const _PlayerMenu()),
-              SizedBox(height: screenHeight * screenAspectRatio),
-              RotatePlayer(animation: _commonTween.animate(controllerPlayer)),
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onVerticalDragUpdate: _onDragUpdate,
+                onVerticalDragEnd: _onDragEnd,
+                onHorizontalDragEnd: (d) => _onCoverSwipe(songModel, d),
+                onDoubleTap: () => _onCoverDoubleTap(favouriteModel, song),
+                child: Column(children: [
+                  AppBarCarrousel(title: "", iconBottom: true, trailing: const _PlayerMenu()),
+                  SizedBox(height: screenHeight * screenAspectRatio),
+                  Stack(alignment: Alignment.center, children: [
+                    RotatePlayer(animation: _commonTween.animate(controllerPlayer)),
+                    IgnorePointer(
+                      child: AnimatedOpacity(
+                        opacity: _heart ? 1 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        child: AnimatedScale(
+                          scale: _heart ? 1 : 0.6,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutBack,
+                          child: Icon(isFav ? Icons.favorite : Icons.heart_broken,
+                              size: 96, color: Colors.white.withAlpha(230), shadows: const [Shadow(blurRadius: 24, color: Colors.black54)]),
+                        ),
+                      ),
+                    ),
+                  ]),
+                ]),
+              ),
               SizedBox(height: screenHeight * screenAspectRatio),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -117,8 +201,12 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                     child: const ModalTrigger(),
                   ),
                   IconButton(
-                    onPressed: () => favouriteModel.collect(song),
-                    icon: favouriteModel.isCollect(song)
+                    tooltip: isFav ? 'Quitar de favoritas' : 'Agregar a favoritas',
+                    onPressed: () {
+                      Haptics.light();
+                      favouriteModel.collect(song);
+                    },
+                    icon: isFav
                         ? Icon(Icons.favorite, size: 25.0, color: accent)
                         : Icon(Icons.favorite_border, size: 25.0, color: muted),
                   ),
@@ -130,6 +218,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                     )
                   else if (!Platform.isIOS)
                     IconButton(
+                      tooltip: downloadModel.isDownload(song) ? 'Descargada' : 'Descargar',
                       onPressed: () => downloadWithFeedback(context, downloadModel, song),
                       icon: downloadModel.isDownloading(song)
                           ? const SizedBox(
@@ -144,6 +233,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                     icon: Icon(Icons.playlist_add, size: 25.0, color: muted),
                   ),
                   IconButton(
+                    tooltip: 'Compartir',
                     onPressed: () => Utils.share(song),
                     icon: Icon(Icons.share_rounded, size: 25.0, color: muted),
                   ),
@@ -219,6 +309,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -267,11 +358,14 @@ class _SleepTimerButton extends StatelessWidget {
             onPressed: () => SleepTimerSheet.show(context),
           );
         }
-        return TextButton.icon(
+        return Tooltip(
+          message: 'Temporizador activo',
+          child: TextButton.icon(
           onPressed: () => SleepTimerSheet.show(context),
           style: TextButton.styleFrom(foregroundColor: accent, padding: const EdgeInsets.symmetric(horizontal: 10)),
           icon: const Icon(Icons.bedtime, size: 20),
           label: Text(_fmt(left), style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+          ),
         );
       },
     );

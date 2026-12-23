@@ -3,16 +3,50 @@ import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
+import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 
 /// Mini reproductor que va sobre la barra de pestañas: barra de progreso fina
 /// arriba, portada, título y artista, y controles anterior / play / siguiente.
-/// Tocar la fila abre el reproductor completo.
+/// Gestos: tocar o deslizar hacia arriba abre el reproductor; deslizar a la
+/// izquierda o derecha cambia de pista; deslizar hacia abajo detiene y cierra.
 class PlayerWidget extends StatelessWidget {
   final SongModel _songData;
 
   const PlayerWidget(this._songData, {super.key});
+
+  /// Velocidad mínima (px/s) para que un deslizamiento cuente como gesto.
+  static const double _fling = 300;
+
+  void _open(BuildContext context) {
+    Navigator.push(context, SlideUpRouteBuilder(const PlayPage(nowPlay: false)));
+  }
+
+  void _onVerticalEnd(BuildContext context, DragEndDetails d) {
+    final vy = d.velocity.pixelsPerSecond.dy;
+    if (vy < -_fling) {
+      Haptics.light();
+      _open(context);
+    } else if (vy > _fling) {
+      Haptics.medium();
+      _songData.dismissQueue();
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Reproducción detenida'), duration: Duration(seconds: 2)));
+    }
+  }
+
+  void _onHorizontalEnd(DragEndDetails d) {
+    final vx = d.velocity.pixelsPerSecond.dx;
+    if (vx < -_fling && _songData.canGoNext) {
+      Haptics.light();
+      _songData.next();
+    } else if (vx > _fling && _songData.canGoPrevious) {
+      Haptics.light();
+      _songData.previous();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +60,11 @@ class PlayerWidget extends StatelessWidget {
         final disabled = AppPalette.isDark(context) ? AppPalette.faint : Colors.grey.shade400;
         final failed = _songData.currentFailed;
 
-        return SizedBox(
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onVerticalDragEnd: (d) => _onVerticalEnd(context, d),
+          onHorizontalDragEnd: _onHorizontalEnd,
+          child: SizedBox(
           height: 66,
           child: Column(
             children: [
@@ -54,10 +92,7 @@ class PlayerWidget extends StatelessWidget {
                   children: <Widget>[
                     Expanded(
                       child: InkWell(
-                        onTap: () => Navigator.push(
-                          context,
-                          SlideUpRouteBuilder(const PlayPage(nowPlay: false)),
-                        ),
+                        onTap: () => _open(context),
                         child: Padding(
                           padding: const EdgeInsets.only(left: 16),
                           child: Row(
@@ -106,7 +141,6 @@ class PlayerWidget extends StatelessWidget {
                     ),
                     IconButton(
                       tooltip: 'Anterior',
-                      visualDensity: VisualDensity.compact,
                       onPressed: _songData.canGoPrevious ? _songData.previous : null,
                       icon: Icon(Icons.skip_previous, size: 26, color: _songData.canGoPrevious ? accent : disabled),
                     ),
@@ -134,15 +168,15 @@ class PlayerWidget extends StatelessWidget {
                     ),
                     IconButton(
                       tooltip: 'Siguiente',
-                      visualDensity: VisualDensity.compact,
                       onPressed: _songData.canGoNext ? _songData.next : null,
                       icon: Icon(Icons.skip_next, size: 26, color: _songData.canGoNext ? accent : disabled),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 2),
                   ],
                 ),
               ),
             ],
+          ),
           ),
         );
       },
