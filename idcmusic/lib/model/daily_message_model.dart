@@ -285,6 +285,16 @@ class DailyMessageModel extends ChangeNotifier {
     await _persistSaved();
   }
 
+  /// Respaldo: deja exactamente [items] como guardados.
+  Future<void> replaceSaved(List<SavedMessage> items) async {
+    _saved
+      ..clear()
+      ..addAll(items);
+    _sortSaved();
+    notifyListeners();
+    await _persistSaved();
+  }
+
   void _sortSaved() => _saved.sort((a, b) => b.day.compareTo(a.day) != 0 ? b.day.compareTo(a.day) : b.savedAt.compareTo(a.savedAt));
 
   Future<void> _persistSaved() async {
