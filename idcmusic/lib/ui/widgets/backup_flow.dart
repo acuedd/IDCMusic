@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
+import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/service/backup_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -12,7 +13,7 @@ import 'package:share_plus/share_plus.dart';
 
 enum _ImportMode { merge, replace }
 
-/// Exportar e importar el respaldo de favoritas y listas desde Ajustes.
+/// Exportar e importar el respaldo de favoritas, listas y notas desde Ajustes.
 class BackupFlow {
   BackupFlow._();
 
@@ -21,15 +22,18 @@ class BackupFlow {
   static Future<void> exportBackup(BuildContext context) async {
     final favorites = context.read<FavoriteModel>();
     final playlists = context.read<PlaylistsModel>();
+    final notes = context.read<SongNotesModel>();
     final messenger = ScaffoldMessenger.of(context);
     try {
       await favorites.load();
       // El provider de listas es perezoso: puede no haberse cargado aún.
       if (!playlists.isLoaded) await playlists.load();
+      if (!notes.isLoaded) await notes.load();
       final now = DateTime.now();
       final json = BackupService.encode(
         favorites: favorites.favoriteSong,
         playlists: playlists.playlists,
+        notes: notes.notes,
         now: now,
       );
       final dir = await getTemporaryDirectory();
@@ -54,6 +58,7 @@ class BackupFlow {
   static Future<void> importBackup(BuildContext context) async {
     final favorites = context.read<FavoriteModel>();
     final playlists = context.read<PlaylistsModel>();
+    final notes = context.read<SongNotesModel>();
     final messenger = ScaffoldMessenger.of(context);
     void toast(String msg) => messenger
       ..hideCurrentSnackBar()
@@ -78,7 +83,7 @@ class BackupFlow {
       toast('No se pudo leer el archivo');
       return;
     }
-    if (data.favorites.isEmpty && data.playlists.isEmpty) {
+    if (data.isEmpty) {
       toast('El respaldo está vacío');
       return;
     }
@@ -88,29 +93,36 @@ class BackupFlow {
     if (mode == null || !context.mounted) return;
     await favorites.load();
     if (!playlists.isLoaded) await playlists.load();
+    if (!notes.isLoaded) await notes.load();
 
     if (mode == _ImportMode.replace) {
       if (!context.mounted || !await _confirmReplace(context)) return;
       favorites.setFavorites(List.of(data.favorites));
       await favorites.saveData();
       await playlists.replaceAll(data.playlists);
-      toast('Restauradas ${_count(data.favorites.length, 'favorita', 'favoritas')} '
-          'y ${_count(data.playlists.length, 'lista', 'listas')}');
+      // Un respaldo anterior a las notas no las trae: se conservan las del teléfono.
+      if (data.notes.isNotEmpty) await notes.replaceAll(data.notes);
+      toast('Restauradas ${_count(data.favorites.length, 'favorita', 'favoritas')}, '
+          '${_count(data.playlists.length, 'lista', 'listas')} '
+          'y ${_count(data.notes.length, 'nota', 'notas')}');
       return;
     }
 
     final r = BackupService.merge(
       favorites: favorites.favoriteSong,
       playlists: playlists.playlists,
+      notes: notes.notes,
       incoming: data,
     );
     favorites.setFavorites(r.favorites);
     await favorites.saveData();
     await playlists.replaceAll(r.playlists);
-    toast(r.addedFavorites == 0 && r.importedPlaylists == 0
+    if (r.importedNotes > 0) await notes.replaceAll(r.notes);
+    toast(r.addedFavorites == 0 && r.importedPlaylists == 0 && r.importedNotes == 0
         ? 'Ya tenías todo lo que trae el respaldo'
-        : 'Importadas ${_count(r.addedFavorites, 'favorita', 'favoritas')} '
-            'y ${_count(r.importedPlaylists, 'lista', 'listas')}');
+        : 'Importadas ${_count(r.addedFavorites, 'favorita', 'favoritas')}, '
+            '${_count(r.importedPlaylists, 'lista', 'listas')} '
+            'y ${_count(r.importedNotes, 'nota', 'notas')}');
   }
 
   static Future<_ImportMode?> _askMode(BuildContext context, BackupData data) {
@@ -120,7 +132,8 @@ class BackupFlow {
         title: const Text('Importar respaldo'),
         content: Text(
             'El respaldo trae ${_count(data.favorites.length, 'favorita', 'favoritas')} y '
-            '${_count(data.playlists.length, 'lista', 'listas')}.\n\n'
+            '${_count(data.playlists.length, 'lista', 'listas')}'
+            '${data.notes.isEmpty ? '' : ' y ${_count(data.notes.length, 'nota', 'notas')}'}.\n\n'
             'Combinar agrega lo que falta sin borrar nada. '
             'Reemplazar deja solo lo que trae el respaldo.'),
         actions: [

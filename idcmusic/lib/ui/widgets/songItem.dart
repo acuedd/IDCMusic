@@ -7,6 +7,7 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
+import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -21,7 +22,10 @@ class SongItem extends StatelessWidget{
   final List<Song> songs;
   final bool notShowImage;
 
-  const SongItem({super.key, required this.song, required this.songs, this.index = 0, this.notShowImage = false });
+  /// Línea extra bajo el artista (p. ej. el fragmento de letra que coincide).
+  final String? subtitle;
+
+  const SongItem({super.key, required this.song, required this.songs, this.index = 0, this.notShowImage = false, this.subtitle});
 
   Widget _buildSongItem(BuildContext context){
     FavoriteModel favoriteModel = Provider.of<FavoriteModel>(context);
@@ -95,12 +99,25 @@ class SongItem extends StatelessWidget{
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                           ), 
                           SizedBox(height: 3.0,),
-                          Text( 
-                            song.author ?? '', 
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context)),
-                          )
+                          Row(children: [
+                            Flexible(
+                              child: Text(
+                                song.author ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context)),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            SongRatingStars(song: song),
+                          ]),
+                          if (subtitle != null)
+                            Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: AppPalette.mutedOf(context)),
+                            ),
                         ],
                       ),
                     ),  
