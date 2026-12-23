@@ -189,3 +189,36 @@ dos canciones desde el selector, reproducción desde la lista.
   diálogo de versión no se fuerza porque `versionApp` del mock devuelve la versión instalada.
 
 `fvm flutter test`: 41 tests en verde.
+
+## 9. Fase 4 realizada (2026-12-23): rediseño de Inicio, Biblioteca y artista
+
+Aplicado el mockup "IDC Music: rediseño de Inicio, Álbumes y Artistas" sobre `develop`, con
+los datos que la app ya recibe (sin cambios de backend).
+
+- `lib/model/catalog.dart` (+ `test/model/catalog_test.dart`): a partir de colecciones,
+  autores y canciones deriva novedades (con canciones, fecha desc.), álbumes vacíos al final,
+  orden Recientes/A–Z/Por artista, artistas con álbumes propios y "aparece en" (match por
+  nombre normalizado, "Sin autor" para canciones sin autor), temas por frecuencia de tag,
+  búsqueda local, "Descubre hoy" con semilla por fecha y los tres mixes diarios.
+- `HomeModel` pasa a ser provider global (`main.dart`) y carga el catálogo completo en cuatro
+  peticiones (colecciones, autores, canciones hasta 2000, recientes). Se carga una vez y se
+  refresca con deslizar en Inicio; las demás pantallas lo leen sin red.
+- `lib/ui/widgets/cover_art.dart`: portada con degradado estable por id e iniciales cuando no
+  hay `path_image` (también en `item_collection` / `item_author`).
+- Inicio (`tab/home_page.dart`): saludo, búsqueda (misma `SearchPage`), accesos rápidos
+  Aleatorio / Favoritas N / Mis listas N, mixes diarios, chips de temas → `SongListPage`,
+  Novedades y Artistas con "Ver todo" → Biblioteca, Descubre hoy + "Ver las N canciones",
+  "Lo más reciente"; se conservan el botón "?" y la comprobación de versión.
+- Biblioteca (`ui/page/library/`): pestañas Álbumes (agrupado por año, vacíos atenuados),
+  Artistas (filtro, letras, conteos), Canciones (filtro + Reproducir/Aleatorio) y Descargadas
+  (solo Android: búsqueda, "N canciones · X MB", agrupado por álbum). Sustituye a la pestaña
+  Descargas en la barra: Inicio / Biblioteca / Favoritas / Listas / General.
+- Detalle de artista (`ui/page/artist_detail_page.dart`): collage de portadas, totales,
+  Reproducir/Aleatorio, Álbumes, Aparece en, canciones por álbum y título con chips de tema.
+- `SongListPage`: lista genérica reutilizable (tema, favoritas, "ver todas").
+
+No se hizo: "Administrar" (borrado masivo de descargas) y la fila de descarga en curso con
+porcentaje; `DownloadModel` no expone progreso por canción.
+
+Evidencia en `evidence/develop/13-inicio-rediseno.png` … `19-tema-lista.png`.
+`fvm flutter analyze --no-pub`: 0 errores. `fvm flutter test`: 49 tests en verde.
