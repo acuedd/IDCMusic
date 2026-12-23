@@ -40,7 +40,8 @@ void main() {
   late Directory dir;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    // Sin la restricción de wifi: connectivity_plus no existe en tests.
+    SharedPreferences.setMockInitialValues({kDownloadWifiOnly: false});
     StorageManager.sharedPreferences = await SharedPreferences.getInstance();
     dir = await Directory.systemTemp.createTemp('acaplayer_dl_');
     StorageManager.documentsDirectory = dir;
@@ -103,8 +104,10 @@ void main() {
   test('downloadMany sigue tras un fallo y cuenta los fallidos', () async {
     final dm = DownloadModel();
     final list = [song(4, '/ok/2'), song(5, '/missing'), song(6, '/ok/1')];
-    final failed = await dm.downloadMany(list);
-    expect(failed, 1);
+    final r = await dm.downloadMany(list);
+    expect(r.failed, 1);
+    expect(r.done, 2);
+    expect(r.blocked, isFalse);
     expect(dm.downloadSong.map((s) => s.songid), [4, 6]);
   });
 
@@ -120,5 +123,56 @@ void main() {
     final again = DownloadModel();
     await again.load();
     expect(again.downloadSong.map((s) => s.songid), [8]);
+  });
+
+  test('wifiOnly=false: downloadMany descarga y salta las ya descargadas', () async {
+    final dm = DownloadModel(connectivityProbe: () async => false);
+    expect(dm.wifiOnly, isFalse);
+    expect(await dm.canDownloadNow(), isTrue);
+    final list = [song(10, '/ok/1'), song(11, '/ok/1'), song(12, '/ok/1')];
+    await dm.downloadFile(list[0]);
+    final r = await dm.downloadMany(list);
+    expect(r.done, 2);
+    expect(r.skipped, 1);
+    expect(r.failed, 0);
+    expect(r.blocked, isFalse);
+    expect(dm.downloadSong.map((s) => s.songid), [10, 11, 12]);
+    final again = await dm.downloadMany(list);
+    expect(again.done, 0);
+    expect(again.skipped, 3);
+    expect(again.blocked, isFalse);
+  });
+
+  test('wifiOnly por defecto activo y persistido', () async {
+    SharedPreferences.setMockInitialValues({});
+    StorageManager.sharedPreferences = await SharedPreferences.getInstance();
+    final dm = DownloadModel(connectivityProbe: () async => true);
+    expect(dm.wifiOnly, isTrue);
+    dm.wifiOnly = false;
+    expect(StorageManager.sharedPreferences.getBool(kDownloadWifiOnly), isFalse);
+    expect(DownloadModel().wifiOnly, isFalse);
+  });
+
+  test('solo wifi sin wifi: no descarga nada y avisa bloqueado', () async {
+    final dm = DownloadModel(connectivityProbe: () async => false)..wifiOnly = true;
+    expect(await dm.canDownloadNow(), isFalse);
+    final s = song(13, '/ok/1');
+    await expectLater(
+        dm.downloadFile(s),
+        throwsA(isA<DownloadBlocked>().having((e) => e.message, 'message',
+            'Las descargas están limitadas a wifi. Cámbialo en General › Descargas.')));
+    expect(dm.isDownloading(s), isFalse);
+    final r = await dm.downloadMany([s, song(14, '/ok/1')]);
+    expect(r.blocked, isTrue);
+    expect(r.done, 0);
+    expect(dm.downloadSong, isEmpty);
+    expect(File('${dir.path}/13').existsSync(), isFalse);
+  });
+
+  test('solo wifi con wifi: descarga normalmente', () async {
+    final dm = DownloadModel(connectivityProbe: () async => true)..wifiOnly = true;
+    final r = await dm.downloadMany([song(15, '/ok/1')]);
+    expect(r.done, 1);
+    expect(r.blocked, isFalse);
   });
 }

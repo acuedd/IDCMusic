@@ -7,6 +7,7 @@ import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 
@@ -162,7 +163,7 @@ class PlayerState extends State<Player> {
                   ),
                   if (!Platform.isIOS)
                     IconButton(
-                      onPressed: () => downloadModel.download(song),
+                      onPressed: () => downloadWithFeedback(context, downloadModel, song),
                       icon: downloadModel.isDownloading(song)
                           ? const SizedBox(
                               width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))

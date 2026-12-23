@@ -3,11 +3,40 @@ import 'dart:io';
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/view_state_list_model.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 const String kDownloadList = 'kDownloadList';
 const String kDirectoryPath = 'kDirectoryPath';
+const String kDownloadWifiOnly = 'kDownloadWifiOnly';
+
+/// La descarga no se hizo porque la preferencia "Solo con wifi" está activa y
+/// el teléfono no está en wifi (ni ethernet).
+class DownloadBlocked implements Exception {
+  final String message;
+  const DownloadBlocked([this.message = 'Las descargas están limitadas a wifi. Cámbialo en General › Descargas.']);
+
+  @override
+  String toString() => message;
+}
+
+/// Resultado de [DownloadModel.downloadMany].
+class DownloadBatchResult {
+  /// Descargadas ahora.
+  final int done;
+
+  /// Las que fallaron (red, 404…).
+  final int failed;
+
+  /// Las que ya estaban descargadas o no tienen URL.
+  final int skipped;
+
+  /// `true` si no se descargó nada por la preferencia "Solo con wifi".
+  final bool blocked;
+
+  const DownloadBatchResult({this.done = 0, this.failed = 0, this.skipped = 0, this.blocked = false});
+}
 
 /// Carga la lista de descargas guardada y la entrega a [DownloadModel].
 class DownloadListModel extends ViewStateListModel<Song> {
@@ -27,9 +56,40 @@ class DownloadListModel extends ViewStateListModel<Song> {
 /// documentos de la app con el nombre `<songid>` (igual que siempre, para
 /// respetar lo ya descargado) y la lista en `SharedPreferences`.
 class DownloadModel with ChangeNotifier {
-  DownloadModel() {
+  /// [connectivityProbe] dice si hay wifi/ethernet ahora; por defecto
+  /// consulta `connectivity_plus`. Los tests inyectan uno propio.
+  DownloadModel({Future<bool> Function()? connectivityProbe})
+      : _connectivityProbe = connectivityProbe ?? _onWifiOrEthernet {
     _directoryPath = StorageManager.sharedPreferences.getString(kDirectoryPath) ??
         StorageManager.documentsDirectory.path;
+    _wifiOnly = StorageManager.sharedPreferences.getBool(kDownloadWifiOnly) ?? true;
+  }
+
+  final Future<bool> Function() _connectivityProbe;
+
+  /// Solo descargar con wifi (o ethernet). Activado por defecto para no
+  /// gastar datos móviles.
+  bool _wifiOnly = true;
+  bool get wifiOnly => _wifiOnly;
+  set wifiOnly(bool v) {
+    if (v == _wifiOnly) return;
+    _wifiOnly = v;
+    StorageManager.sharedPreferences.setBool(kDownloadWifiOnly, v);
+    notifyListeners();
+  }
+
+  /// `true` si se puede descargar ya: sin la restricción de wifi, o en wifi.
+  Future<bool> canDownloadNow() async => !_wifiOnly || await _connectivityProbe();
+
+  static Future<bool> _onWifiOrEthernet() async {
+    try {
+      final result = await Connectivity().checkConnectivity();
+      return result.contains(ConnectivityResult.wifi) || result.contains(ConnectivityResult.ethernet);
+    } catch (e) {
+      // Si el plugin no responde no se puede saber; se bloquea por prudencia.
+      debugPrint('DownloadModel: no se pudo consultar la conexión: $e');
+      return false;
+    }
   }
 
   List<Song> _downloadSong = [];
@@ -76,11 +136,14 @@ class DownloadModel with ChangeNotifier {
 
   String getSongUrl(Song s) => s.url ?? '';
 
+  /// Descarga [s]. Lanza [DownloadBlocked] si "Solo con wifi" está activo y
+  /// no hay wifi; lanza el error de red si la descarga falla.
   Future<void> downloadFile(Song s) async {
     final key = '${s.songid}';
     if (_inProgress.contains(key)) return;
     final url = getSongUrl(s);
     if (url.isEmpty) return;
+    if (!await canDownloadNow()) throw const DownloadBlocked();
     _inProgress.add(key);
     _progress[key] = 0;
     notifyListeners();
@@ -148,19 +211,31 @@ class DownloadModel with ChangeNotifier {
   }
 
   /// Descarga en orden las que falten; los fallos individuales no detienen
-  /// al resto. Devuelve cuántas fallaron.
-  Future<int> downloadMany(List<Song> songs) async {
-    var failed = 0;
-    for (final s in songs) {
-      if (isDownload(s)) continue;
+  /// al resto. Si "Solo con wifi" bloquea, no descarga nada y devuelve
+  /// `blocked: true`.
+  Future<DownloadBatchResult> downloadMany(List<Song> songs) async {
+    final pending = songs.where((s) => !isDownload(s) && getSongUrl(s).isNotEmpty).toList();
+    final skipped = songs.length - pending.length;
+    if (pending.isEmpty) return DownloadBatchResult(skipped: skipped);
+    if (!await canDownloadNow()) return DownloadBatchResult(skipped: skipped, blocked: true);
+    var done = 0, failed = 0;
+    for (final s in pending) {
       try {
         await downloadFile(s);
+        if (isDownload(s)) done++;
+      } on DownloadBlocked {
+        // Se perdió el wifi a medias: se detiene el lote.
+        return DownloadBatchResult(done: done, failed: failed, skipped: skipped, blocked: true);
       } catch (_) {
         failed++;
       }
     }
-    return failed;
+    return DownloadBatchResult(done: done, failed: failed, skipped: skipped);
   }
+
+  /// Cuántas de [songs] faltan por descargar.
+  int pendingCount(Iterable<Song> songs) =>
+      songs.where((s) => !isDownload(s) && getSongUrl(s).isNotEmpty).length;
 
   /// Borra varias descargas de una vez (archivo y entrada en la lista).
   Future<void> removeMany(Iterable<Song> songs) async {

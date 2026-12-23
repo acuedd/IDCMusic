@@ -1,11 +1,16 @@
 
 
+import 'dart:io';
+
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/service/base_repository.dart';
+import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/album_carousel.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -27,6 +32,13 @@ class _AlbumsPageState extends State<AlbumsPage>{
     super.initState();
   }
 
+  /// Canciones del álbum, pedidas al servidor al pulsar "Descargar todo"
+  /// (la lista visible la carga [AlbumCarousel] por su cuenta).
+  Future<List<Song>> _albumSongs() async {
+    final data = await BaseRepository.fetchShongList(idCollection: widget.album.id?.toString());
+    return convertResponseToListSong(data["resources"] ?? []);
+  }
+
   @override
   Widget build(BuildContext context) {
     SongModel songModel = Provider.of<SongModel>(context);
@@ -34,7 +46,11 @@ class _AlbumsPageState extends State<AlbumsPage>{
       body: SafeArea( 
         child: Column( 
           children: <Widget>[
-            AppBarCarrousel(title: "",), 
+            // Descargar el álbum completo, a la derecha de la barra.
+            AppBarCarrousel(
+              title: "",
+              trailing: Platform.isIOS ? null : DownloadAllButton(songs: _albumSongs),
+            ),
             Expanded( 
               child: ListView(  
                 children: <Widget>[

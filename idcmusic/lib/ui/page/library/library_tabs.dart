@@ -237,6 +237,10 @@ class _SongsTabState extends State<SongsTab> with AutomaticKeepAliveClientMixin 
               label: const Text('Aleatorio'),
             ),
           ),
+          if (!Platform.isIOS) ...[
+            const SizedBox(width: 12),
+            DownloadAllButton(songs: () async => songs, outlined: true),
+          ],
         ]),
       ),
       Expanded(
