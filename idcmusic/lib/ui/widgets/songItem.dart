@@ -9,6 +9,7 @@ import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:provider/provider.dart';
@@ -129,7 +130,7 @@ class SongItem extends StatelessWidget{
           if(!Platform.isIOS)
             IconButton(
               onPressed: () async{
-                await downloadModel.download(song);
+                await downloadWithFeedback(context, downloadModel, song);
               }, 
               icon: downloadModel.isDownloading(song)
                 ? SizedBox(

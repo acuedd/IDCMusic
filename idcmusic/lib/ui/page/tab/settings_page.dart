@@ -115,6 +115,13 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                           child: const Text('Borrar todas'),
                         ),
                 ),
+                SwitchListTile(
+                  secondary: const _LeadIcon(Icons.wifi, Color(0xFF26A69A)),
+                  title: const Text('Solo con wifi'),
+                  subtitle: const Text('Evita gastar datos móviles al descargar'),
+                  value: downloads.wifiOnly,
+                  onChanged: (v) => downloads.wifiOnly = v,
+                ),
               ]),
             _Group(title: 'Acerca de', children: [
               ListTile(

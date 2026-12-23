@@ -44,7 +44,10 @@ abstract class AudioEngine {
   Stream<EngineSnapshot> get snapshots;
   Stream<String> get errors;
 
-  Future<void> setQueue(List<Song> songs, {int startIndex = 0, LocalPathResolver? localPathOf});
+  /// Carga la cola; [initialPosition] permite retomar la pista inicial en un
+  /// punto (p. ej. al restaurar la última sesión).
+  Future<void> setQueue(List<Song> songs,
+      {int startIndex = 0, LocalPathResolver? localPathOf, Duration? initialPosition});
   Future<void> play();
   Future<void> pause();
   Future<void> stop();
@@ -54,6 +57,9 @@ abstract class AudioEngine {
   Future<void> previous();
   Future<void> setShuffle(bool enabled);
   Future<void> setRepeat(RepeatMode mode);
+
+  /// Velocidad de reproducción (1.0 = normal).
+  Future<void> setSpeed(double speed);
 
   /// Quita de la cola cargada la pista en [index] (sin recargar la cola).
   Future<void> removeAt(int index);

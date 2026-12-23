@@ -1,0 +1,45 @@
+import 'dart:io';
+
+import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/ui/page/tab/settings_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../model/song_model_test.dart' show FakeEngine;
+
+void main() {
+  late SongModel songModel;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    StorageManager.sharedPreferences = await SharedPreferences.getInstance();
+    StorageManager.documentsDirectory = Directory.systemTemp;
+    StorageManager.temporaryDirectory = Directory.systemTemp;
+    songModel = SongModel(engine: FakeEngine());
+  });
+
+  tearDown(() => songModel.dispose());
+
+  testWidgets('General muestra los grupos de ajustes', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
+        ChangeNotifierProvider<SongModel>.value(value: songModel),
+        ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
+      ],
+      child: const MaterialApp(home: SettingsPage()),
+    ));
+    expect(find.text('APARIENCIA'), findsOneWidget);
+    expect(find.text('REPRODUCCIÓN'), findsOneWidget);
+    expect(find.text('ACERCA DE'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

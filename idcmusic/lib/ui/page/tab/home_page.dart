@@ -1,11 +1,10 @@
 import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
+import 'package:church_of_christ/model/catalog_cache.dart';
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
-import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
-import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
 import 'package:church_of_christ/service/base_repository.dart';
@@ -14,7 +13,6 @@ import 'package:church_of_christ/ui/page/artist_detail_page.dart';
 import 'package:church_of_christ/ui/page/library/library_page.dart';
 import 'package:church_of_christ/ui/page/search_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
-import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/welcome_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/skeleton.dart';
@@ -197,6 +195,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
       child: ListView(
         padding: const EdgeInsets.only(bottom: 16),
         children: <Widget>[
+          if (home.offline) _OfflineBanner(home: home),
           const SizedBox(height: 8),
           _QuickAccess(catalog: catalog),
           if (themes.isNotEmpty) ...[
@@ -253,6 +252,34 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
             ),
           ],
           if (home.songsRecently.isNotEmpty) RecentlySongs(home.songsRecently),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aviso discreto cuando la red falló y se muestra el catálogo guardado.
+class _OfflineBanner extends StatelessWidget {
+  final HomeModel home;
+  const _OfflineBanner({required this.home});
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppPalette.mutedOf(context);
+    final at = home.cachedAt;
+    final text = 'Sin conexión · catálogo guardado${at == null ? '' : ' · actualizado ${relativeAge(at)}'}';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+      decoration: BoxDecoration(color: AppPalette.surface2Of(context), borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off, size: 18, color: muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text, style: TextStyle(fontSize: 12, color: muted), maxLines: 2, overflow: TextOverflow.ellipsis),
+          ),
+          TextButton(onPressed: home.refresh, child: const Text('Reintentar')),
         ],
       ),
     );

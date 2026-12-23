@@ -77,6 +77,25 @@ class _MyAppState extends State<MyApp> {
     });
   }
 
+  /// "Seguir escuchando": recupera la última cola en pausa. Primero se cargan
+  /// las descargas para que las pistas guardadas suenen desde el archivo local.
+  bool _restoreStarted = false;
+
+  void _restoreSession(BuildContext context) {
+    if (_restoreStarted) return;
+    _restoreStarted = true;
+    final songModel = context.read<SongModel>();
+    final downloads = context.read<DownloadModel>();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await downloads.load();
+      } catch (e) {
+        debugPrint('descargas no disponibles al restaurar: $e');
+      }
+      await songModel.restoreLastSession(localPathOf: downloads.localPathFor);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
@@ -92,6 +111,7 @@ class _MyAppState extends State<MyApp> {
       ],
       child: Consumer<ThemeModel>(
         builder: (context, themeModel, child) {
+          _restoreSession(context);
           return RefreshConfiguration(
             hideFooterWhenNotFull: true,
             child: MaterialApp(

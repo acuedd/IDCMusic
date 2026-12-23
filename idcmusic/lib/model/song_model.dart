@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
@@ -8,6 +9,7 @@ import 'package:church_of_christ/provider/view_state_refresh_list_model.dart';
 import 'package:church_of_christ/service/base_repository.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 export 'package:church_of_christ/player/audio/audio_engine.dart' show RepeatMode, EngineSnapshot;
 
@@ -65,6 +67,103 @@ class SongModel with ChangeNotifier {
       : engine = engine ?? JustAudioEngine(ready: ready) {
     _subs.add(this.engine.snapshots.listen(_onSnapshot));
     _subs.add(this.engine.errors.listen(_onEngineFailed));
+    final saved = _prefs?.getDouble(kPlaybackSpeed);
+    if (saved != null && speeds.contains(saved)) _speed = saved;
+  }
+
+  // ---- persistencia ("Seguir escuchando" y velocidad) --------------------
+
+  static const String kLastQueue = 'kLastQueue';
+  static const String kLastQueueIndex = 'kLastQueueIndex';
+  static const String kLastQueuePosition = 'kLastQueuePositionMs';
+  static const String kLastQueueDuration = 'kLastQueueDurationMs';
+  static const String kPlaybackSpeed = 'kPlaybackSpeed';
+
+  /// Cada cuánto se guarda, como mucho, la posición mientras suena.
+  static const Duration positionSaveEvery = Duration(seconds: 5);
+
+  /// Preferencias, o `null` si aún no se inicializó el almacenamiento (tests).
+  static SharedPreferences? get _prefs {
+    try {
+      return StorageManager.sharedPreferences;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Se restauró la última sesión pero el motor todavía no tiene esa cola
+  /// cargada: el primer play/abrir la carga y retoma en [_pendingSeek].
+  bool _restoredPending = false;
+  Duration? _pendingSeek;
+  int _lastSavedPositionMs = -1;
+
+  bool get hasRestoredSession => _restoredPending;
+
+  void _saveQueue() {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    StorageManager.writeList(kLastQueue, _songs.map((s) => s.toJson()).toList())
+        .catchError((Object e) => debugPrint('SongModel: no se guardó la cola ($e)'));
+    _saveIndex();
+  }
+
+  void _saveIndex() {
+    _prefs?.setInt(kLastQueueIndex, _currentSongIndex);
+  }
+
+  /// Guarda la posición; sin [force], solo si cambió al menos
+  /// [positionSaveEvery] desde la última vez.
+  void _savePosition({bool force = false}) {
+    final prefs = _prefs;
+    if (prefs == null || _restoredPending || _songs.isEmpty) return;
+    final ms = _position.inMilliseconds;
+    if (!force && (ms - _lastSavedPositionMs).abs() < positionSaveEvery.inMilliseconds) return;
+    _lastSavedPositionMs = ms;
+    prefs.setInt(kLastQueuePosition, ms);
+    final d = _duration;
+    if (d != null && d > Duration.zero) prefs.setInt(kLastQueueDuration, d.inMilliseconds);
+  }
+
+  /// Recupera la cola, la pista y la posición de la última sesión sin
+  /// empezar a sonar (el mini reproductor la muestra en pausa). Si lo
+  /// guardado está dañado, se ignora.
+  Future<void> restoreLastSession({LocalPathResolver? localPathOf}) async {
+    final prefs = _prefs;
+    if (prefs == null || hasSongs) return;
+    try {
+      final items = await StorageManager.readList(kLastQueue);
+      final songs = items.map(Song.fromJsonMap).toList();
+      if (songs.isEmpty || hasSongs || _disposed) return;
+      final index = (prefs.getInt(kLastQueueIndex) ?? 0).clamp(0, songs.length - 1);
+      final ms = prefs.getInt(kLastQueuePosition) ?? 0;
+      setQueue(songs, localPathOf: localPathOf);
+      _currentSongIndex = index;
+      _pendingSeek = ms > 0 ? Duration(milliseconds: ms) : null;
+      _position = _pendingSeek ?? Duration.zero;
+      final durMs = prefs.getInt(kLastQueueDuration) ?? 0;
+      _duration = durMs > 0 ? Duration(milliseconds: durMs) : null;
+      _lastSavedPositionMs = ms;
+      _restoredPending = true;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('SongModel: sesión guardada ilegible, se ignora ($e)');
+    }
+  }
+
+  // ---- velocidad ----------------------------------------------------------
+
+  /// Velocidades que ofrece el reproductor.
+  static const List<double> speeds = [0.75, 1.0, 1.25, 1.5];
+
+  double _speed = 1.0;
+  double get speed => _speed;
+
+  Future<void> setSpeed(double speed) async {
+    if (!speeds.contains(speed) || speed == _speed) return;
+    _speed = speed;
+    _prefs?.setDouble(kPlaybackSpeed, speed);
+    notifyListeners();
+    await _guard(() => engine.setSpeed(speed));
   }
 
   final AudioEngine engine;
@@ -168,6 +267,7 @@ class SongModel with ChangeNotifier {
 
   void setCurrentIndex(int index) {
     _currentSongIndex = index;
+    _saveIndex();
     notifyListeners();
   }
 
@@ -185,11 +285,16 @@ class SongModel with ChangeNotifier {
     _songs = List.of(songs);
     _localPathOf = localPathOf ?? _localPathOf;
     if (_currentSongIndex >= _songs.length) _currentSongIndex = 0;
+    // Una cola nueva reemplaza la sesión restaurada que no llegó a sonar.
+    _restoredPending = false;
+    _pendingSeek = null;
+    _saveQueue();
     notifyListeners();
   }
 
   void addSongs(List<Song> songs, BuildContext context) {
     _songs.addAll(songs);
+    _saveQueue();
     notifyListeners();
   }
 
@@ -200,6 +305,7 @@ class SongModel with ChangeNotifier {
     final removingCurrent = index == _currentSongIndex;
     final removed = _songs.removeAt(index);
     _failedIds.remove(_idOf(removed));
+    _saveQueue();
     if (_songs.isEmpty) {
       _currentSongIndex = 0;
       _cancelLoadTimer();
@@ -218,7 +324,9 @@ class SongModel with ChangeNotifier {
       return;
     }
     if (index < _currentSongIndex) _currentSongIndex--;
+    _saveIndex();
     notifyListeners();
+    if (_restoredPending) return; // el motor aún no tiene la cola
     await _guard(() => engine.removeAt(index));
   }
 
@@ -235,7 +343,9 @@ class SongModel with ChangeNotifier {
     } else if (from > _currentSongIndex && to <= _currentSongIndex) {
       _currentSongIndex++;
     }
+    _saveQueue();
     notifyListeners();
+    if (_restoredPending) return; // el motor aún no tiene la cola
     await _guard(() => engine.move(from, to));
   }
 
@@ -341,16 +451,24 @@ class SongModel with ChangeNotifier {
     _generation++;
     final gen = _generation;
     _currentSongIndex = index.clamp(0, _songs.length - 1);
+    // Primera apertura de una sesión restaurada: retoma donde se quedó.
+    final initial = _restoredPending ? _pendingSeek : null;
+    _restoredPending = false;
+    _pendingSeek = null;
+    _saveIndex();
     _isPlaying = false;
     _isBuffering = true;
-    _position = Duration.zero;
+    _position = initial ?? Duration.zero;
     _duration = null;
     _error = null;
     notifyListeners();
     _armLoadTimer(_currentSongIndex);
     try {
-      await engine.setQueue(_songs, startIndex: _currentSongIndex, localPathOf: _localPathOf);
+      await engine.setQueue(_songs,
+          startIndex: _currentSongIndex, localPathOf: _localPathOf, initialPosition: initial);
       if (gen != _generation) return; // llegó otra apertura mientras tanto
+      if (_speed != 1.0) await _guard(() => engine.setSpeed(_speed));
+      if (gen != _generation) return;
       _startPlayback();
     } catch (_) {
       // El motor ya emitió el error por su stream; aquí solo garantizamos
@@ -373,7 +491,9 @@ class SongModel with ChangeNotifier {
   Future<void> retry() => open();
 
   void _onSnapshot(EngineSnapshot s) {
-    if (_songs.isEmpty) return;
+    // Con una sesión restaurada sin abrir, el motor está vacío: lo que mande
+    // no describe la cola que se muestra.
+    if (_songs.isEmpty || _restoredPending) return;
     final index = s.currentIndex ?? _currentSongIndex;
     final stillLoading = s.isBuffering && s.position == Duration.zero;
     if (stillLoading) {
@@ -391,6 +511,8 @@ class SongModel with ChangeNotifier {
     // Anterior se habilita al pasar 3 s: hay que avisar en ese cruce.
     final crossed3s = (_position <= const Duration(seconds: 3)) != (s.position <= const Duration(seconds: 3));
 
+    final indexChanged = index != _currentSongIndex;
+    final stopped = _isPlaying && !s.isPlaying;
     if (index < _songs.length) _currentSongIndex = index;
     _isPlaying = s.isPlaying;
     _isBuffering = s.isBuffering;
@@ -401,6 +523,8 @@ class SongModel with ChangeNotifier {
     _repeat = s.repeat;
     // Si la pista avanza, el error anterior ya no aplica.
     if (s.isPlaying && s.position > Duration.zero) _error = null;
+    if (indexChanged) _saveIndex();
+    _savePosition(force: indexChanged || stopped);
     if (changed || crossed3s) notifyListeners();
   }
 
@@ -461,6 +585,7 @@ class SongModel with ChangeNotifier {
 
   Future<void> playOrPause() async {
     if (!hasSongs) return;
+    if (_restoredPending) return open();
     if (currentFailed) return retry();
     if (_isPlaying) {
       await _guard(engine.pause);
@@ -470,10 +595,24 @@ class SongModel with ChangeNotifier {
   }
 
   Future<void> play() => playOrPause();
-  Future<void> pause() => _guard(engine.pause);
-  Future<void> seek(Duration position) => _guard(() => engine.seek(position));
+  Future<void> pause() async {
+    await _guard(engine.pause);
+    _savePosition(force: true);
+  }
+
+  Future<void> seek(Duration position) async {
+    if (_restoredPending) {
+      // Aún no hay nada cargado: se recuerda para la primera apertura.
+      _pendingSeek = position;
+      _position = position;
+      notifyListeners();
+      return;
+    }
+    await _guard(() => engine.seek(position));
+  }
 
   Future<void> stop() async {
+    _savePosition(force: true);
     _cancelLoadTimer();
     await _guard(engine.stop);
     _isPlaying = false;
@@ -484,6 +623,12 @@ class SongModel with ChangeNotifier {
 
   Future<void> playAt(int index) async {
     if (index < 0 || index >= _songs.length) return;
+    if (_restoredPending) {
+      if (index != _currentSongIndex) _pendingSeek = null;
+      _failedIds.remove(_idOf(_songs[index]));
+      await _openAt(index);
+      return;
+    }
     if (currentFailed) {
       _failedIds.remove(_idOf(_songs[index]));
       await _openAt(index);
@@ -502,6 +647,10 @@ class SongModel with ChangeNotifier {
 
   Future<void> next() async {
     if (!canGoNext) return;
+    if (_restoredPending) {
+      final n = _nextPlayable(_currentSongIndex);
+      if (n != null) return playAt(n);
+    }
     if (_isShuffle) {
       final others = _playableIndices.where((i) => i != _currentSongIndex).toList();
       return playAt(others[Random().nextInt(others.length)]);
@@ -516,6 +665,14 @@ class SongModel with ChangeNotifier {
 
   Future<void> previous() async {
     if (!canGoPrevious) return;
+    if (_restoredPending) {
+      // Pasados 3 s, "anterior" reinicia la pista; si no, va a la anterior.
+      final restart = _position > const Duration(seconds: 3);
+      final p = restart ? _currentSongIndex : (_previousPlayable(_currentSongIndex) ?? _currentSongIndex);
+      _pendingSeek = null;
+      _failedIds.remove(_idOf(_songs[p]));
+      return _openAt(p);
+    }
     if (currentFailed) {
       final p = _previousPlayable(_currentSongIndex);
       if (p != null) await _openAt(p);
@@ -570,6 +727,7 @@ class SongModel with ChangeNotifier {
 
   @override
   void dispose() {
+    _savePosition(force: true);
     _disposed = true;
     _cancelLoadTimer();
     _sleepTicker?.cancel();

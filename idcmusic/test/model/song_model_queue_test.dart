@@ -15,7 +15,7 @@ class FakeEngine implements AudioEngine {
   @override
   Stream<String> get errors => errs.stream;
   @override
-  Future<void> setQueue(List<Song> songs, {int startIndex = 0, LocalPathResolver? localPathOf}) async =>
+  Future<void> setQueue(List<Song> songs, {int startIndex = 0, LocalPathResolver? localPathOf, Duration? initialPosition}) async =>
       calls.add('setQueue:${songs.map((s) => s.songid).join(',')}:$startIndex');
   @override
   Future<void> play() async => calls.add('play');
@@ -35,6 +35,8 @@ class FakeEngine implements AudioEngine {
   Future<void> setShuffle(bool e) async {}
   @override
   Future<void> setRepeat(RepeatMode m) async {}
+  @override
+  Future<void> setSpeed(double s) async => calls.add('speed:$s');
   @override
   Future<void> removeAt(int i) async => calls.add('removeAt:$i');
   @override

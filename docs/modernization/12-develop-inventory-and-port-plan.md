@@ -335,3 +335,35 @@ Decisión del usuario: propuesta A. `AppPalette` deja el navy genérico y toma c
 - Evidencia: `42-inicio-naranja.png`, `43-biblioteca-naranja.png`, `44-reproductor-naranja.png`,
   `45-ajustes-naranja.png`, `46-ajustes-claro-naranja.png`, `47-inicio-claro-naranja.png`,
   `48-biblioteca-claro-naranja.png`.
+
+## 16. Mejoras funcionales, segunda ronda (2026-12-24)
+
+- **Seguir escuchando**: `SongModel` guarda la cola (JSON), la pista, la posición (cada 5 s y al
+  pausar/parar) y la duración. Al abrir la app el mini reproductor muestra la última pista en
+  pausa y el primer play retoma donde se quedó (`AudioEngine.setQueue(initialPosition:)`).
+  Claves `kLastQueue*`; cualquier dato ilegible se ignora.
+- **Velocidad de reproducción** 0.75× / 1× / 1.25× / 1.5× en el menú del reproductor, persistida
+  (`kPlaybackSpeed`) y reaplicada al cargar la cola.
+- **Caché del catálogo** (`lib/model/catalog_cache.dart`): las cuatro respuestas crudas se
+  guardan en `catalog_cache.json`. Al arrancar se pinta desde disco y se refresca por detrás;
+  si la red falla con datos en pantalla, `HomeModel.offline = true` y no se entra en error.
+  Inicio muestra un banner "Sin conexión · catálogo guardado · actualizado hace N" con
+  Reintentar.
+- **Descargar todo** (`DownloadAllButton`) en Biblioteca › Canciones, listas (Recientes, artista,
+  temas) y álbumes: confirma cuántas faltan, descarga con `downloadMany` y resume el
+  resultado. **Solo con wifi** (activado por defecto, `connectivity_plus`) en General › Descargas;
+  si no hay wifi, las descargas individuales y en lote avisan con un snackbar
+  (`DownloadBlocked`).
+- **Disclaimer de primer uso** rehecho: logo, tres tarjetas cortas (gratis y sin ánimo de lucro,
+  no alojamos el audio, cómo reportar) y un solo botón "Entendido, empezar". Sin PageView ni
+  textos desbordados.
+- **Código muerto**: fuera `utils/theme.dart`, `user_library.dart`, `artists_carousel.dart`,
+  `for_you_carousel.dart`. `artist_page`/`item_author` siguen porque `artist_full_page` (ruta
+  viva) los usa.
+- **Tests**: 90 en verde; nuevos `song_model_session_test`, `catalog_cache_test` (incluye
+  HomeModel con red simulada), descargas con wifi, y smoke tests de Disclaimer y Ajustes.
+- Evidencia: `49-disclaimer.png`, `50-seguir-escuchando.png`, `51-velocidad.png`,
+  `52-descargar-todo.png`, `53-sin-conexion.png`, `54-descarga-bloqueada-wifi.png`,
+  `55-ajustes-solo-wifi.png`.
+- Pendiente para otra ronda: deep links para compartir, Android Auto / widget, importar
+  archivos locales.

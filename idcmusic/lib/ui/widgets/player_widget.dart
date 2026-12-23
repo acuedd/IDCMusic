@@ -35,8 +35,12 @@ class PlayerWidget extends StatelessWidget {
                 stream: _songData.snapshots,
                 builder: (context, snap) {
                   final s = snap.data;
-                  final total = s?.duration?.inMilliseconds ?? 0;
-                  final value = total > 0 ? (s!.position.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
+                  // Sesión restaurada: el motor aún no tiene la cola, así que
+                  // se pinta la posición guardada en el modelo.
+                  final restored = _songData.hasRestoredSession;
+                  final total = restored ? (_songData.duration?.inMilliseconds ?? 0) : (s?.duration?.inMilliseconds ?? 0);
+                  final posMs = restored ? _songData.position.inMilliseconds : (s?.position.inMilliseconds ?? 0);
+                  final value = total > 0 ? (posMs / total).clamp(0.0, 1.0) : 0.0;
                   return LinearProgressIndicator(
                     value: total > 0 ? value : null,
                     minHeight: 2,
