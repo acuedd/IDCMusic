@@ -58,13 +58,18 @@ class RotatePlayer extends AnimatedWidget{
       child: RotationTransition( 
         turns: animation,
         child: Center( 
-          child: ClipRRect( 
-            borderRadius: BorderRadius.circular(30.0),
-            child: Container(
-              child: Utils.image(songModel.currentSongOrNull?.pic, 
-                width: widthScreenAspectRatio, 
-                height: widthScreenAspectRatio, 
-                fit: BoxFit.cover),
+          child: Hero(
+            tag: 'now-playing-cover',
+            child: ClipRRect( 
+              borderRadius: BorderRadius.circular(30.0),
+              child: SizedBox(
+                width: widthScreenAspectRatio,
+                height: widthScreenAspectRatio,
+                child: Utils.image(songModel.currentSongOrNull?.pic, 
+                  width: widthScreenAspectRatio, 
+                  height: widthScreenAspectRatio, 
+                  fit: BoxFit.cover),
+              ),
             ),
           ),
         ),                       

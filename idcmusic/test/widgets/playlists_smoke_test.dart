@@ -44,7 +44,7 @@ void main() {
     await tester.pumpWidget(wrap(const PlaylistsPage()));
     expect(find.text('Mis listas'), findsOneWidget);
     expect(find.text('Nueva lista'), findsOneWidget);
-    expect(find.textContaining('Crea una lista'), findsOneWidget);
+    expect(find.textContaining('Crea una con el botón'), findsOneWidget);
   });
 
   testWidgets('Nueva lista: el diálogo valida el nombre y crea la lista', (tester) async {

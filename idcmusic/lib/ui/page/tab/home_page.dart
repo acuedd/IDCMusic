@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/collections_model.dart';
+import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
@@ -16,6 +17,7 @@ import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/welcome_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/skeleton.dart';
 import 'package:church_of_christ/ui/widgets/dialog_presentation.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/recently_songs.dart';
@@ -175,7 +177,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
   }
 
   Widget _body(BuildContext context, HomeModel home) {
-    if (home.busy && !home.hasData) return ViewStateBusyWidget();
+    if (home.busy && !home.hasData) return const HomeSkeleton();
     if (home.error && !home.hasData) {
       return ViewStateErrorWidget(error: home.viewStateError!, onPressed: home.initData);
     }
@@ -298,10 +300,12 @@ class _QuickAccess extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final favorites = context.watch<FavoriteModel>().favoriteSong;
-    final playlists = context.watch<PlaylistsModel>().playlists;
+    final downloads = context.watch<DownloadModel>().downloadSong;
+    final recent = context.watch<HomeModel>().songsRecently;
     final n = catalog.songs.length;
     String plural(int k, String one, String many) => '$k ${k == 1 ? one : many}';
+    // Solo atajos que no están ya en la barra inferior: Favoritas y Listas
+    // tienen su pestaña; estos tres son acciones o rincones de Biblioteca.
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
@@ -313,18 +317,22 @@ class _QuickAccess extends StatelessWidget {
             onTap: n == 0 ? null : () => SongListPage.play(context, catalog.songs, shuffle: true),
           ),
           const SizedBox(width: 10),
+          if (!Platform.isIOS) ...[
+            _QuickCard(
+              icon: Icons.cloud_done_outlined,
+              title: 'Descargadas',
+              subtitle: downloads.isEmpty ? 'Sin conexión' : plural(downloads.length, 'canción', 'canciones'),
+              onTap: () => LibraryPage.open(context, initialTab: 3),
+            ),
+            const SizedBox(width: 10),
+          ],
           _QuickCard(
-            icon: Icons.favorite,
-            title: 'Favoritas',
-            subtitle: plural(favorites.length, 'canción', 'canciones'),
-            onTap: () => SongListPage.open(context, title: 'Favoritas', songs: List<Song>.from(favorites)),
-          ),
-          const SizedBox(width: 10),
-          _QuickCard(
-            icon: Icons.queue_music,
-            title: 'Mis listas',
-            subtitle: plural(playlists.length, 'lista', 'listas'),
-            onTap: () => Navigator.push(context, SlideLeftRouteBuilder(const PlaylistsPage(showBack: true))),
+            icon: Icons.history,
+            title: 'Recientes',
+            subtitle: recent.isEmpty ? 'Aún nada' : plural(recent.length, 'canción', 'canciones'),
+            onTap: recent.isEmpty
+                ? null
+                : () => SongListPage.open(context, title: 'Recientes', subtitle: 'Lo último que escuchaste', songs: List<Song>.from(recent)),
           ),
         ],
       ),

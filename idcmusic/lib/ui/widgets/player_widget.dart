@@ -1,6 +1,7 @@
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -51,19 +52,22 @@ class PlayerWidget extends StatelessWidget {
                       child: InkWell(
                         onTap: () => Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const PlayPage(nowPlay: false)),
+                          SlideUpRouteBuilder(const PlayPage(nowPlay: false)),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.only(left: 16),
                           child: Row(
                             children: [
-                              CoverArt(
+                              Hero(
+                            tag: 'now-playing-cover',
+                            child: CoverArt(
                                 imageUrl: song.pic,
                                 label: song.name_collection?.toString() ?? song.title ?? '',
                                 seed: song.name_collection ?? song.songid,
                                 size: 44,
                                 radius: 8,
                               ),
+                          ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(

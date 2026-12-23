@@ -91,16 +91,16 @@ class _TabNavigatorState extends State<Tabnavigator>{
       bottomNavigationBar: Container(
         padding: const EdgeInsets.only(top: 6.0, bottom: 2.0),
         decoration: BoxDecoration(
-          color: AppPalette.isDark(context) ? AppPalette.nav : Theme.of(context).colorScheme.secondary,
-          border: AppPalette.isDark(context) ? const Border(top: BorderSide(color: AppPalette.divider)) : null,
+          color: AppPalette.isDark(context) ? AppPalette.nav : Colors.white,
+          border: Border(top: BorderSide(color: AppPalette.isDark(context) ? AppPalette.divider : Colors.black12)),
         ),
         child: BottomNavigationBar(
           type: BottomNavigationBarType.fixed,
           currentIndex: _selectedIndex,
           backgroundColor: Colors.transparent,
           elevation: 0,
-          selectedItemColor: AppPalette.isDark(context) ? AppPalette.text : Colors.white,
-          unselectedItemColor: AppPalette.isDark(context) ? AppPalette.muted : Colors.white70,
+          selectedItemColor: AppPalette.isDark(context) ? AppPalette.text : Theme.of(context).colorScheme.secondary,
+          unselectedItemColor: AppPalette.isDark(context) ? AppPalette.muted : AppPalette.mutedOf(context),
           selectedFontSize: 12,
           unselectedFontSize: 12,
           onTap: (int index){
@@ -152,10 +152,10 @@ class _Pill extends StatelessWidget {
       height: 30,
       margin: const EdgeInsets.only(bottom: 2),
       decoration: BoxDecoration(
-        color: dark ? AppPalette.accent.withAlpha(115) : Colors.white.withAlpha(60),
+        color: dark ? AppPalette.accent.withAlpha(115) : Theme.of(context).colorScheme.secondary.withAlpha(36),
         borderRadius: BorderRadius.circular(15),
       ),
-      child: Icon(icon, size: 22, color: dark ? AppPalette.text : Colors.white),
+      child: Icon(icon, size: 22, color: dark ? AppPalette.text : Theme.of(context).colorScheme.secondary),
     );
   }
 }
