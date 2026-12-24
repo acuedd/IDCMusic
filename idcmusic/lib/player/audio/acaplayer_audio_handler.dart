@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/car/car_library.dart';
+import 'package:church_of_christ/service/widget_bridge.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'package:just_audio/just_audio.dart';
 import 'package:rxdart/rxdart.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Pide a la app que arme una cola con [songs] y arranque en [index].
 typedef PlaySongs = void Function(List<Song> songs, int index);
@@ -27,9 +30,9 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
   static const channelId = 'gt.com.acuedd.idcmusic.channel.audio';
 
   /// Registra el servicio con el sistema. Debe llamarse antes de `runApp`.
-  static Future<AcaplayerAudioHandler> init({required Color notificationColor}) async {
+  static Future<AcaplayerAudioHandler> init({required Color notificationColor, WidgetBridge? widgetBridge}) async {
     final h = await AudioService.init(
-      builder: () => AcaplayerAudioHandler(),
+      builder: () => AcaplayerAudioHandler(widgetBridge: widgetBridge),
       config: AudioServiceConfig(
         androidNotificationChannelId: channelId,
         androidNotificationChannelName: 'Reproducción',
@@ -45,6 +48,48 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
     );
     instance = h;
     return h;
+  }
+
+  /// Refresco del widget de inicio. Con él, cada cambio de canción o de
+  /// reproducir/pausar se deja en `widget_now`.
+  final WidgetBridge? widgetBridge;
+
+  AcaplayerAudioHandler({this.widgetBridge}) {
+    if (widgetBridge == null) return;
+    _widgetSubs.add(mediaItem.listen((_) => _publishNow()));
+    _widgetSubs.add(playbackState.listen((_) => _publishNow()));
+  }
+
+  final List<StreamSubscription> _widgetSubs = [];
+
+  /// Último «ahora suena» escrito; `playbackState` se publica con cada
+  /// posición, así que solo se escribe y refresca cuando algo visible cambia.
+  String? _lastNow;
+  Future<void> _nowWrites = Future.value();
+
+  void _publishNow() {
+    final item = mediaItem.value;
+    final now = item == null
+        ? null
+        : jsonEncode({'title': item.title, 'artist': item.artist, 'playing': playbackState.value.playing});
+    if (now == _lastNow) return;
+    _lastNow = now;
+    // Encadenadas para que la última escritura sea siempre el último estado.
+    _nowWrites = _nowWrites.then((_) => _writeNow(now));
+  }
+
+  Future<void> _writeNow(String? now) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (now == null) {
+        await p.remove(kWidgetNow);
+      } else {
+        await p.setString(kWidgetNow, now);
+      }
+      await widgetBridge?.refresh();
+    } catch (e) {
+      debugPrint('widget de inicio: no se pudo publicar lo que suena ($e)');
+    }
   }
 
   /// Biblioteca para el coche; sin ella la raíz está vacía.
@@ -298,7 +343,7 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
   }
 
   Future<void> dispose() async {
-    for (final s in _subs) {
+    for (final s in [..._subs, ..._widgetSubs]) {
       await s.cancel();
     }
     _library?.changes.removeListener(_onLibraryChanged);

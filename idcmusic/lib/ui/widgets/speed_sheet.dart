@@ -12,8 +12,17 @@ String speedLabel(double speed) {
   return '$s×';
 }
 
-/// Hoja de velocidad: valor actual, −/+ de 0.05, control deslizante y
-/// accesos rápidos. Pensada para ensayar a un tempo más lento o más rápido.
+/// "Original", "+1 semitono", "−2 semitonos".
+String pitchLabel(int semitones) {
+  if (semitones == 0) return 'Original';
+  final sign = semitones > 0 ? '+' : '−';
+  final n = semitones.abs();
+  return '$sign$n ${n == 1 ? 'semitono' : 'semitonos'}';
+}
+
+/// Hoja de velocidad y tono: valor actual, −/+ de 0.05, control deslizante y
+/// accesos rápidos; debajo, el tono en semitonos. Pensada para ensayar a un
+/// tempo o en una tonalidad distinta.
 class SpeedSheet extends StatelessWidget {
   const SpeedSheet({super.key});
 
@@ -30,11 +39,18 @@ class SpeedSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final songModel = context.watch<SongModel>();
     final speed = songModel.speed;
+    final pitch = songModel.pitch;
+    final canPitch = songModel.pitchAvailable;
     final muted = AppPalette.mutedOf(context);
     final accent = AppPalette.accentOnOf(context);
     void set(double v) {
       Haptics.select();
       songModel.setSpeed(v);
+    }
+
+    void setPitch(int v) {
+      Haptics.select();
+      songModel.setPitch(v);
     }
 
     return SafeArea(
@@ -47,7 +63,7 @@ class SpeedSheet extends StatelessWidget {
               Icon(Icons.speed, color: accent),
               const SizedBox(width: 12),
               const Expanded(
-                child: Text('Velocidad de reproducción', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                child: Text('Velocidad y tono', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               ),
             ]),
             const SizedBox(height: 12),
@@ -98,8 +114,39 @@ class SpeedSheet extends StatelessWidget {
                   ),
               ],
             ),
+            const SizedBox(height: 12),
+            Row(children: [
+              const Text('Tono', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Bajar tono',
+                onPressed: !canPitch || pitch <= SongModel.minPitch ? null : () => setPitch(pitch - 1),
+                icon: const Icon(Icons.remove),
+              ),
+              Semantics(
+                liveRegion: true,
+                child: SizedBox(
+                  width: 120,
+                  child: Text(pitchLabel(pitch),
+                      textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Subir tono',
+                onPressed: !canPitch || pitch >= SongModel.maxPitch ? null : () => setPitch(pitch + 1),
+                icon: const Icon(Icons.add),
+              ),
+              const Spacer(),
+              if (pitch != 0 && canPitch)
+                TextButton(onPressed: () => setPitch(0), child: const Text('Original'))
+              else
+                const SizedBox(width: 80),
+            ]),
             const SizedBox(height: 8),
-            Text('El tono no cambia al variar la velocidad.', style: TextStyle(fontSize: 13, color: muted)),
+            Text(
+              canPitch ? 'La velocidad y el tono se ajustan por separado.' : 'Tu dispositivo no permite cambiar el tono',
+              style: TextStyle(fontSize: 13, color: muted),
+            ),
           ],
         ),
       ),

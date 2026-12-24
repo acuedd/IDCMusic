@@ -1,6 +1,23 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [4.1.0] - 24 de diciembre de 2026
+Herramientas de ensayo en el reproductor, un widget para la pantalla de inicio y nombres del catálogo más limpios.
+
+### Reproductor
+* Tono en semitonos, de −6 a +6, independiente de la velocidad: la hoja «Velocidad» pasa a llamarse «Velocidad y tono», el ajuste se conserva al cambiar de canto y al reabrir la app, y la entrada del menú «⋮» muestra el tono activo. Si el dispositivo no permite cambiar el tono, la fila lo dice y se deshabilita.
+* «Repetir tramo A–B» en el menú «⋮»: se marca A y B sobre la canción que suena y el reproductor vuelve a A cada vez que llega a B; una ficha «A 0:12 – B 0:40» sobre los controles permite quitarlo con un toque. El tramo se limpia al cambiar de canto.
+* La práctica coral restaura al salir el tono que tenía el usuario, en vez de volver siempre al original.
+
+### Inicio
+* Widget para la pantalla de inicio de Android: muestra el mensaje del día con su cita, la canción del día, lo que está sonando y los botones de anterior, reproducir/pausar y siguiente. Cambia de día solo, aunque la app no se abra; al tocar el mensaje se abre la app y al tocar la canción del día empieza a sonar.
+
+### Catálogo
+* Los nombres de canciones, artistas y colecciones se limpian al indexar: sin coma o punto colgante («Casi grupo,», «Acapella .»), sin el nombre repetido («Cantopella Cantopella») y con las variantes de un mismo artista agrupadas en una sola entrada en Biblioteca y en la búsqueda. Funciona también con el catálogo guardado sin conexión.
+
+### Corregido
+* En Biblioteca, el buscador ya no se queda con el foco al cambiar de pestaña ni al tocar fuera, así que el teclado no se reabre solo al cerrar un diálogo como «Eliminar descargas».
+
 ## [4.0.3] - 24 de diciembre de 2026
 La app va más fluida: menos redibujados, catálogo indexado y listas que solo construyen lo visible.
 

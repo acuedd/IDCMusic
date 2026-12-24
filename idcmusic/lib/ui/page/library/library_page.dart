@@ -48,13 +48,22 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
       vsync: this,
       initialIndex: widget.initialTab.clamp(0, _tabCount - 1),
     );
+    _tabs.addListener(_onTabChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<HomeModel>().ensureLoaded();
     });
   }
 
+  // Las pestañas se mantienen vivas al cambiar, así que un buscador podría
+  // quedarse con el foco desde otra pestaña y reabrir el teclado al cerrarse
+  // un diálogo (por ejemplo «Eliminar descargas»). Al cambiar, se suelta.
+  void _onTabChanged() {
+    if (_tabs.indexIsChanging) FocusManager.instance.primaryFocus?.unfocus();
+  }
+
   @override
   void dispose() {
+    _tabs.removeListener(_onTabChanged);
     _tabs.dispose();
     super.dispose();
   }

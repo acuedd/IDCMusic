@@ -15,6 +15,7 @@ import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
 import 'package:church_of_christ/ui/widgets/player_carousel.dart';
 import 'package:church_of_christ/ui/page/equalizer_page.dart';
+import 'package:church_of_christ/ui/widgets/loop_sheet.dart';
 import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
 import 'package:church_of_christ/ui/widgets/speed_sheet.dart';
 import 'package:church_of_christ/ui/widgets/song_list_carrousel.dart';
@@ -382,6 +383,7 @@ class _Overlay extends StatelessWidget {
             ],
           ),
         ),
+        const LoopChip(),
         Player(songData: songModel, downloadData: downloadModel, nowPlay: nowPlay, compact: true),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
@@ -586,7 +588,7 @@ class _SleepTimerButton extends StatelessWidget {
   static String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 }
 
-/// Menú "⋮": velocidad de reproducción y ecualizador.
+/// Menú "⋮": velocidad y tono, tramo A–B y ecualizador.
 class _SpeedMenu extends StatelessWidget {
   final Color color;
   const _SpeedMenu({required this.color});
@@ -595,11 +597,14 @@ class _SpeedMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final songModel = context.watch<SongModel>();
     final muted = AppPalette.mutedOf(context);
+    final pitch = songModel.pitch;
+    final pitchSuffix = pitch == 0 ? '' : ' · Tono: ${pitch > 0 ? '+' : '−'}${pitch.abs()}';
     return PopupMenuButton<String>(
       tooltip: 'Más opciones',
       icon: Icon(Icons.more_vert, color: color),
       onSelected: (v) {
         if (v == 'speed') SpeedSheet.show(context);
+        if (v == 'loop') LoopSheet.show(context);
         if (v == 'eq') EqualizerPage.open(context);
       },
       itemBuilder: (_) => [
@@ -608,7 +613,15 @@ class _SpeedMenu extends StatelessWidget {
           child: Row(children: [
             Icon(Icons.speed, size: 20, color: muted),
             const SizedBox(width: 12),
-            Expanded(child: Text('Velocidad: ${speedLabel(songModel.speed)}')),
+            Expanded(child: Text('Velocidad: ${speedLabel(songModel.speed)}$pitchSuffix')),
+          ]),
+        ),
+        PopupMenuItem<String>(
+          value: 'loop',
+          child: Row(children: [
+            Icon(Icons.repeat, size: 20, color: muted),
+            const SizedBox(width: 12),
+            Expanded(child: Text(songModel.loopActive ? 'Tramo A–B activo' : 'Repetir tramo A–B')),
           ]),
         ),
         if (songModel.equalizer != null)
