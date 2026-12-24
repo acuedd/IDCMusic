@@ -100,4 +100,46 @@ void main() {
     // Con 6 canciones y n=3 es muy probable que cambie; se comprueba solo que no revienta.
     expect(c.length, 3);
   });
+
+  group('índice por colección', () {
+    final cols = [
+      ...collections,
+      Collection(id: 6, name_collection: 'HÍMNOS VOL. 1', fullname: 'Coro IDC', release_date: '2020-01-01'),
+      Collection(id: 7, fullname: 'Sin nombre'),
+    ];
+    final all = [
+      ...songs,
+      song(7, 'Otra del volumen', author: 'Solista', album: 'hímnos vol. 1 '),
+      song(8, 'Sin álbum', author: 'Solista'),
+    ];
+    final cat = Catalog(collections: cols, authors: authors, songs: all);
+    List<Song> filtro(Collection c) => all
+        .where((s) =>
+            Catalog.normalize('${s.name_collection ?? ''}') == Catalog.normalize(c.name_collection ?? ''))
+        .toList();
+
+    test('TC-001: coincide con el filtro directo, también si solo cambian acentos o mayúsculas', () {
+      for (final c in cols.where((c) => c.name_collection != null)) {
+        expect(cat.songsOfCollection(c).map((s) => s.songid), filtro(c).map((s) => s.songid));
+      }
+      expect(cat.songsOfCollection(cols[0]).map((s) => s.songid), [1, 2, 7]);
+      expect(cat.songsOfCollection(cols[5]).map((s) => s.songid), [1, 2, 7]);
+      // Una colección que no viene del catálogo (p. ej. de otra petición) también resuelve.
+      expect(cat.songsOfCollection(Collection(name_collection: 'himnos vol. 1')), hasLength(3));
+    });
+
+    test('TC-001: novedades, orden y artistas con colecciones homónimas', () {
+      expect(cat.novedades.map((c) => c.id), [3, 2, 6, 1, 5]);
+      expect(cat.collectionsSorted(CollectionSort.recent).map((c) => c.id), [3, 2, 6, 1, 5, 4, 7]);
+      expect(cat.artistNamed('Coro IDC')!.albums.map((c) => c.id), [1, 2, 5, 6]);
+      expect(cat.artistNamed('Solista')!.appearsIn.map((c) => c.id), [1, 2, 6]);
+    });
+
+    test('TC-002: sin canciones devuelve lista vacía y figura en emptyCollections', () {
+      expect(cat.songsOfCollection(cols[3]), isEmpty);
+      // Sin nombre no recoge las canciones sin álbum.
+      expect(cat.songsOfCollection(cols[6]), isEmpty);
+      expect(cat.emptyCollections.map((c) => c.id), [4, 7]);
+    });
+  });
 }
