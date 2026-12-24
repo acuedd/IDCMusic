@@ -17,6 +17,40 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+/// Fila de resultados: el modelo ligero que `ListView.builder` materializa
+/// solo para lo visible.
+sealed class _Row {
+  const _Row();
+}
+
+/// Encabezado de sección; [seeAll] añade «Ver las N» a las canciones.
+class _Header extends _Row {
+  final String text;
+  final bool seeAll;
+  const _Header(this.text, {this.seeAll = false});
+}
+
+class _Song extends _Row {
+  final int index;
+  const _Song(this.index);
+}
+
+/// Una sola fila con todos los chips de temas (es un `Wrap` corto).
+class _Themes extends _Row {
+  final List<String> themes;
+  const _Themes(this.themes);
+}
+
+class _Artist extends _Row {
+  final ArtistStats artist;
+  const _Artist(this.artist);
+}
+
+class _Album extends _Row {
+  final Collection album;
+  const _Album(this.album);
+}
+
 /// Búsqueda global sobre el catálogo ya cargado (sin red): canciones,
 /// artistas, álbumes y temas agrupados, filtrando mientras se escribe.
 /// Tolera acentos y un error de escritura, puede buscar dentro de las letras
@@ -118,6 +152,15 @@ class _SearchPageState extends State<SearchPage> {
             .toList();
     final themes = q.isEmpty ? <String>[] : catalog.themes(50).where((t) => textMatches(_query, t)).toList();
     final empty = q.isNotEmpty && songs.isEmpty && artists.isEmpty && albums.isEmpty && themes.isEmpty;
+    final rows = <_Row>[
+      if (songs.isNotEmpty) ...[
+        _Header('Canciones', seeAll: songs.length > _maxSongs),
+        for (var i = 0; i < songs.length && i < _maxSongs; i++) _Song(i),
+      ],
+      if (themes.isNotEmpty) ...[const _Header('Temas'), _Themes(themes)],
+      if (artists.isNotEmpty) ...[const _Header('Artistas'), for (final a in artists) _Artist(a)],
+      if (albums.isNotEmpty) ...[const _Header('Álbumes'), for (final c in albums) _Album(c)],
+    ];
 
     return Scaffold(
       body: SafeArea(
@@ -185,73 +228,11 @@ class _SearchPageState extends State<SearchPage> {
                           Text('Sin resultados para "$_query"', style: TextStyle(color: muted)),
                         ]),
                       )
-                    : ListView(
+                    : ListView.builder(
                         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.only(bottom: 24),
-                        children: [
-                          if (songs.isNotEmpty) ...[
-                            _header(context, 'Canciones', muted,
-                                action: songs.length > _maxSongs
-                                    ? TextButton(
-                                        onPressed: () {
-                                          _remember();
-                                          SongListPage.open(context,
-                                              title: 'Resultados', subtitle: '"$_query"', songs: songs);
-                                        },
-                                        child: Text('Ver las ${songs.length}'),
-                                      )
-                                    : null),
-                            for (var i = 0; i < songs.length && i < _maxSongs; i++)
-                              SongItem(
-                                  song: songs[i],
-                                  songs: songs,
-                                  index: i,
-                                  subtitle: lyricLine['${songs[i].songid}'] == null
-                                      ? null
-                                      : '«${lyricLine['${songs[i].songid}']}»'),
-                          ],
-                          if (themes.isNotEmpty) ...[
-                            _header(context, 'Temas', muted),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              child: Wrap(spacing: 8, children: [
-                                for (final t in themes)
-                                  ActionChip(
-                                    label: Text(t),
-                                    onPressed: () => SongListPage.open(context,
-                                        title: t, subtitle: 'Tema', songs: catalog.songsWithTag(t)),
-                                  ),
-                              ]),
-                            ),
-                          ],
-                          if (artists.isNotEmpty) ...[
-                            _header(context, 'Artistas', muted),
-                            for (final a in artists)
-                              ListTile(
-                                leading: CoverArt(imageUrl: a.image, label: a.name, seed: a.id, size: 44, circle: true),
-                                title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: Text('${a.songs.length} ${a.songs.length == 1 ? 'canción' : 'canciones'}',
-                                    style: TextStyle(fontSize: 12, color: muted)),
-                                onTap: () => ArtistDetailPage.open(context, a.name),
-                              ),
-                          ],
-                          if (albums.isNotEmpty) ...[
-                            _header(context, 'Álbumes', muted),
-                            for (final c in albums)
-                              ListTile(
-                                leading: CoverArt(
-                                    imageUrl: c.path_image,
-                                    label: c.name_collection ?? '',
-                                    seed: c.id,
-                                    size: 44,
-                                    radius: 8),
-                                title:
-                                    Text(c.name_collection ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: Text(c.fullname ?? '', style: TextStyle(fontSize: 12, color: muted)),
-                                onTap: () => Navigator.push(context, SlideLeftRouteBuilder(AlbumsPage(c))),
-                              ),
-                          ],
-                        ],
+                        itemCount: rows.length,
+                        itemBuilder: (context, i) => _result(context, rows[i], catalog, songs, lyricLine, muted),
                       ),
           ),
         ]),
@@ -261,6 +242,50 @@ class _SearchPageState extends State<SearchPage> {
           : BottomAppBar(padding: EdgeInsets.zero, child: PlayerWidget(songModel)),
     );
   }
+
+  Widget _result(BuildContext context, _Row row, Catalog catalog, List<Song> songs, Map<String, String> lyricLine,
+          Color muted) =>
+      switch (row) {
+        _Header(:final text, :final seeAll) => _header(context, text, muted,
+            action: seeAll
+                ? TextButton(
+                    onPressed: () {
+                      _remember();
+                      SongListPage.open(context, title: 'Resultados', subtitle: '"$_query"', songs: songs);
+                    },
+                    child: Text('Ver las ${songs.length}'),
+                  )
+                : null),
+        _Song(:final index) => SongItem(
+            song: songs[index],
+            songs: songs,
+            index: index,
+            subtitle: lyricLine['${songs[index].songid}'] == null ? null : '«${lyricLine['${songs[index].songid}']}»'),
+        _Themes(:final themes) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(spacing: 8, children: [
+              for (final t in themes)
+                ActionChip(
+                  label: Text(t),
+                  onPressed: () =>
+                      SongListPage.open(context, title: t, subtitle: 'Tema', songs: catalog.songsWithTag(t)),
+                ),
+            ]),
+          ),
+        _Artist(artist: final a) => ListTile(
+            leading: CoverArt(imageUrl: a.image, label: a.name, seed: a.id, size: 44, circle: true),
+            title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text('${a.songs.length} ${a.songs.length == 1 ? 'canción' : 'canciones'}',
+                style: TextStyle(fontSize: 12, color: muted)),
+            onTap: () => ArtistDetailPage.open(context, a.name),
+          ),
+        _Album(album: final c) => ListTile(
+            leading: CoverArt(imageUrl: c.path_image, label: c.name_collection ?? '', seed: c.id, size: 44, radius: 8),
+            title: Text(c.name_collection ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(c.fullname ?? '', style: TextStyle(fontSize: 12, color: muted)),
+            onTap: () => Navigator.push(context, SlideLeftRouteBuilder(AlbumsPage(c))),
+          ),
+      };
 
   Widget _hint(BuildContext context, Catalog catalog, Color muted) {
     final themes = catalog.themes(8);
