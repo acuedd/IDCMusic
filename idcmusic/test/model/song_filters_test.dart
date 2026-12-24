@@ -40,6 +40,18 @@ void main() {
     expect(ids(applySongFilters(songs, SongSort.original, const SongFilters(text: 'el vive'))), [2]);
   });
 
+  test('práctica coral deja solo las pistas vox estudio (AC7)', () {
+    final mixed = [
+      ...songs,
+      Song(songid: 785, title: 'Soprano 1 vox estudio - Quiero Cantar'),
+      Song(songid: 790, title: 'Tenor vox estudio - Rey de Reyes'),
+    ];
+    expect(ids(applySongFilters(mixed, SongSort.original, const SongFilters(choral: true))), [785, 790]);
+    expect(const SongFilters(choral: true).isActive, isTrue);
+    expect(const SongFilters().copyWith(choral: true).choral, isTrue);
+    expect(applySongFilters(mixed, SongSort.original, const SongFilters()).length, 5);
+  });
+
   test('sin predicado, el filtro no descarta', () {
     expect(applySongFilters(songs, SongSort.original, const SongFilters(downloaded: true)).length, 3);
   });

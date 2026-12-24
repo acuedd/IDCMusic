@@ -1,3 +1,4 @@
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/search_index.dart';
 import 'package:church_of_christ/model/song_model.dart';
 
@@ -19,15 +20,19 @@ enum SongSort {
 class SongFilters {
   final bool downloaded;
   final bool favorites;
+
+  /// Solo pistas de ensayo Vox Estudio («Práctica coral»).
+  final bool choral;
   final String text;
 
-  const SongFilters({this.downloaded = false, this.favorites = false, this.text = ''});
+  const SongFilters({this.downloaded = false, this.favorites = false, this.choral = false, this.text = ''});
 
-  bool get isActive => downloaded || favorites || text.trim().isNotEmpty;
+  bool get isActive => downloaded || favorites || choral || text.trim().isNotEmpty;
 
-  SongFilters copyWith({bool? downloaded, bool? favorites, String? text}) => SongFilters(
+  SongFilters copyWith({bool? downloaded, bool? favorites, bool? choral, String? text}) => SongFilters(
         downloaded: downloaded ?? this.downloaded,
         favorites: favorites ?? this.favorites,
+        choral: choral ?? this.choral,
         text: text ?? this.text,
       );
 }
@@ -53,6 +58,7 @@ List<Song> applySongFilters(
   final out = songs.where((s) {
     if (filters.favorites && favorites != null && !favorites(s)) return false;
     if (filters.downloaded && downloaded != null && !downloaded(s)) return false;
+    if (filters.choral && !s.isChoralPractice) return false;
     if (text.isNotEmpty && searchScore(text, s) == 0) return false;
     return true;
   }).toList();
