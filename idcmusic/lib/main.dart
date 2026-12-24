@@ -14,6 +14,7 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/daily_notification_service.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:flutter/material.dart';
@@ -238,6 +239,9 @@ class _MyAppState extends State<MyApp> {
           model.load().then((_) => model.initNotifications());
           return model;
         }),
+        // Mascota del widget de inicio y anclaje desde Ajustes.
+        ChangeNotifierProvider<WidgetSettingsModel>(
+            create: (_) => WidgetSettingsModel(bridge: _widgetBridge)..load()),
         ChangeNotifierProvider<ChangelogModel>(create: (_) => ChangelogModel()),
         // «Invítame un café»: escucha las compras desde el arranque para no
         // perder una que Google Play confirme tarde.

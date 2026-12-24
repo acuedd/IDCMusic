@@ -20,6 +20,10 @@ class CountingBridge implements WidgetBridge {
   int refreshes = 0;
   @override
   Future<void> refresh() async => refreshes++;
+  @override
+  Future<bool> canPin() async => false;
+  @override
+  Future<bool> requestPin() async => false;
 }
 
 void main() {
