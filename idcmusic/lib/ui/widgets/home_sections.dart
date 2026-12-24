@@ -71,7 +71,7 @@ class QuickCard extends StatelessWidget {
               children: [
                 Icon(icon, color: accent, size: 22),
                 const SizedBox(height: 6),
-                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
                 Text(subtitle, style: TextStyle(fontSize: 11, color: AppPalette.mutedOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
               ],
             ),

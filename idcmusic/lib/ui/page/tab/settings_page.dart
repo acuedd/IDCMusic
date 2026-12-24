@@ -101,19 +101,27 @@ class _SettingsPageState extends State<SettingsPage>
                   ]),
                 ],
               ),
-              ListTile(
-                leading: const LeadIcon(Icons.text_fields, Color(0xFF26A69A)),
-                title: const Text('Tipografía'),
-                trailing: SegmentedButton<int>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (var i = 0; i < ThemeModel.fontValueList.length; i++)
-                      ButtonSegment(
-                          value: i,
-                          label: Text(ThemeModel.fontName(i, context))),
-                  ],
-                  selected: {theme.fontIndex},
-                  onSelectionChanged: (s) => theme.switchFont(s.first),
+              const ListTile(
+                leading: LeadIcon(Icons.text_fields, Color(0xFF26A69A)),
+                title: Text('Tipografía'),
+              ),
+              // Debajo del título y a todo el ancho: como trailing, con la
+              // fuente del sistema agrandada aplastaba el título en vertical.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: [
+                      for (var i = 0; i < ThemeModel.fontValueList.length; i++)
+                        ButtonSegment(
+                            value: i,
+                            label: Text(ThemeModel.fontName(i, context))),
+                    ],
+                    selected: {theme.fontIndex},
+                    onSelectionChanged: (s) => theme.switchFont(s.first),
+                  ),
                 ),
               ),
             ]),

@@ -4,6 +4,7 @@ import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -185,19 +186,19 @@ class _LocalTabState extends State<LocalTab> with AutomaticKeepAliveClientMixin 
             const SizedBox(height: 8),
             Row(children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => SongListPage.play(context, songs),
-                  icon: const Icon(Icons.play_arrow),
-                  label: const Text('Reproducir'),
-                ),
+                child: LabeledActionButton(
+              onPressed: () => SongListPage.play(context, songs),
+              icon: Icons.play_arrow,
+              label: 'Reproducir',
+            ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => SongListPage.play(context, songs, shuffle: true),
-                  icon: const Icon(Icons.shuffle),
-                  label: const Text('Aleatorio'),
-                ),
+                child: LabeledActionButton(
+              onPressed: () => SongListPage.play(context, songs, shuffle: true),
+              icon: Icons.shuffle,
+              label: 'Aleatorio',
+            ),
               ),
             ]),
           ]),

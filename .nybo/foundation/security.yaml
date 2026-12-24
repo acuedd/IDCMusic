@@ -1,0 +1,3 @@
+security:
+  - id: auth-model
+    description: 'Auth model: ninguno (app sin cuenta)'

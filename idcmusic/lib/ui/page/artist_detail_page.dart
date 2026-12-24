@@ -10,6 +10,7 @@ import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -181,23 +182,25 @@ class _Actions extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Row(children: [
         Expanded(
-          child: FilledButton.icon(
+          child: LabeledActionButton(
+            filled: true,
             onPressed: () => SongListPage.play(context, songs),
-            icon: const Icon(Icons.play_arrow),
-            label: const Text('Reproducir'),
+            icon: Icons.play_arrow,
+            label: 'Reproducir',
           ),
         ),
         if (songs.length > 1) ...[
           const SizedBox(width: 12),
           Expanded(
-            child: FilledButton.tonalIcon(
+            child: LabeledActionButton(
+              filled: true,
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
                 foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
               ),
               onPressed: () => SongListPage.play(context, songs, shuffle: true),
-              icon: const Icon(Icons.shuffle),
-              label: const Text('Aleatorio'),
+              icon: Icons.shuffle,
+              label: 'Aleatorio',
             ),
           ),
         ],

@@ -1,0 +1,12 @@
+codebaseMap:
+  routes: []
+  services: []
+  components: []
+  featureAreas: []
+  keyDirectories:
+    - path: docs
+      purpose: Documentation
+    - path: idcmusic
+      purpose: idcmusic/ directory
+    - path: tools
+      purpose: tools/ directory

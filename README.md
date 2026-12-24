@@ -93,3 +93,22 @@ a music app acapella songs of IDC
 ## [0.1.0] - August 24th, 2019
 
 * First alpha release
+
+
+<!-- nybo:managed:start:stack-summary -->
+## Stack
+
+Flutter + SharedPreferences + archivos JSON en documentos de la app + ninguna auth
+<!-- nybo:managed:end:stack-summary -->
+
+<!-- nybo:managed:start:quick-start -->
+## Quick Start
+
+```sh
+cd idcmusic
+fvm flutter pub get
+fvm flutter run            # dispositivo o emulador Android
+fvm flutter test           # tests
+fvm flutter analyze --no-pub
+```
+<!-- nybo:managed:end:quick-start -->
