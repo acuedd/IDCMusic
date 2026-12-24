@@ -29,46 +29,70 @@ Arreglo del modo aleatorio del reproductor.
 ## [4.0.0] - 23 de diciembre de 2026
 La app se llama Acaplayer, estrena imagen y reúne todo lo construido desde la 3.6.0: reproductor nuevo, biblioteca con listas inteligentes, práctica coral, Android Auto y uso sin conexión. Sin cuenta, sin anuncios y sin servicios de Google.
 
-### Práctica coral
-* Las pistas Vox Estudio (una voz por grabación: Soprano, Contralto, Tenor, Barítono, Bajo, Melodía…) se reconocen y se agrupan por canto aunque sus títulos tengan erratas o acentos distintos. En Listas › «Práctica coral» aparece un canto por fila con sus voces; «Ver pistas sueltas» muestra la lista de siempre. Se puede desactivar en Ajustes › Reproducción › «Agrupar pistas Vox Estudio por canto».
+Es la primera versión publicada en Google Play después de la 3.6.0: las versiones 3.6.1 a 3.9.1 se construyeron pero no llegaron a la tienda, así que para quien actualiza desde la 3.6.0 todo lo de abajo es nuevo.
+
+* 3.9.1 — Práctica coral con las pistas Vox Estudio y modo práctica.
+* 3.9.0 — Android Auto y sesión multimedia propia.
+* 3.8.1 — Reproductor inmersivo con portada a pantalla completa y pantallas de «Sin conexión».
+* 3.8.0 — Mensaje de hoy, guía de novedades, icono y pantalla de inicio nuevos, ensayo (±10 s, velocidad fina, fundido, ecualizador), estadísticas, listas inteligentes, radio, filtros, búsqueda tolerante y «Mis notas».
+* 3.7.0 — «Invítame un café», letras sin conexión, historial de escucha, listas por enlace y respaldo.
+* 3.6.1 — Permiso de notificaciones para los controles, enlace directo al compartir, gestos, letra rediseñada y accesibilidad.
+
+## [3.9.1] - 23 de diciembre de 2026
+* Práctica coral para las pistas Vox Estudio: las voces de un mismo canto (Soprano, Contralto, Tenor, Barítono, Bajo, Melodía…) se agrupan aunque sus títulos tengan erratas o acentos distintos. En Listas › «Práctica coral» aparece un canto por fila con sus voces; «Ver pistas sueltas» muestra la lista de siempre. Se puede desactivar en Ajustes › Reproducción › «Agrupar pistas Vox Estudio por canto».
 * Modo práctica (desde esa lista, el menú de la canción o el botón «Practicar» del reproductor): cambia de voz sin perder el punto, repite un tramo A–B de 1 a 10 veces con pausa opcional de 2 s, guarda tramos como secciones (Intro, Estrofa 1, Coro…), ajusta la velocidad de 0.5× a 1.5× y el tono en semitonos (solo Android), cuenta 1-2-3-4 antes de entrar y muestra la letra y tus notas. Recuerda tu voz en cada canto y abre la misma voz en los demás.
-* Las pistas Vox Estudio son una clasificación aparte: no salen en Biblioteca, Aleatorio, Nuevas, búsqueda, artistas, álbumes ni radio, para no romper el flujo de escucha. Un enlace compartido a una de estas pistas abre el modo práctica.
+* Las pistas Vox Estudio son una clasificación aparte: ya no salen en Biblioteca, Aleatorio, Nuevas, búsqueda, artistas, álbumes ni radio (solo en «Práctica coral»), para no romper el flujo de escucha. En las listas donde aparecen llevan la etiqueta «PRÁCTICA CORAL» y se leen como «Voz · Canto». Un enlace compartido a una de estas pistas abre el modo práctica.
 
-### Android Auto
-* Acaplayer aparece entre las apps de música del coche: Favoritas, Mis listas, Recientes y Explorar (nuevas, álbumes, artistas, listas inteligentes, descargadas, mis canciones y todo el catálogo), búsqueda por voz («pon Sublime gracia en Acaplayer») y control de la reproducción. Lo que se elige en el coche arma la misma cola que en el teléfono.
-* La notificación y los controles de la pantalla de bloqueo pasan a la sesión multimedia propia de la app: «anterior» reinicia la pista pasados 3 s y los saltos de ±10 s de los auriculares coinciden con los del reproductor.
+## [3.9.0] - 23 de diciembre de 2026
+* Android Auto: Acaplayer aparece entre las apps de música del coche. Desde la pantalla del auto se navegan Favoritas, Mis listas, Recientes y Explorar (nuevas, álbumes, artistas, listas inteligentes, descargadas, mis canciones y todo el catálogo), se busca por voz («pon Sublime gracia en Acaplayer») y se controla la reproducción. Lo que se elige en el coche arma la misma cola que en el teléfono, con fundido, velocidad y radio incluidos.
+* La notificación y los controles de pantalla de bloqueo pasan a la sesión multimedia propia de la app (audio_service): «anterior» reinicia la pista pasados 3 s igual que el botón de la app, y los saltos de ±10 s de los auriculares coinciden con los del reproductor.
 
-### Reproductor
-* Portada a pantalla completa con título, favorita, progreso y controles encima; debajo asoma la tarjeta de letra o de notas. Arrastrar hacia arriba baja a las tarjetas, hacia abajo cierra; deslizar a los lados cambia de canción y el doble toque marca favorita.
-* Letra rediseñada: vista previa en tarjeta y letra completa en una hoja grande con secciones resaltadas, tamaño ajustable y botón para copiar. Letras sin conexión: se guardan con la descarga y las que ya viste quedan disponibles sin red.
-* «Mis notas» por canción: estrellas, tono, la voz que cantas y un apunte libre, a la vista en el reproductor y en las listas; entran en el respaldo.
-* Para ensayar: botones de −10 y +10 segundos, velocidad fina de 0.5× a 2× en pasos de 0.05, fundido entre canciones (2, 4 o 6 s) y ecualizador en Android con presets Plano, Voces, Graves, Agudos y Coro.
-* Cola visible, temporizador para dormir, radio opcional al terminar la cola (mismo artista, álbum o tema), y al abrir la app se retoma la última sesión en el punto exacto.
-* Controles de reproducción: Ajustes › Reproducción muestra si están activos y abre el ajuste exacto del sistema; se avisa una vez si la música empieza con los controles ocultos. Funcionan también en la Now Bar de Samsung.
+## [3.8.1] - 23 de diciembre de 2026
+* Reproductor renovado: la portada llena la pantalla y sobre ella van el título, el botón de favorita, la barra de progreso y los controles. Debajo asoma el borde de la tarjeta de letra (o la de notas) para que se vea que hay más al bajar; arrastrar la portada hacia arriba baja hasta ahí y hacia abajo cierra el reproductor. Deslizar a los lados cambia de canción y el doble toque marca favorita, como antes.
+* El nombre visible de la app es «Acaplayer» también en la lista de apps recientes de Android.
+* Pantallas de estado renovadas: sin conexión y sin catálogo guardado, Inicio y Biblioteca muestran «Sin conexión» con el icono de la app, una explicación clara, un botón «Reintentar» y el acceso «Ir a mi biblioteca» (descargas, listas y canciones propias siguen disponibles). Los errores ya no vuelcan el texto técnico de la excepción, y los estados «vacío» y «cargando» siguen el mismo estilo.
 
-### Biblioteca, listas y búsqueda
-* Listas inteligentes en Listas: «Más escuchadas», «Nunca escuchadas», «Añadidas recientemente», «Descargadas sin escuchar», «Favoritas de» cada artista y «Práctica coral».
-* Orden y filtros en todas las listas (título, artista, más recientes; solo descargadas o favoritas), con memoria por pantalla.
-* Búsqueda tolerante a acentos y errores («alelulla» encuentra «Aleluya»), agrupada por canciones, artistas y álbumes, con búsqueda dentro de las letras guardadas y las últimas 10 búsquedas a mano.
-* Historial de escucha en el teléfono: «Escuchado recientemente», «Tus más escuchadas» y estadísticas (minutos por semana, racha, canciones distintas y top 10 por 7 días, 30 días o siempre). Nada se envía al servidor.
-* Descargas: «Descargar todo» por lista, en Favoritas y en tus listas; «Solo con wifi»; al borrar descargas se borran también las letras guardadas. Importación de audios propios en Biblioteca › Locales.
-* Respaldo de favoritas y listas a un archivo, e importación combinando o reemplazando.
-* Compartir: una canción envía su enlace directo (acaplayer.info/s/…); una lista completa se comparte con un enlace de hasta 200 canciones que quien tiene la app importa con un toque.
+## [3.8.0] - 23 de diciembre de 2026
+* «Mis notas» a la vista en el reproductor: un icono de notas en la fila de acciones (junto a compartir) y una tarjeta debajo de los controles, encima de la letra, que sin notas invita a crearlas y con notas muestra las estrellas, el tono, la voz y el apunte. Una pista «Letra y notas ⌄» indica que se puede bajar y lleva hasta ahí.
+* Guía de novedades: al abrir la app tras actualizar, un recorrido explica cada función nueva y los pasos para llegar a ella (con «Abrir ahora» donde aplica). Se puede volver a ver en General › Acerca de › «Guía de novedades».
+* Al tocar otra canción de la lista mientras una sonaba, a veces seguía la anterior y había que tocar dos veces: ahora la elegida arranca a la primera.
+* «Mensaje de hoy» en Inicio: un versículo (Reina-Valera 1909) o una frase de ánimo distinta cada día, con una canción sugerida para escucharla o compartir ambos con su enlace. Mantén pulsado el texto para copiarlo y toca el marcador para guardarlo en «Mensajes guardados» (también en Ajustes › Inicio; entran en el respaldo). Funciona sin conexión y se puede ocultar en Ajustes › Inicio.
+* Notificación diaria con el mensaje del día y su canción, a la hora que elijas en Ajustes › Inicio; al tocarla se abre la canción en el reproductor. Se apaga desde el mismo ajuste.
+* Icono de la app renovado con el emblema nuevo (audífonos con clave de sol, cruz y paloma) sobre fondo carbón; en Android es adaptativo y tiene versión monocroma para los iconos temáticos de Android 13+. El mismo emblema aparece en Información, el aviso inicial y como portada cuando una canción no trae imagen.
+* Pantalla de inicio renovada con el logo nuevo: el emblema (audífonos con clave de sol, cruz y paloma) aparece desde el arranque nativo, luego entran el nombre «AcaPlayer» y el lema «A capela, para la gloria de Dios», con barras de voz mientras carga. Se adapta al modo claro u oscuro, sin el recuadro gris del logo anterior, y ya no hay botón «Saltar»: pasa sola a la app a los 1,8 s (1,2 s y sin animación si el sistema tiene «reducir movimiento»).
+* «Novedades» (Ajustes › Acerca de) ahora se lee del propio paquete de la app: siempre corresponde a la versión instalada y funciona sin conexión. Antes se descargaba de GitHub y mostraba una lista atrasada.
+* Botones para retroceder y avanzar 10 segundos en el reproductor, útiles para repetir un pasaje mientras ensayas.
+* Velocidad más fina: de 0.5× a 2× en pasos de 0.05, desde una hoja con botones −/+, control deslizante y accesos rápidos (0.75×, Normal, 1.25×, 1.5×). Se recuerda la última velocidad elegida.
+* Ajustes › Reproducción › «Fundido entre canciones» (apagado, 2, 4 o 6 s): baja el volumen al final de cada canción y lo sube al empezar la siguiente. Las canciones ya se encadenan sin silencios aunque esté apagado.
+* Ecualizador en Android (menú ⋮ del reproductor o Ajustes › Reproducción): activa y elige entre Plano, Voces, Graves, Agudos y Coro, o ajusta cada banda a mano. Se recuerda al volver a abrir la app.
+* Ajustes › Reproducción muestra el estado de los controles de reproducción: si las notificaciones de Acaplayer o su categoría «Reproducción» están desactivadas avisa y un botón abre el ajuste exacto; si están activas, una guía explica dónde salen en el panel rápido, la pantalla de bloqueo y la Now Bar de Samsung. Al empezar a sonar música con los controles ocultos, la app lo avisa una vez con acceso directo para activarlos.
+* El permiso de notificaciones se vuelve a pedir mientras el sistema lo permita, en lugar de una sola vez.
+* Estadísticas de escucha (Biblioteca y Ajustes › Reproducción): minutos por semana de las últimas 8 semanas, racha de días seguidos (actual y mejor), canciones distintas y el top 10 de canciones y artistas en 7 días, 30 días o siempre. Todo se calcula en el teléfono; las escuchas anteriores a esta versión se estiman con la duración de la canción.
+* Listas inteligentes en la pestaña Listas: «Más escuchadas», «Nunca escuchadas», «Añadidas recientemente», «Descargadas sin escuchar» y «Favoritas de» cada artista con 3 o más favoritas. Se actualizan solas y se reproducen como cualquier lista.
+* Radio: con «Seguir con canciones parecidas al terminar la cola» (Ajustes › Reproducción, apagado por defecto), al acabar la cola sigue con canciones del mismo artista, luego del mismo álbum y luego del mismo tema, sin repetir lo que ya sonó.
+* Orden y filtros en las listas de canciones (temas, artistas, todas las canciones, Favoritas, Descargas y tus listas): ordena por título, artista o lo más reciente y muestra solo las descargadas o las favoritas. Cada pantalla recuerda el último orden.
+* Búsqueda más tolerante: encuentra la canción aunque escribas sin acentos o con un error («alelulla» encuentra «Aleluya»), agrupa canciones, artistas y álbumes, y con «Buscar en letras» busca también dentro de las letras guardadas en el teléfono, mostrando la línea que coincide.
+* Búsquedas recientes: al abrir el buscador aparecen tus últimas 10 búsquedas; puedes quitar cada una o borrar el historial.
+* Mis notas por canción: valoración de 1 a 5 estrellas, tono, la voz que cantas y una nota libre, desde el menú de la canción o el reproductor. Las estrellas se ven en las listas y las notas entran en el respaldo.
 
-### Inicio y mensajes
-* «Mensaje de hoy»: un versículo (Reina-Valera 1909) o una frase de ánimo distinta cada día, con una canción sugerida; se puede copiar, compartir, guardar en «Mensajes guardados» u ocultar. Notificación diaria opcional a la hora que elijas.
-* Accesos rápidos a Aleatorio, Descargadas, Nuevas y Recientes; catálogo guardado en caché para seguir navegando sin conexión; pantallas de «Sin conexión» y de carga claras, con «Reintentar» e «Ir a mi biblioteca».
-* Guía de novedades al actualizar, con los pasos para llegar a cada función; se puede volver a ver en General › Acerca de.
+## [3.7.0] - 23 de diciembre de 2026
+* «Invítame un café»: en Ajustes › Apoya Acaplayer (y en Información) puedes colaborar con 1, 3 o 5 cafés como pago único por Google Play. No es una suscripción y no desbloquea nada; ayuda a pagar los servidores de la música. Tras colaborar aparece la insignia «Colaborador» en Información, y cada 30 días de uso Inicio muestra un recordatorio discreto que puedes cerrar.
+* Letras sin conexión: al descargar una canción también se guarda su letra, y la que ya viste con internet queda disponible aunque después no tengas red.
+* «Descargar todo» también en Favoritas y en tus listas, con el mismo aviso de resultado y respetando «Solo con wifi».
+* Al borrar todas las descargas desde Ajustes también se borran las letras guardadas.
+* Historial de escucha en el teléfono: la tarjeta «Recientes» de Inicio ahora muestra lo que escuchaste (lista «Escuchado recientemente») y aparece la sección «Tus más escuchadas» cuando ya repites canciones. Nada se envía al servidor.
+* La tarjeta que mostraba lo último publicado en el catálogo se llama ahora «Nuevas».
+* Ajustes › Reproducción: opción «Borrar historial de escucha», con confirmación.
+* Comparte una lista completa con un enlace (acaplayer.info/s/…): quien lo abre con la app ve las canciones encontradas en el catálogo y la importa con un toque. Hasta 200 canciones por enlace.
+* Respaldo de favoritas y listas: en Ajustes > Datos exporta un archivo para guardarlo donde quieras y luego impórtalo en otro teléfono, combinándolo con lo que ya tienes o reemplazándolo.
 
-### Imagen, gestos y accesibilidad
-* Paleta naranja derivada del logo, en modo oscuro y claro; icono adaptativo nuevo (audífonos con clave de sol, cruz y paloma) con versión monocroma; pantalla de inicio con el emblema y el lema «A capela, para la gloria de Dios».
-* Gestos en el mini reproductor (arriba abre, lados cambian, abajo detiene), mantener pulsado para avanzar o retroceder rápido y menú contextual de canción con pulsación larga. Vibración sutil y ayudas en los botones.
-* Etiquetas para TalkBack en botones, portadas, progreso y colores; «atrás» en una pestaña vuelve a Inicio antes de salir.
-
-### Apoyo y privacidad
-* «Invítame un café» (1, 3 o 5 cafés, pago único por Google Play, sin suscripción ni desbloqueos) con insignia «Colaborador» y un recordatorio discreto cada 30 días de uso.
-* Se eliminó el inicio de sesión con Google y se retiraron las notificaciones push y Firebase: favoritas, listas e historial viven solo en el dispositivo. El aviso de actualización se verifica con Google Play.
-* «Novedades» se lee del propio paquete de la app y funciona sin conexión.
+## [3.6.1] - 23 de diciembre de 2026
+* La app pide una vez el permiso de notificaciones en Android 13+ para que los controles de reproducción aparezcan también en teléfonos Samsung.
+* Compartir una canción envía su enlace directo (acaplayer.info/s/…): quien tiene la app la abre en el reproductor; quien no, llega a la tienda.
+* El aviso de actualización ahora se verifica con Google Play; el servicio propio solo se usa como respaldo y nunca avisa si la versión instalada ya es la más reciente.
+* Gestos nuevos: arrastra el reproductor hacia abajo para cerrarlo, desliza la portada para cambiar de canción y tócala dos veces para marcarla favorita; en el mini reproductor desliza arriba para abrir, a los lados para cambiar y abajo para detener. Mantén pulsado anterior/siguiente para avanzar o retroceder rápido, y mantén pulsada una canción para ver su menú (reproducir a continuación, cola, listas, favorita, descarga, compartir, artista, álbum). Deslizar para quitar en favoritas y descargas con opción de deshacer, vibración sutil en las acciones y ayudas al mantener pulsados los botones.
+* Letra rediseñada: tarjeta con vista previa centrada y degradado, y al tocarla la letra completa en una hoja grande con secciones resaltadas, tamaño de texto ajustable y botón para copiarla.
+* Accesibilidad: todos los botones de icono, las portadas, la barra de progreso y los colores de acento tienen etiqueta para TalkBack; el botón «atrás» en una pestaña vuelve a Inicio antes de salir de la app.
 
 ## [3.6.0] - 23 de diciembre de 2026
 * La app se llama Acaplayer y estrena paleta naranja derivada del logo, en modo oscuro y claro.
