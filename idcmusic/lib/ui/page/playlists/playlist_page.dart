@@ -125,7 +125,10 @@ class PlaylistPage extends StatelessWidget {
               : SizedBox(
                   height: 140,
                   width: 140,
-                  child: Utils.image(playlist.coverImage, fit: BoxFit.cover)),
+                  child: Utils.image(playlist.coverImage,
+                      fit: BoxFit.cover,
+                      cacheWidth: (140 * MediaQuery.devicePixelRatioOf(context)).round(),
+                      cacheHeight: (140 * MediaQuery.devicePixelRatioOf(context)).round())),
         ),
       ),
       const SizedBox(height: 12),
