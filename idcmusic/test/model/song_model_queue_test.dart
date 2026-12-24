@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
@@ -72,6 +73,33 @@ void main() {
   });
 
   List<int> ids() => model.songs.map((s) => s.songid as int).toList();
+
+  group('sampleForShuffle', () {
+    List<Song> catalog(int n) => List.generate(n, (i) => Song(songid: i, title: 'S$i', url: 'http://x/$i.mp3'));
+
+    test('[TC-001] de 2000 canciones toma 300 de la entrada sin repetir', () {
+      final all = catalog(2000);
+      final sample = SongModel.sampleForShuffle(all, max: 300, random: Random(1));
+      expect(sample, hasLength(300));
+      expect(sample.map((s) => s.songid).toSet(), hasLength(300));
+      expect(all.toSet().containsAll(sample), isTrue);
+      expect(sample.any((s) => (s.songid as int) >= 300), isTrue, reason: 'no son simplemente las primeras');
+      expect(all.map((s) => s.songid), List.generate(2000, (i) => i), reason: 'la entrada no se modifica');
+    });
+
+    test('[TC-002] con menos canciones que el tope las devuelve todas en otro orden', () {
+      final all = catalog(25);
+      final sample = SongModel.sampleForShuffle(all, max: 300, random: Random(1));
+      expect(sample, unorderedEquals(all));
+      expect(sample, isNot(orderedEquals(all)));
+    });
+
+    test('el tope por defecto es maxShuffleQueue y una lista vacía no falla', () {
+      expect(SongModel.maxShuffleQueue, 300);
+      expect(SongModel.sampleForShuffle(catalog(301)), hasLength(300));
+      expect(SongModel.sampleForShuffle(const []), isEmpty);
+    });
+  });
 
   group('insertInQueue', () {
     test('insertar después de la actual no mueve el índice y avisa al motor', () async {

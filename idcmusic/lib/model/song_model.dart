@@ -458,6 +458,26 @@ class SongModel with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Tope de la cola que arma «Aleatorio»: cargar el catálogo entero en el
+  /// motor congela la interfaz.
+  static const int maxShuffleQueue = 300;
+
+  /// Muestra barajada de como mucho [max] canciones de [songs], sin repetir
+  /// posiciones ni modificar la lista recibida.
+  static List<Song> sampleForShuffle(List<Song> songs, {int max = maxShuffleQueue, Random? random}) {
+    final rnd = random ?? Random();
+    final pool = List.of(songs);
+    final count = max.clamp(0, pool.length);
+    // Fisher-Yates parcial: solo se barajan las posiciones que se devuelven.
+    for (var i = 0; i < count; i++) {
+      final j = i + rnd.nextInt(pool.length - i);
+      final picked = pool[j];
+      pool[j] = pool[i];
+      pool[i] = picked;
+    }
+    return pool.sublist(0, count);
+  }
+
   int get randomIndex => _songs.isEmpty ? 0 : Random().nextInt(_songs.length);
 
   void setSongs(List<Song> songs, BuildContext context) {
