@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
+import 'package:church_of_christ/utils/share_image.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -96,6 +98,28 @@ class Utils {
   /// Comparte un texto ya armado (p. ej. el mensaje del día con su canción).
   static Future<void> shareText(String text) =>
       SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
+
+  /// Comparte [text] con la imagen de [imageUrl] adjunta (p. ej. la portada
+  /// del disco del mensaje del día). Toma la imagen de la misma caché que
+  /// usan las portadas; si no hay URL, no llega en [timeout] o falla, se
+  /// comparte solo el texto.
+  static Future<void> shareTextWithImage(String text, String? imageUrl,
+      {Duration timeout = const Duration(seconds: 6)}) async {
+    final url = imageUrl ?? '';
+    if (url.isEmpty) return shareText(text);
+    File? file;
+    try {
+      file = await DefaultCacheManager().getSingleFile(url).timeout(timeout);
+    } catch (_) {
+      file = null;
+    }
+    if (file == null || !await file.exists()) return shareText(text);
+    await SharePlus.instance.share(ShareParams(
+      subject: 'Acaplayer',
+      text: text,
+      files: [XFile(file.path, mimeType: imageMimeFor(file.path))],
+    ));
+  }
 
   /// Comparte una lista con su enlace; quien tenga la app la importa con un
   /// toque. Devuelve false si la lista no se puede compartir por enlace
