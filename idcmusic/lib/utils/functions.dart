@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:church_of_christ/config/routes.dart';
+import 'package:church_of_christ/model/name_cleaner.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
 import 'package:church_of_christ/utils/share_image.dart';
@@ -294,8 +295,8 @@ List<Song>  convertResponseToListSong(dynamic data){
       Map<dynamic,dynamic> mySong = <dynamic,dynamic>{};
       mySong["type"] = "netease";      
       mySong["songid"] = data[i]["id_resource"];
-      mySong["title"] = data[i]["title_resource"];
-      mySong["author"] = data[i]["fullname"];
+      mySong["title"] = cleanName(data[i]["title_resource"]?.toString());
+      mySong["author"] = cleanName(data[i]["fullname"]?.toString());
       mySong["lrc"] = data[i]["duration"];
       final String strUrl = "${data[i]["path"]}";
       final String strImagePath = "${data[i]["path_image"]}";
@@ -313,7 +314,7 @@ List<Song>  convertResponseToListSong(dynamic data){
       mySong["pic"] = Url.media(data[i]["path_image"]);
                   
       mySong["sourcetype"] = data[i]["sourcetype"];
-      mySong["name_collection"] = data[i]["name_collection"];
+      mySong["name_collection"] = cleanName(data[i]["name_collection"]?.toString());
       mySong["id_collection"] = data[i]["id_collection"];
       mySong["choral"] = data[i]["choral"];
       mySong["ext"] = data[i]["ext"];

@@ -1,0 +1,71 @@
+import 'dart:convert';
+
+import 'package:church_of_christ/model/daily_message_model.dart';
+import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/service/widget_bridge.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class CountingBridge implements WidgetBridge {
+  int refreshes = 0;
+  @override
+  Future<void> refresh() async => refreshes++;
+}
+
+void main() {
+  final catalog = [
+    Song(songid: 1, title: 'Cuán grande es Él', author: 'Coro A', name_collection: 'Himnos'),
+    Song(songid: 2, title: 'Paz, paz, cuán dulce paz', author: 'Coro B'),
+    Song(songid: 3, title: 'Roca de la eternidad', author: 'Coro C', tags: [Tag(name_tag: 'Gracia')]),
+  ];
+  final now = DateTime(2026, 12, 24, 21, 30);
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('TC-001: 7 entradas desde hoy con texto y canción del catálogo', () async {
+    final model = DailyMessageModel(songs: () => catalog);
+    await model.load();
+    final entries = model.widgetEntries(now);
+    expect(entries, hasLength(kWidgetDays));
+    expect(entries.first.day, dayKey(now));
+    expect(entries.last.day, dayKey(DateTime(2026, 12, 30)));
+    for (final e in entries) {
+      expect(e.text, isNotEmpty);
+      expect(e.songId, isNotNull);
+      expect(e.songTitle, isNotEmpty);
+      final song = songFor(messageFor(parseDayKey(e.day)!), catalog, parseDayKey(e.day)!);
+      expect(e.songId, '${song!.songid}');
+      expect(e.songTitle, song.title);
+    }
+  });
+
+  test('TC-002: sin catálogo las entradas van sin canción y no lanza', () async {
+    final model = DailyMessageModel();
+    await model.load();
+    final entries = model.widgetEntries(now);
+    expect(entries, hasLength(kWidgetDays));
+    expect(entries.every((e) => e.songId == null && e.songTitle == null), isTrue);
+    expect(entries.every((e) => e.text.isNotEmpty), isTrue);
+  });
+
+  test('load publica widget_daily en preferencias y pide refresco', () async {
+    final bridge = CountingBridge();
+    final model = DailyMessageModel(songs: () => catalog, widgetBridge: bridge);
+    await model.load();
+    final p = await SharedPreferences.getInstance();
+    final raw = jsonDecode(p.getString(kWidgetDaily)!) as List;
+    expect(raw, hasLength(kWidgetDays));
+    final first = raw.first as Map<String, dynamic>;
+    expect(first.keys, containsAll(['day', 'text', 'source', 'songId', 'songTitle']));
+    expect(first['day'], dayKey(DateTime.now()));
+    expect(bridge.refreshes, 1);
+  });
+
+  test('reschedule vuelve a publicar aunque no haya notificador', () async {
+    final bridge = CountingBridge();
+    final model = DailyMessageModel(songs: () => catalog, widgetBridge: bridge);
+    await model.load();
+    await model.reschedule();
+    expect(bridge.refreshes, 2);
+  });
+}

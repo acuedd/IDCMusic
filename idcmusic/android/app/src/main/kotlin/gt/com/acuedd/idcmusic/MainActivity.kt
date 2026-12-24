@@ -16,6 +16,7 @@ class MainActivity : AudioServiceActivity() {
 
     companion object {
         private const val CHANNEL = "gt.com.acuedd.idcmusic/playback_controls"
+        private const val WIDGET_CHANNEL = "gt.com.acuedd.idcmusic/widget"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -26,6 +27,16 @@ class MainActivity : AudioServiceActivity() {
                 "openNotificationSettings" -> result.success(openNotificationSettings())
                 "openChannelSettings" -> result.success(openChannelSettings(call.argument<String>("channelId")))
                 "openBatterySettings" -> result.success(openBatterySettings())
+                else -> result.notImplemented()
+            }
+        }
+        // Widget de inicio: Flutter avisa tras escribir los datos en preferencias.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "refresh" -> {
+                    AcaplayerWidgetProvider.updateAll(this)
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }
