@@ -3,6 +3,9 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 
 ## [Sin publicar]
 
+### Reproductor
+* El fundido entre canciones ya no suena como un apagón: baja con una curva más natural hasta un cuarto del volumen (antes casi silencio) y la siguiente canción recupera el volumen en un tercio del tiempo elegido. Con 6 s, el tramo bajo pasa de 12 s a 8 s y nunca deja de oírse.
+
 ### Inicio
 * Al compartir el mensaje del día, el texto va acompañado de la portada del disco de la canción sugerida. Si la portada no está disponible, se comparte solo el texto, como antes.
 

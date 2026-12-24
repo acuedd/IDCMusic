@@ -39,8 +39,9 @@ class CrossfadeSheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Text(
-              'Las canciones ya se encadenan sin silencios. El fundido baja el volumen al final '
-              'de cada una y lo sube al empezar la siguiente.',
+              'Las canciones ya se encadenan sin silencios. El fundido baja el volumen durante '
+              'los últimos segundos de cada una y lo recupera enseguida al empezar la siguiente. '
+              'Se nota cuando la canción avanza sola, no al saltar con «siguiente».',
               style: TextStyle(fontSize: 13.5, color: muted),
             ),
           ),
