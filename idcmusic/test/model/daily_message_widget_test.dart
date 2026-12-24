@@ -3,8 +3,18 @@ import 'dart:convert';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/widget_bridge.dart';
+import 'package:church_of_christ/service/widget_cover_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class FakeCoverStore implements WidgetCoverStore {
+  final List<String?> urls = [];
+  @override
+  Future<String?> ensure(String? url, String name) async {
+    urls.add(url);
+    return url == null ? null : '/docs/widget/$name.jpg';
+  }
+}
 
 class CountingBridge implements WidgetBridge {
   int refreshes = 0;
@@ -14,9 +24,9 @@ class CountingBridge implements WidgetBridge {
 
 void main() {
   final catalog = [
-    Song(songid: 1, title: 'Cuán grande es Él', author: 'Coro A', name_collection: 'Himnos'),
-    Song(songid: 2, title: 'Paz, paz, cuán dulce paz', author: 'Coro B'),
-    Song(songid: 3, title: 'Roca de la eternidad', author: 'Coro C', tags: [Tag(name_tag: 'Gracia')]),
+    Song(songid: 1, title: 'Cuán grande es Él', author: 'Coro A', name_collection: 'Himnos', pic: 'https://x/1.jpg'),
+    Song(songid: 2, title: 'Paz, paz, cuán dulce paz', author: 'Coro B', pic: 'https://x/2.jpg'),
+    Song(songid: 3, title: 'Roca de la eternidad', author: 'Coro C', tags: [Tag(name_tag: 'Gracia')], pic: 'https://x/3.jpg'),
   ];
   final now = DateTime(2026, 12, 24, 21, 30);
 
@@ -56,7 +66,7 @@ void main() {
     final raw = jsonDecode(p.getString(kWidgetDaily)!) as List;
     expect(raw, hasLength(kWidgetDays));
     final first = raw.first as Map<String, dynamic>;
-    expect(first.keys, containsAll(['day', 'text', 'source', 'songId', 'songTitle']));
+    expect(first.keys, containsAll(['day', 'text', 'source', 'songId', 'songTitle', 'coverPath']));
     expect(first['day'], dayKey(DateTime.now()));
     expect(bridge.refreshes, 1);
   });
@@ -67,5 +77,25 @@ void main() {
     await model.load();
     await model.reschedule();
     expect(bridge.refreshes, 2);
+  });
+
+  test('publishWidget pone la portada solo en la entrada de hoy', () async {
+    final covers = FakeCoverStore();
+    final model = DailyMessageModel(songs: () => catalog, coverStore: covers);
+    await model.publishWidget(now: now);
+    final p = await SharedPreferences.getInstance();
+    final raw = (jsonDecode(p.getString(kWidgetDaily)!) as List).cast<Map<String, dynamic>>();
+    final today = songFor(messageFor(now), catalog, now)!;
+    expect(covers.urls, [today.pic]);
+    expect(raw.first['coverPath'], '/docs/widget/day.jpg');
+    expect(raw.skip(1).every((e) => e.containsKey('coverPath') && e['coverPath'] == null), isTrue);
+  });
+
+  test('sin almacén de portadas coverPath va null', () async {
+    final model = DailyMessageModel(songs: () => catalog);
+    await model.publishWidget(now: now);
+    final p = await SharedPreferences.getInstance();
+    final raw = (jsonDecode(p.getString(kWidgetDaily)!) as List).cast<Map<String, dynamic>>();
+    expect(raw.every((e) => e['coverPath'] == null), isTrue);
   });
 }

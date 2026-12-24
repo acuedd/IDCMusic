@@ -33,10 +33,14 @@ import 'package:pull_to_refresh/pull_to_refresh.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:church_of_christ/service/playback_controls_service.dart';
 import 'package:church_of_christ/service/widget_bridge.dart';
+import 'package:church_of_christ/service/widget_cover_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Widget de inicio: solo existe en Android.
 final WidgetBridge _widgetBridge = Platform.isAndroid ? const MethodChannelWidgetBridge() : const NoopWidgetBridge();
+
+/// Portadas en disco para el widget; en iOS no hay widget que las lea.
+final WidgetCoverStore? _widgetCovers = Platform.isAndroid ? WidgetCoverStore() : null;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,7 +54,8 @@ void main() async {
   // Android Auto. No se espera antes de runApp para no retrasar el arranque;
   // SongModel espera a que termine antes de abrir la primera cola.
   final Future<void> audioReady =
-      AcaplayerAudioHandler.init(notificationColor: AppPalette.accent, widgetBridge: _widgetBridge);
+      AcaplayerAudioHandler.init(
+          notificationColor: AppPalette.accent, widgetBridge: _widgetBridge, coverStore: _widgetCovers);
   // Portada de respaldo para la notificación y la pantalla de bloqueo cuando
   // la canción no trae imagen: el logo de la app copiado a un archivo local.
   JustAudioEngine.fallbackArtUri = await _copyLogoForArtwork();
@@ -221,7 +226,10 @@ class _MyAppState extends State<MyApp> {
         ChangeNotifierProvider<DailyMessageModel>(create: (context) {
           final home = context.read<HomeModel>();
           final model = DailyMessageModel(
-              notifier: LocalDailyNotifier(), songs: () => home.catalog.songs, widgetBridge: _widgetBridge);
+              notifier: LocalDailyNotifier(),
+              songs: () => home.catalog.songs,
+              widgetBridge: _widgetBridge,
+              coverStore: _widgetCovers);
           model.load().then((_) => model.initNotifications());
           return model;
         }),
