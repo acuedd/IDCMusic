@@ -24,6 +24,14 @@ void main() {
     expect(theme.themeData().textTheme.bodyMedium?.fontFamily, isNot('Lato'));
   });
 
+  test('Nunito es la tercera tipografía y un índice viejo fuera de rango vuelve a Lato', () async {
+    expect(ThemeModel.fontValueList, ['system', 'Lato', 'Nunito']);
+    final theme = ThemeModel()..switchFont(2);
+    expect(theme.themeData().textTheme.bodyMedium?.fontFamily, 'Nunito');
+    await StorageManager.sharedPreferences.setInt(ThemeModel.kFontIndex, 7);
+    expect(ThemeModel().fontIndex, 1);
+  });
+
   testWidgets('los estilos de GetTextStyle heredan la fuente del tema', (tester) async {
     final theme = ThemeModel()..switchFont(0);
     late TextStyle m;
