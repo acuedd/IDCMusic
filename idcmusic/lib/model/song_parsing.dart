@@ -1,5 +1,6 @@
 import 'dart:isolate';
 
+import 'package:church_of_christ/model/name_cleaner.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/utils/url.dart';
 
@@ -13,8 +14,8 @@ Song songFromApi(Map<dynamic, dynamic> raw) {
   return Song(
     type: 'netease',
     songid: raw['id_resource'],
-    title: raw['title_resource']?.toString(),
-    author: raw['fullname']?.toString(),
+    title: cleanName(raw['title_resource']?.toString()),
+    author: cleanName(raw['fullname']?.toString()),
     lrc: raw['duration']?.toString(),
     url: url,
     link: url,
@@ -23,7 +24,7 @@ Song songFromApi(Map<dynamic, dynamic> raw) {
     ext: raw['ext']?.toString(),
     annotation1: raw['has_annotation1']?.toString(),
     annotation2: raw['has_annotation2']?.toString(),
-    name_collection: raw['name_collection'],
+    name_collection: cleanName(raw['name_collection']?.toString()),
     idCollection: raw['id_collection'],
     choralHint: choral is bool ? choral : null,
     sourcetype: raw['sourcetype'],

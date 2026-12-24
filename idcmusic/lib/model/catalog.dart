@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:church_of_christ/model/artist_model.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/collections_model.dart';
+import 'package:church_of_christ/model/name_cleaner.dart';
 import 'package:church_of_christ/model/song_model.dart';
 
 /// Un artista con lo que se deriva del catálogo.
@@ -122,17 +123,7 @@ class Catalog {
   static String _key(dynamic s) => normalize('${s ?? ''}');
 
   /// Minúsculas y sin acentos, para agrupar y buscar ("Á" cuenta como "a").
-  static String normalize(String s) {
-    const from = 'áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ';
-    const to = 'aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC';
-    final b = StringBuffer();
-    for (final r in s.runes) {
-      final ch = String.fromCharCode(r);
-      final i = from.indexOf(ch);
-      b.write(i >= 0 ? to[i] : ch);
-    }
-    return b.toString().toLowerCase().trim();
-  }
+  static String normalize(String s) => normalizeName(s);
 
   static String artistOf(Song s) {
     final a = (s.author ?? '').trim();
