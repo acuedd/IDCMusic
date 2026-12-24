@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#17151A</color>
+    <!-- Widget de inicio (tema claro; el oscuro está en values-night) -->
+    <color name="widget_bg">#FBF7F0</color>
+    <color name="widget_text">#1D1A1F</color>
+    <color name="widget_muted">#7A716B</color>
+    <color name="widget_accent">#E25A0E</color>
+    <color name="widget_divider">#E8E1D8</color>
 </resources>
