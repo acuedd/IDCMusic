@@ -20,10 +20,8 @@ dependencies:
 
   # Persistencia y dispositivo
   shared_preferences: ^2.5.6
-  localstorage: ^5.0.0
   path_provider: ^2.1.5
   permission_handler: ^12.0.1
-  device_info_plus: ^12.3.0
   package_info_plus: ^9.0.0
   connectivity_plus: ^6.1.0
   file_picker: ^10.3.10
@@ -38,10 +36,7 @@ dependencies:
   cached_network_image: ^3.4.1
   flutter_cache_manager: ^3.6.0
   flutter_markdown_plus: ^1.0.5
-  marquee: ^2.3.0
-  shimmer: ^3.0.0
   pull_to_refresh: ^2.0.0
-  cupertino_icons: ^1.0.8
 
   # Enlaces externos
   url_launcher: ^6.3.3
