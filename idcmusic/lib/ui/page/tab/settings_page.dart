@@ -316,15 +316,7 @@ class _SettingsPageState extends State<SettingsPage>
   String _downloadsSummary(DownloadModel dm) {
     final songs = dm.downloadSong;
     if (songs.isEmpty) return 'Ninguna todavía';
-    var bytes = 0;
-    for (final s in songs) {
-      final p = dm.localPathFor(s);
-      if (p != null) {
-        try {
-          bytes += File(p).lengthSync();
-        } catch (_) {}
-      }
-    }
+    final bytes = dm.totalBytes; // precalculado fuera del build, sin I/O aquí
     return '${songs.length} ${songs.length == 1 ? 'canción' : 'canciones'} · ${(bytes / (1024 * 1024)).toStringAsFixed(0)} MB';
   }
 

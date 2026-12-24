@@ -150,10 +150,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                                             }
                                           }),
                                   activeColor: accent,
-                                  secondary: ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: SizedBox(width: 44, height: 44, child: Utils.image(s.pic, fit: BoxFit.cover)),
-                                  ),
+                                  secondary: SongPickerThumb(pic: s.pic),
                                   title: Text(s.title ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
                                       style: GetTextStyle.M(context)),
                                   subtitle: Text(already ? 'Ya está en la lista' : (s.author ?? ''),
@@ -165,6 +162,27 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Miniatura de 44 px del selector, decodificada a su tamaño físico para no
+/// cargar portadas a resolución completa en una lista de hasta 1000 cantos.
+class SongPickerThumb extends StatelessWidget {
+  final String? pic;
+  const SongPickerThumb({super.key, required this.pic});
+
+  static const double size = 44;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = (size * MediaQuery.devicePixelRatioOf(context)).round();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+          width: size,
+          height: size,
+          child: Utils.image(pic, fit: BoxFit.cover, cacheWidth: px, cacheHeight: px)),
     );
   }
 }
