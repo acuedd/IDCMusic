@@ -1,6 +1,11 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [Sin publicar]
+
+### Inicio
+* Al compartir el mensaje del día, el texto va acompañado de la portada del disco de la canción sugerida. Si la portada no está disponible, se comparte solo el texto, como antes.
+
 ## [4.0.1] - 24 de diciembre de 2026
 Arreglo del modo aleatorio del reproductor.
 

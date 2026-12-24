@@ -131,7 +131,8 @@ class _SuggestedSong extends StatelessWidget {
           tooltip: 'Compartir mensaje',
           icon: const Icon(Icons.share_outlined),
           color: muted,
-          onPressed: () => Utils.shareText(shareTextFor(message, song)),
+          // Va con la portada del disco para que el mensaje luzca en el chat.
+          onPressed: () => Utils.shareTextWithImage(shareTextFor(message, song), song.pic),
         ),
       ],
     );

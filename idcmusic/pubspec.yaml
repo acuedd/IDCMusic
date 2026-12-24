@@ -36,6 +36,7 @@ dependencies:
 
   # UI
   cached_network_image: ^3.4.1
+  flutter_cache_manager: ^3.6.0
   flutter_markdown_plus: ^1.0.5
   marquee: ^2.3.0
   shimmer: ^3.0.0
