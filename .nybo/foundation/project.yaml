@@ -1,0 +1,5 @@
+name: Acaplayer
+description: >-
+  Reproductor Android de cantos a capela de la Iglesia de Cristo (Flutter,
+  provider, just_audio + audio_service); catálogo desde acaplayer.info, sin
+  cuenta de usuario, con descargas, letras, listas, historial y Android Auto.

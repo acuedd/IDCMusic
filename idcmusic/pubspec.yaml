@@ -2,7 +2,7 @@ name: church_of_christ
 description: Acaplayer - música acapella
 publish_to: "none"
 
-version: 4.0.1+55
+version: 4.0.2+56
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -20,10 +20,8 @@ dependencies:
 
   # Persistencia y dispositivo
   shared_preferences: ^2.5.6
-  localstorage: ^5.0.0
   path_provider: ^2.1.5
   permission_handler: ^12.0.1
-  device_info_plus: ^12.3.0
   package_info_plus: ^9.0.0
   connectivity_plus: ^6.1.0
   file_picker: ^10.3.10
@@ -36,11 +34,9 @@ dependencies:
 
   # UI
   cached_network_image: ^3.4.1
+  flutter_cache_manager: ^3.6.0
   flutter_markdown_plus: ^1.0.5
-  marquee: ^2.3.0
-  shimmer: ^3.0.0
   pull_to_refresh: ^2.0.0
-  cupertino_icons: ^1.0.8
 
   # Enlaces externos
   url_launcher: ^6.3.3
@@ -89,18 +85,18 @@ flutter:
   uses-material-design: true
 
   fonts:
-    - family: AquinoDemo
-      fonts:
-        - asset: assets/fonts/AquinoDemo.ttf
-    - family: Nisebuschgardens
-      fonts:
-        - asset: assets/fonts/Nisebuschgardens.ttf
     - family: Lato
       fonts:
         - asset: assets/fonts/Lato-Regular.ttf
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito-Regular.ttf
+        - asset: assets/fonts/Nunito-Bold.ttf
+          weight: 700
 
   assets:
     - assets/icons/
     - assets/icons/splash/
     - assets/images/
     - CHANGELOG.md
+    - assets/fonts/OFL-Nunito.txt

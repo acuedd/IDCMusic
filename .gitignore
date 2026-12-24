@@ -1,0 +1,4 @@
+# nybo runtime telemetry — high-frequency append-only log, not source
+.nybo/events.jsonl
+.nybo/state/*
+!.nybo/state/SHIPPED.md

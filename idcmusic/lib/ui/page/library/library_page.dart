@@ -13,6 +13,7 @@ import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/utils/text_scale.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -58,11 +59,15 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
     super.dispose();
   }
 
+  // Con la fuente del sistema agrandada el contador se omite: así caben
+  // más pestañas a la vista y la fila no parece recortada.
   Widget _label(String text, int n) => Tab(
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Text(text),
-          const SizedBox(width: 4),
-          Text('$n', style: TextStyle(fontSize: 11, color: AppPalette.mutedOf(context))),
+          if (!isLargeText(context)) ...[
+            const SizedBox(width: 4),
+            Text('$n', style: TextStyle(fontSize: 11, color: AppPalette.mutedOf(context))),
+          ],
         ]),
       );
 

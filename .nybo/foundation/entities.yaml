@@ -1,0 +1,61 @@
+entities:
+  - name: Song
+    description: Canción del catálogo (id
+    attributes:
+      - songid
+      - title
+      - author
+      - url
+      - pic
+      - name_collection
+      - idCollection
+      - tags
+      - choralHint
+  - name: Collection
+    description: Álbum del catálogo
+    attributes:
+      - id
+      - name_collection
+      - fullname
+      - path_image
+      - release_date
+  - name: Author
+    description: Artista del catálogo
+    attributes:
+      - id
+      - fullname
+      - path_image
+  - name: Tag
+    description: Tema de una canción
+    attributes:
+      - id_tag
+      - name_tag
+  - name: Playlist
+    description: Lista local del usuario
+    attributes:
+      - id
+      - name
+      - songs
+  - name: HistoryEntry
+    description: Reproducción registrada localmente
+    attributes:
+      - songid
+      - playedAt
+      - listened
+  - name: SongNote
+    description: Nota personal sobre una canción
+    attributes:
+      - songid
+      - text
+  - name: DailyMessage
+    description: Mensaje del día con canción sugerida
+    attributes:
+      - day
+      - text
+      - verse
+      - songid
+  - name: ChoralTrack
+    description: Pista Vox Estudio (voz de práctica coral) derivada del título
+    attributes:
+      - voice
+      - songTitle

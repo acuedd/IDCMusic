@@ -7,6 +7,7 @@ import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
 import 'package:flutter/material.dart';
 
 class ArtistCarousel extends StatefulWidget{
@@ -45,19 +46,19 @@ class _ArtistCarouselState extends State<ArtistCarousel>{
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: Row(children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => SongListPage.play(context, mylist),
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('Reproducir'),
-                    ),
+                    child: LabeledActionButton(
+              onPressed: () => SongListPage.play(context, mylist),
+              icon: Icons.play_arrow,
+              label: 'Reproducir',
+            ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => SongListPage.play(context, mylist, shuffle: true),
-                      icon: const Icon(Icons.shuffle),
-                      label: const Text('Aleatorio'),
-                    ),
+                    child: LabeledActionButton(
+              onPressed: () => SongListPage.play(context, mylist, shuffle: true),
+              icon: Icons.shuffle,
+              label: 'Aleatorio',
+            ),
                   ),
                 ]),
               ),

@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
+import 'package:church_of_christ/utils/share_image.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -97,6 +99,28 @@ class Utils {
   static Future<void> shareText(String text) =>
       SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
 
+  /// Comparte [text] con la imagen de [imageUrl] adjunta (p. ej. la portada
+  /// del disco del mensaje del día). Toma la imagen de la misma caché que
+  /// usan las portadas; si no hay URL, no llega en [timeout] o falla, se
+  /// comparte solo el texto.
+  static Future<void> shareTextWithImage(String text, String? imageUrl,
+      {Duration timeout = const Duration(seconds: 6)}) async {
+    final url = imageUrl ?? '';
+    if (url.isEmpty) return shareText(text);
+    File? file;
+    try {
+      file = await DefaultCacheManager().getSingleFile(url).timeout(timeout);
+    } catch (_) {
+      file = null;
+    }
+    if (file == null || !await file.exists()) return shareText(text);
+    await SharePlus.instance.share(ShareParams(
+      subject: 'Acaplayer',
+      text: text,
+      files: [XFile(file.path, mimeType: imageMimeFor(file.path))],
+    ));
+  }
+
   /// Comparte una lista con su enlace; quien tenga la app la importa con un
   /// toque. Devuelve false si la lista no se puede compartir por enlace
   /// (vacía o con más de [DeepLinks.maxPlaylistIds] canciones).
@@ -135,7 +159,6 @@ class GetTextStyle{
       fontSize: 10, 
       color: Colors.grey,
       fontWeight: FontWeight.w700,
-      fontFamily: "Lato",        
     );    
   }
 
@@ -144,7 +167,6 @@ class GetTextStyle{
       fontSize: 11, 
       color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
       fontWeight: FontWeight.w700,
-      fontFamily: "Lato",
     );    
   }
 
@@ -153,7 +175,6 @@ class GetTextStyle{
       fontSize: 12, 
       //color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
       fontWeight: FontWeight.w600,
-      fontFamily: "Lato",
     );    
   }
 
@@ -162,7 +183,6 @@ class GetTextStyle{
       fontSize: 14, 
       //color: Theme.of(context).textTheme.,
       fontWeight: FontWeight.w700,
-      fontFamily: "Lato",
     );    
   }
 
@@ -171,7 +191,6 @@ class GetTextStyle{
       fontSize: 18, 
       //color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
       fontWeight: FontWeight.w700,
-      fontFamily: "Lato",
     );    
   }
 
@@ -179,7 +198,6 @@ class GetTextStyle{
     return TextStyle(
       fontSize: 22,     
       fontWeight: FontWeight.bold,
-      fontFamily: "Lato",
       letterSpacing: 1.2,
     );    
   }
@@ -189,7 +207,6 @@ class GetTextStyle{
       return TextStyle(
         fontSize: 25,     
         fontWeight: FontWeight.bold,
-        fontFamily: "Lato",
         letterSpacing: 1.2,
         color: color
       );    
@@ -198,7 +215,6 @@ class GetTextStyle{
       return TextStyle(
         fontSize: 25,     
         fontWeight: FontWeight.bold,
-        fontFamily: "Lato",
         letterSpacing: 1.2,
       );    
     }    
@@ -209,7 +225,6 @@ class GetTextStyle{
       return TextStyle(
       fontSize: 38,     
       fontWeight: FontWeight.bold,
-      fontFamily: "Lato",
       letterSpacing: 1.2,
       color:color,
     );    
@@ -218,7 +233,6 @@ class GetTextStyle{
       return TextStyle(
       fontSize: 38,     
       fontWeight: FontWeight.bold,
-      fontFamily: "Lato",
       letterSpacing: 1.2,
     );    
     }    
@@ -229,7 +243,6 @@ class GetTextStyle{
       fontSize: 50, 
       fontWeight: FontWeight.w300,
       height: 2.0,
-      fontFamily: "Lato",
     );
   }
 
@@ -249,7 +262,6 @@ class GetTextStyle{
     return TextStyle(
       fontSize: 22,     
       fontWeight: FontWeight.bold,
-      fontFamily: "Lato",
       letterSpacing: 1.2,
       color: Colors.black,
     );    

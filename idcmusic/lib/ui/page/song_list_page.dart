@@ -6,6 +6,7 @@ import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
+import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
 import 'package:church_of_christ/ui/widgets/song_list_controls.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
@@ -82,21 +83,21 @@ class _SongListPageState extends State<SongListPage> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
+                      child: LabeledActionButton(
                         style: style,
                         onPressed: () => SongListPage.play(context, visible),
-                        icon: const Icon(Icons.play_arrow, size: 18),
-                        label: const Text('Reproducir'),
+                        icon: Icons.play_arrow,
+                        label: 'Reproducir',
                       ),
                     ),
                     if (n > 1) ...[
                       const SizedBox(width: 8),
                       Expanded(
-                        child: OutlinedButton.icon(
+                        child: LabeledActionButton(
                           style: style,
                           onPressed: () => SongListPage.play(context, visible, shuffle: true),
-                          icon: const Icon(Icons.shuffle, size: 18),
-                          label: const Text('Aleatorio'),
+                          icon: Icons.shuffle,
+                          label: 'Aleatorio',
                         ),
                       ),
                     ],

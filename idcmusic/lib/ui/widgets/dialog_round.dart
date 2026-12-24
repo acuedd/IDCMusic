@@ -20,7 +20,6 @@ class RoundDialog extends StatelessWidget{
         title.toUpperCase(),
         style: TextStyle(
           fontSize: 20,
-          fontFamily: 'Lato',
           fontWeight: FontWeight.bold
         ),
         textAlign: TextAlign.center,

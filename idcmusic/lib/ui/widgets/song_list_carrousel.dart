@@ -76,20 +76,18 @@ class _SongListCarouselState extends State<SongListCarousel> {
       Container(width: 36, height: 4, decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 14, 12, 6),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Cola de reproducción', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text(
-                songs.isEmpty
-                    ? 'Nada en cola'
-                    : '${songs.length} ${songs.length == 1 ? 'canción' : 'canciones'} · ${songModel.songNumber} de ${songs.length}',
-                style: TextStyle(fontSize: 12, color: muted),
-              ),
-            ]),
+        // Todo en columna: compartir fila con la pista partía el título
+        // letra a letra con la fuente del sistema agrandada.
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Cola de reproducción', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          Text(
+            songs.isEmpty
+                ? 'Nada en cola'
+                : '${songs.length} ${songs.length == 1 ? 'canción' : 'canciones'} · ${songModel.songNumber} de ${songs.length}'
+                    ' · ${shuffled ? 'orden aleatorio' : 'arrastra para ordenar'}',
+            style: TextStyle(fontSize: 12, color: muted),
           ),
-          Text(shuffled ? 'Orden aleatorio' : 'Arrastra para ordenar', style: TextStyle(fontSize: 11, color: muted)),
         ]),
       ),
       Expanded(

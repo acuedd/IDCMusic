@@ -17,6 +17,8 @@ import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/service/daily_notification_service.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:church_of_christ/utils/text_scale.dart';
 import 'package:flutter/services.dart';
 import 'package:church_of_christ/player/audio/acaplayer_audio_handler.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
@@ -34,6 +36,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // La licencia de Nunito (SIL OFL) aparece en Ajustes › Acerca de › Licencias.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Nunito'], await rootBundle.loadString('assets/fonts/OFL-Nunito.txt'));
+  });
   await StorageManager.init();
 
   // Sesión multimedia: notificación, controles de pantalla de bloqueo y
@@ -238,9 +244,14 @@ class _MyAppState extends State<MyApp> {
               darkTheme: themeModel.themeData(platformDarkMode: true),
               onGenerateRoute: RouteIDC.generateRoute,
               initialRoute: RouteName.splash,
-              builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-                value: systemUiOverlayStyleFor(Theme.of(context).brightness),
-                child: child ?? const SizedBox.shrink(),
+              // La fuente del sistema se respeta hasta 1.5×: más allá, las
+              // fichas, botones y cabeceras dejan de caber en un teléfono.
+              builder: (context, child) => MediaQuery.withClampedTextScaling(
+                maxScaleFactor: kMaxTextScale,
+                child: AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: systemUiOverlayStyleFor(Theme.of(context).brightness),
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           );

@@ -16,3 +16,5 @@ Por eso:
   [12-develop-inventory-and-port-plan.md](12-develop-inventory-and-port-plan.md).
 - La rama de trabajo vigente es `feature/v0.1-from-develop`, creada desde `develop`.
   `feature/v0.1-stabilization` se conserva solo como fuente de código para portar.
+- El análisis para leer el catálogo desde Google Drive sin backend y retirar el login con
+  Google está en [13-drive-catalog-no-backend.md](13-drive-catalog-no-backend.md).

@@ -75,37 +75,53 @@ class _SettingsPageState extends State<SettingsPage>
                         ? null
                         : (v) => theme.switchTheme(useDarkMode: v),
               ),
-              ListTile(
+              // Plegado: la paleta ocupa media pantalla y se cambia una vez.
+              ExpansionTile(
                 leading:
                     const LeadIcon(Icons.palette_outlined, AppPalette.accent),
                 title: const Text('Color de acento'),
-                subtitle:
-                    const Text('El naranja de Acaplayer es el predeterminado'),
+                subtitle: Text(_Swatch.nameOf(theme.themeColor)),
+                trailing: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                      color: theme.themeColor, shape: BoxShape.circle),
+                ),
+                shape: const Border(),
+                collapsedShape: const Border(),
+                childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                children: [
+                  Wrap(spacing: 10, runSpacing: 10, children: [
+                    for (final c in ThemeModel.accentChoices)
+                      _Swatch(
+                        color: c,
+                        selected: theme.themeColor == c,
+                        onTap: () => theme.switchTheme(color: c),
+                      ),
+                  ]),
+                ],
               ),
+              const ListTile(
+                leading: LeadIcon(Icons.text_fields, Color(0xFF26A69A)),
+                title: Text('Tipografía'),
+              ),
+              // Debajo del título y a todo el ancho: como trailing, con la
+              // fuente del sistema agrandada aplastaba el título en vertical.
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Wrap(spacing: 10, runSpacing: 10, children: [
-                  for (final c in ThemeModel.accentChoices)
-                    _Swatch(
-                      color: c,
-                      selected: theme.themeColor == c,
-                      onTap: () => theme.switchTheme(color: c),
-                    ),
-                ]),
-              ),
-              ListTile(
-                leading: const LeadIcon(Icons.text_fields, Color(0xFF26A69A)),
-                title: const Text('Tipografía'),
-                trailing: SegmentedButton<int>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (var i = 0; i < ThemeModel.fontValueList.length; i++)
-                      ButtonSegment(
-                          value: i,
-                          label: Text(ThemeModel.fontName(i, context))),
-                  ],
-                  selected: {theme.fontIndex},
-                  onSelectionChanged: (s) => theme.switchFont(s.first),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: [
+                      for (var i = 0; i < ThemeModel.fontValueList.length; i++)
+                        ButtonSegment(
+                            value: i,
+                            label: Text(ThemeModel.fontName(i, context))),
+                    ],
+                    selected: {theme.fontIndex},
+                    onSelectionChanged: (s) => theme.switchFont(s.first),
+                  ),
                 ),
               ),
             ]),
@@ -427,9 +443,13 @@ class _Swatch extends StatelessWidget {
     0xFF607D8B: 'Gris azulado',
   };
 
+  /// Nombre legible del color, para el subtítulo del ajuste y el lector de
+  /// pantalla.
+  static String nameOf(MaterialColor color) => _names[color.toARGB32()] ?? 'Color';
+
   @override
   Widget build(BuildContext context) {
-    final name = _names[color.toARGB32()] ?? 'Color';
+    final name = nameOf(color);
     return Semantics(
       button: true,
       selected: selected,
