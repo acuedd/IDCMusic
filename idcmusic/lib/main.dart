@@ -189,6 +189,11 @@ class _MyAppState extends State<MyApp> {
         songModel.setQueue(songs, localPathOf: downloads.localPathFor);
         songModel.open(startIndex: index);
       };
+      handler.onPlay = () async {
+        if (!songModel.hasRestoredSession) return false;
+        await songModel.open();
+        return true;
+      };
     });
   }
 

@@ -258,8 +258,18 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
     }
   }
 
+  /// Se consulta antes de reproducir por una orden del sistema (widget,
+  /// auriculares, pantalla de bloqueo). Tras reabrir la app, la última sesión
+  /// está restaurada en el modelo pero el motor no tiene la cola: el modelo
+  /// la abre y devuelve `true`; si devuelve `false`, reproduce el motor.
+  Future<bool> Function()? onPlay;
+
   @override
-  Future<void> play() => _run((t) => t.play());
+  Future<void> play() async {
+    final hook = onPlay;
+    if (hook != null && await hook()) return;
+    await _run((t) => t.play());
+  }
   @override
   Future<void> pause() => _run((t) => t.pause());
   @override
