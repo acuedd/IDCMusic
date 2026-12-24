@@ -1,17 +1,19 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
-import 'package:church_of_christ/model/song_model.dart';
+import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
+import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/player/audio/acaplayer_audio_handler.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/audio/crossfade.dart';
 import 'package:church_of_christ/player/audio/equalizer.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:rxdart/rxdart.dart';
 
-/// Implementación del motor sobre just_audio + just_audio_background
-/// (notificación, controles de pantalla de bloqueo y audio en segundo plano).
+/// Implementación del motor sobre just_audio. La notificación, los controles
+/// de pantalla de bloqueo y Android Auto los lleva [AcaplayerAudioHandler],
+/// que se engancha al reproductor en cuanto el servicio está listo.
 class JustAudioEngine implements AudioEngine {
   /// Portada que usan la notificación y la pantalla de bloqueo cuando la
   /// canción no trae imagen (la fija `main` con el logo de la app).
@@ -56,6 +58,7 @@ class JustAudioEngine implements AudioEngine {
         _ready = ready ?? Future.value(),
         _shouldPauseOnUnplug = shouldPauseOnUnplug ?? (() => true) {
     if (player == null) _listenAudioSession();
+    _ready.then((_) => _attachSession(), onError: (Object e) => debugPrintSession(e));
     _fadeSubs.add(_player.positionStream.listen(_onFadePosition));
     _fadeSubs.add(_player.currentIndexStream.listen(_onFadeIndex));
     // just_audio >= 0.10 entrega los errores de carga por errorStream (p. ej.
@@ -65,6 +68,12 @@ class JustAudioEngine implements AudioEngine {
       _lastStreamError = describe(e);
       _errors.add(_lastStreamError!);
     });
+  }
+
+  /// Publica el estado en la sesión multimedia y recibe sus mandos. Con un
+  /// reproductor inyectado (tests) no hay servicio y no hace nada.
+  void _attachSession() {
+    AcaplayerAudioHandler.instance?.attach(transport: this, player: _player);
   }
 
   /// Sustituye el manejo automático de just_audio (`handleInterruptions`)

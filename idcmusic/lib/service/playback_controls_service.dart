@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Canal de notificaciones que crea just_audio_background; debe coincidir con
-/// `androidNotificationChannelId` en main.dart.
+/// Canal de notificaciones que crea audio_service; debe coincidir con
+/// `AcaplayerAudioHandler.channelId`.
 const kPlaybackChannelId = 'gt.com.acuedd.idcmusic.channel.audio';
 
 /// Lo que Android y One UI necesitan para mostrar los controles de reproducción

@@ -61,7 +61,11 @@
                 <data android:scheme="acaplayer" android:host="s" />
             </intent-filter>
         </activity>
-        <!-- just_audio_background / audio_service -->
+        <!-- Android Auto: la app se ofrece como reproductor de medios. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!-- audio_service: sesión multimedia, notificación y árbol para Android Auto -->
         <service android:name="com.ryanheise.audioservice.AudioService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="true">

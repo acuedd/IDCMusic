@@ -13,7 +13,8 @@ void main() {
       expect(s.steps, isNotEmpty, reason: s.title);
       expect(s.title.trim(), isNotEmpty);
     }
-    expect(kFeatureTour.first.title, 'Mensaje de hoy');
+    expect(kFeatureTour.first.title, 'Android Auto');
+    expect(kFeatureTour.map((s) => s.title), contains('Mensaje de hoy'));
     expect(kFeatureTour.map((s) => s.title).toSet().length, kFeatureTour.length);
   });
 
