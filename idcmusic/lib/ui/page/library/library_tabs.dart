@@ -29,6 +29,9 @@ Widget _search(String hint, ValueChanged<String> onChanged) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: TextField(
         onChanged: onChanged,
+        // Al tocar fuera el campo suelta el foco: si lo retuviera, cualquier
+        // diálogo que se cierre después se lo devolvería y reabriría el teclado.
+        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
         decoration: InputDecoration(
           hintText: hint,
           prefixIcon: const Icon(Icons.search),
