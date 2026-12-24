@@ -358,14 +358,14 @@ class _Overlay extends StatelessWidget {
                       direction: Axis.horizontal,
                       child: Text(song.title ?? '',
                           style: const TextStyle(
-                              fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'Lato', color: Colors.white, height: 1.15)),
+                              fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white, height: 1.15)),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       song.author ?? '',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 16, color: Colors.white.withAlpha(190), fontFamily: 'Lato'),
+                      style: TextStyle(fontSize: 16, color: Colors.white.withAlpha(190)),
                     ),
                   ],
                 ),
