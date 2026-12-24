@@ -22,8 +22,8 @@ class FeatureTourPage extends StatefulWidget {
   static Future<bool> showIfPending(BuildContext context) async {
     if (!await isPending()) return false;
     if (!context.mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
-    await markSeen();
-    if (!context.mounted) return false;
+    // La marca la pone la propia pantalla al construirse: si por lo que sea no
+    // llega a mostrarse, la guía sigue pendiente para la próxima apertura.
     await open(context);
     return true;
   }
@@ -45,6 +45,12 @@ class FeatureTourPage extends StatefulWidget {
 class _FeatureTourPageState extends State<FeatureTourPage> {
   final _controller = PageController();
   int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    FeatureTourPage.markSeen();
+  }
 
   @override
   void dispose() {

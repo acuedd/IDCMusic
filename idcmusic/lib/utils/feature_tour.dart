@@ -54,7 +54,8 @@ const List<TourStop> kFeatureTour = [
     body: 'Tu cuaderno de coro: estrellas, tono, la voz que cantas y un apunte libre. '
         'Las estrellas se ven en las listas y todo entra en el respaldo.',
     steps: [
-      'Abre una canción en el reproductor: la tarjeta «Mis notas» está justo debajo de los controles. Tócala.',
+      'Abre una canción en el reproductor y toca el icono de notas, el último de la fila junto a compartir.',
+      'O baja un poco: debajo de los controles está la tarjeta «Mis notas», encima de la letra.',
       'O mantén pulsada una canción en cualquier lista y elige «Mis notas».',
       'Elige las estrellas, escribe el tono y marca Soprano, Contralto, Tenor o Bajo.',
       'Se guarda al cerrar la hoja.',

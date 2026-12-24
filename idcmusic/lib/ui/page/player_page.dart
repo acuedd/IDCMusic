@@ -21,6 +21,7 @@ import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
+import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -34,6 +35,23 @@ class PlayPage extends StatefulWidget {
 }
 
 class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
+  /// Desplazamiento del reproductor: debajo de los controles hay más (notas y
+  /// letra), y una pista «Letra y notas» lo señala hasta que el usuario baja.
+  final _scroll = ScrollController();
+  final _belowKey = GlobalKey();
+  bool _scrolled = false;
+
+  void _onScroll() {
+    final down = _scroll.offset > 40;
+    if (down != _scrolled) setState(() => _scrolled = down);
+  }
+
+  void _scrollToBelow() {
+    final ctx = _belowKey.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 350), curve: Curves.easeOut, alignment: 0.05);
+  }
+
   late final AnimationController controllerPlayer;
   late final Animation<double> animationPlayer;
   final _commonTween = Tween<double>(begin: 0.0, end: 1.0);
@@ -53,6 +71,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
     _settle = AnimationController(vsync: this, duration: const Duration(milliseconds: 220))
       ..addListener(() => setState(() => _dragY = _settleTween.evaluate(_settle)));
     controllerPlayer =
@@ -72,6 +91,8 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
   @override
   void dispose() {
     _heartTimer?.cancel();
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
     _settle.dispose();
     controllerPlayer.dispose();
     super.dispose();
@@ -176,6 +197,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
       child: Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
+          controller: _scroll,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -253,6 +275,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                     onPressed: () => Utils.share(song),
                     icon: Icon(Icons.share_rounded, size: 25.0, color: muted),
                   ),
+                  _NotesAction(song: song),
                 ],
               ),
               SizedBox(height: screenHeight * 0.02),
@@ -271,7 +294,8 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                 downloadData: downloadModel,
                 nowPlay: widget.nowPlay,
               ),
-              SongNotesCard(song: song),
+              _ScrollHint(visible: !_scrolled, onTap: _scrollToBelow),
+              KeyedSubtree(key: _belowKey, child: SongNotesCard(song: song)),
               LyricsCard(song: song, future: _annotationsOf(song)),
             ],
           ),
@@ -376,6 +400,58 @@ class _SpeedMenu extends StatelessWidget {
             ]),
           ),
       ],
+    );
+  }
+}
+
+/// Icono «Notas» en la fila de acciones del reproductor: a la vista sin bajar,
+/// con un punto cuando la canción ya tiene notas.
+class _NotesAction extends StatelessWidget {
+  final Song song;
+  const _NotesAction({required this.song});
+
+  @override
+  Widget build(BuildContext context) {
+    final has = context.select<SongNotesModel, bool>((m) => m.noteFor(song.songid) != null);
+    final muted = AppPalette.mutedOf(context);
+    final accent = AppPalette.accentOnOf(context);
+    return IconButton(
+      tooltip: has ? 'Mis notas' : 'Agregar notas',
+      onPressed: () => SongNotesSheet.show(context, song),
+      icon: Badge(
+        isLabelVisible: has,
+        smallSize: 7,
+        backgroundColor: accent,
+        child: Icon(Icons.edit_note_rounded, size: 27.0, color: has ? accent : muted),
+      ),
+    );
+  }
+}
+
+/// Pista de que debajo de los controles hay más: «Letra y notas ⌄». Se oculta
+/// al bajar y, al tocarla, baja hasta la tarjeta de notas.
+class _ScrollHint extends StatelessWidget {
+  final bool visible;
+  final VoidCallback onTap;
+  const _ScrollHint({required this.visible, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppPalette.mutedOf(context);
+    return AnimatedOpacity(
+      opacity: visible ? 1 : 0,
+      duration: const Duration(milliseconds: 200),
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: Center(
+          child: TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: muted, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6)),
+            onPressed: onTap,
+            icon: const Text('Letra y notas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
+            label: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+          ),
+        ),
+      ),
     );
   }
 }

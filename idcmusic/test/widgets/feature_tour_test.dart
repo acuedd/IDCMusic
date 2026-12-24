@@ -88,7 +88,7 @@ void main() {
     final opened = FeatureTourPage.showIfPending(ctx);
     await tester.pumpAndSettle();
     expect(find.text(kFeatureTour.first.title), findsOneWidget);
-    expect(await FeatureTourPage.isPending(), isFalse);
+    expect(await FeatureTourPage.isPending(), isFalse, reason: 'la marca se pone al mostrarse');
     await tester.tap(find.text('Saltar'));
     await tester.pumpAndSettle();
     expect(await opened, isTrue);
