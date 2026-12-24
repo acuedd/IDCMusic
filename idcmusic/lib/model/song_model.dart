@@ -144,12 +144,26 @@ class SongModel with ChangeNotifier {
 
   bool get hasRestoredSession => _restoredPending;
 
+  /// Ventana en la que se agrupan los cambios seguidos de la cola antes de
+  /// serializarla entera a disco.
+  static const Duration queueSaveDebounce = Duration(milliseconds: 500);
+  Timer? _saveTimer;
+
+  /// Programa el guardado de la cola; el índice se guarda en el momento.
   void _saveQueue() {
-    final prefs = _prefs;
-    if (prefs == null) return;
+    if (_prefs == null || _disposed) return;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(queueSaveDebounce, flushQueueSave);
+    _saveIndex();
+  }
+
+  /// Escribe ya la cola si hay un guardado pendiente.
+  void flushQueueSave() {
+    if (_saveTimer == null) return;
+    _saveTimer?.cancel();
+    _saveTimer = null;
     StorageManager.writeList(kLastQueue, _songs.map((s) => s.toJson()).toList())
         .catchError((Object e) => debugPrint('SongModel: no se guardó la cola ($e)'));
-    _saveIndex();
   }
 
   void _saveIndex() {
@@ -552,7 +566,7 @@ class SongModel with ChangeNotifier {
     _restoredPending = false;
     _pendingSeek = null;
     _saveQueue();
-    _saveIndex();
+    flushQueueSave();
     notifyListeners();
   }
 
@@ -923,6 +937,7 @@ class SongModel with ChangeNotifier {
 
   Future<void> stop() async {
     _savePosition(force: true);
+    flushQueueSave();
     _cancelLoadTimer();
     await _guard(engine.stop);
     _isPlaying = false;
@@ -1041,6 +1056,7 @@ class SongModel with ChangeNotifier {
   void dispose() {
     equalizer?.dispose();
     _savePosition(force: true);
+    flushQueueSave();
     _disposed = true;
     _cancelLoadTimer();
     _sleepTicker?.cancel();

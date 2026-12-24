@@ -1,6 +1,11 @@
+import 'dart:convert';
+
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
+// Llega con flutter_test; no está declarada en pubspec.yaml.
+// ignore: depend_on_referenced_packages
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -150,5 +155,71 @@ void main() {
     expect(model2.crossfadeSeconds, 4);
     expect(engine2.calls, ['crossfade:4']);
     model2.dispose();
+  });
+
+  group('guardado agrupado de la cola', () {
+    Song extra(int id) => Song(songid: id, title: 'S$id', url: 'http://x/$id.mp3');
+    String? raw() => StorageManager.sharedPreferences.getString(SongModel.kLastQueue);
+    List<int> savedIds() => [for (final m in jsonDecode(raw()!) as List) Song.fromJsonMap(m).songid as int];
+
+    /// Modelo con la canción 0 ya guardada y nada pendiente.
+    SongModel savedModel(FakeAsync async) {
+      final model = SongModel(engine: SessionEngine())..setQueue([songs[0]]);
+      async.elapse(const Duration(milliseconds: 600));
+      expect(savedIds(), [0]);
+      return model;
+    }
+
+    test('[TC-003] tres cambios rápidos se guardan juntos al pasar la ventana', () {
+      fakeAsync((async) {
+        final model = savedModel(async);
+        for (final id in [7, 8, 9]) {
+          model.insertInQueue(model.songs.length, extra(id));
+          async.elapse(const Duration(milliseconds: 33));
+        }
+        async.elapse(const Duration(milliseconds: 390)); // 489 ms desde el primer cambio
+        expect(savedIds(), [0]);
+        async.elapse(const Duration(milliseconds: 600));
+        expect(savedIds(), [0, 7, 8, 9]);
+        model.dispose();
+      });
+    });
+
+    test('[TC-004] dismissQueue vacía la cola guardada sin esperar la ventana', () {
+      fakeAsync((async) {
+        final model = savedModel(async);
+        model.insertInQueue(1, extra(7));
+        model.dismissQueue();
+        async.flushMicrotasks();
+        expect(savedIds(), isEmpty);
+        expect(async.pendingTimers, isEmpty);
+        model.dispose();
+      });
+    });
+
+    test('stop y dispose no pierden el último cambio', () {
+      fakeAsync((async) {
+        final model = savedModel(async);
+        model.insertInQueue(1, extra(7));
+        model.stop();
+        async.flushMicrotasks();
+        expect(savedIds(), [0, 7]);
+        model.insertInQueue(2, extra(8));
+        model.dispose();
+        expect(savedIds(), [0, 7, 8]);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
+    test('flushQueueSave sin cambios pendientes no escribe', () {
+      fakeAsync((async) {
+        final model = savedModel(async);
+        StorageManager.sharedPreferences.remove(SongModel.kLastQueue);
+        model.flushQueueSave();
+        expect(raw(), isNull);
+        model.dispose();
+        expect(raw(), isNull);
+      });
+    });
   });
 }
