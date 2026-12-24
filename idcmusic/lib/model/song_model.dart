@@ -10,6 +10,7 @@ import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/provider/view_state_refresh_list_model.dart';
 import 'package:church_of_christ/service/base_repository.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -347,6 +348,7 @@ class SongModel with ChangeNotifier {
   Duration? _duration;
   Duration _buffered = Duration.zero;
   bool _shuffleEngine = false;
+  List<int> _shuffleIndices = const [];
   RepeatMode _repeat = RepeatMode.off;
   String? _error;
   final Set<String> _failedIds = {};
@@ -400,7 +402,21 @@ class SongModel with ChangeNotifier {
   /// volvería a reproducir la canción que ya sonaba.
   int? _pendingIndex;
   int get currentSongIndex => _currentSongIndex;
-  int get songNumber => _currentSongIndex + 1;
+
+  /// Orden en que sonará la cola, como índices de [songs]: el barajado del
+  /// motor con aleatorio activo, el de la lista si no.
+  List<int> get playOrder {
+    if (_shuffleEngine && _shuffleIndices.length == _songs.length) return _shuffleIndices;
+    return List<int>.generate(_songs.length, (i) => i);
+  }
+
+  /// Posición (desde 0) de la pista actual dentro de [playOrder].
+  int get playPosition {
+    final p = playOrder.indexOf(_currentSongIndex);
+    return p < 0 ? _currentSongIndex : p;
+  }
+
+  int get songNumber => playPosition + 1;
   Song get currentSong => _songs[_currentSongIndex];
   Song? get currentSongOrNull =>
       hasSongs && _currentSongIndex < _songs.length ? _songs[_currentSongIndex] : null;
@@ -743,6 +759,7 @@ class SongModel with ChangeNotifier {
         s.duration != _duration ||
         s.repeat != _repeat ||
         s.shuffle != _shuffleEngine ||
+        !listEquals(s.shuffleIndices, _shuffleIndices) ||
         (_error != null && s.isPlaying && s.position > Duration.zero);
     // Anterior se habilita al pasar 3 s: hay que avisar en ese cruce.
     final crossed3s = (_position <= const Duration(seconds: 3)) != (s.position <= const Duration(seconds: 3));
@@ -756,6 +773,7 @@ class SongModel with ChangeNotifier {
     _duration = s.duration;
     _buffered = s.buffered;
     _shuffleEngine = s.shuffle;
+    _shuffleIndices = s.shuffleIndices;
     _repeat = s.repeat;
     // Si la pista avanza, el error anterior ya no aplica.
     if (s.isPlaying && s.position > Duration.zero) _error = null;
@@ -967,7 +985,7 @@ class SongModel with ChangeNotifier {
   /// Aleatorio del motor: el orden barajado lo lleva el motor, así que
   /// "siguiente", "anterior" (con historial), el avance al terminar una pista,
   /// la notificación y Android Auto ven el mismo estado. La cola visible
-  /// conserva el orden original.
+  /// sigue ese orden a través de [playOrder].
   bool get isShuffle => _shuffleEngine;
   Future<void> toggleShuffle() => _guard(() => engine.setShuffle(!_shuffleEngine));
 

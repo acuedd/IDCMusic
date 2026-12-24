@@ -13,6 +13,8 @@ class EngineSnapshot {
   final Duration? duration;
   final Duration buffered;
   final bool shuffle;
+  /// Orden de reproducción (índices reales) que el motor sigue con aleatorio.
+  final List<int> shuffleIndices;
   final RepeatMode repeat;
 
   const EngineSnapshot({
@@ -24,6 +26,7 @@ class EngineSnapshot {
     this.duration,
     this.buffered = Duration.zero,
     this.shuffle = false,
+    this.shuffleIndices = const [],
     this.repeat = RepeatMode.off,
   });
 }

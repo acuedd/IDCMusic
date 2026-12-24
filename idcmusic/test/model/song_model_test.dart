@@ -335,6 +335,42 @@ void main() {
       await model.previous();
       expect(engine.calls, ['next', 'previous']);
     });
+
+    test('playOrder y songNumber siguen el orden barajado del motor', () async {
+      model.setQueue(songs);
+      await model.open();
+      expect(model.playOrder, [0, 1, 2]);
+      expect(model.songNumber, 1);
+      engine.snaps.add(const EngineSnapshot(
+          isPlaying: true, currentIndex: 0, shuffle: true, shuffleIndices: [2, 0, 1]));
+      await tick();
+      expect(model.playOrder, [2, 0, 1]);
+      expect(model.playPosition, 1);
+      expect(model.songNumber, 2);
+    });
+
+    test('un orden barajado que no cuadra con la cola se ignora', () async {
+      model.setQueue(songs);
+      await model.open();
+      engine.snaps.add(const EngineSnapshot(
+          isPlaying: true, currentIndex: 1, shuffle: true, shuffleIndices: [1, 0]));
+      await tick();
+      expect(model.playOrder, [0, 1, 2]);
+      expect(model.songNumber, 2);
+    });
+
+    test('cambiar solo el orden barajado notifica a la cola', () async {
+      model.setQueue(songs);
+      await model.open();
+      engine.snaps.add(const EngineSnapshot(
+          isPlaying: true, currentIndex: 0, shuffle: true, shuffleIndices: [0, 1, 2]));
+      await tick();
+      final before = notifications;
+      engine.snaps.add(const EngineSnapshot(
+          isPlaying: true, currentIndex: 0, shuffle: true, shuffleIndices: [0, 2, 1]));
+      await tick();
+      expect(notifications, before + 1);
+    });
   });
 
   test('las notificaciones no se disparan por cada avance de posición', () async {
