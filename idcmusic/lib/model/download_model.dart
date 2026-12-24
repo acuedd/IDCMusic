@@ -123,9 +123,45 @@ class DownloadModel with ChangeNotifier {
   /// `songid` de las descargadas, siempre a la par de la lista: hace que
   /// [isDownload] no la recorra en cada fila.
   final Set<String> _ids = {};
-  void _rebuildIds() => _ids
-    ..clear()
-    ..addAll(_downloadSong.map((s) => '${s.songid}'));
+  void _rebuildIds() {
+    _ids
+      ..clear()
+      ..addAll(_downloadSong.map((s) => '${s.songid}'));
+    _bytes.removeWhere((id, _) => !_ids.contains(id));
+  }
+
+  /// Tamaño en bytes de cada archivo descargado (por `songid`).
+  final Map<String, int> _bytes = {};
+
+  /// Espacio que ocupan las descargas, sin leer el disco: vale lo medido en
+  /// la última descarga, borrado o [refreshSizes].
+  int get totalBytes => _bytes.values.fold(0, (a, b) => a + b);
+
+  /// Vuelve a medir los archivos y quita de la lista los que ya no existen.
+  Future<void> refreshSizes() async {
+    final missing = <String>{};
+    for (final s in List.of(_downloadSong)) {
+      final key = '${s.songid}';
+      final file = File(_fileFor(s));
+      try {
+        final size = await file.length();
+        // Pudo borrarse la descarga mientras se medía.
+        if (_ids.contains(key)) _bytes[key] = size;
+      } on FileSystemException catch (e) {
+        if (await file.exists()) {
+          debugPrint('DownloadModel: no se pudo medir $key: $e');
+        } else {
+          missing.add(key);
+        }
+      }
+    }
+    if (missing.isNotEmpty) {
+      _downloadSong.removeWhere((s) => missing.contains('${s.songid}'));
+      _rebuildIds();
+      await saveData();
+    }
+    notifyListeners();
+  }
 
   /// Canciones que se están descargando ahora mismo (por `songid`).
   final Set<String> _inProgress = {};
@@ -150,9 +186,11 @@ class DownloadModel with ChangeNotifier {
     // quita de la lista para no ofrecer algo que no va a sonar.
     _downloadSong.removeWhere((s) => !File(_fileFor(s)).existsSync());
     _rebuildIds();
-    notifyListeners();
+    await refreshSizes(); // notifica al terminar
   }
 
+  /// Reemplaza la lista. Los tamaños de canciones nuevas no se conocen hasta
+  /// llamar a [refreshSizes].
   void setDownloads(List<Song> downloadSong) {
     _downloadSong = downloadSong;
     _rebuildIds();
@@ -190,6 +228,7 @@ class DownloadModel with ChangeNotifier {
         });
       }
       if (await file.exists()) {
+        _bytes[key] = await file.length();
         if (!isDownload(s)) {
           _downloadSong.add(s);
           _ids.add(key);
@@ -299,12 +338,9 @@ class DownloadModel with ChangeNotifier {
 
   String _fileFor(Song s) => '${StorageManager.documentsDirectory.path}/${s.songid}';
 
-  /// Ruta local si la canción está descargada y el archivo existe.
-  String? localPathFor(Song s) {
-    if (!isDownload(s)) return null;
-    final path = _fileFor(s);
-    return File(path).existsSync() ? path : null;
-  }
+  /// Ruta local si la canción está descargada. No consulta el disco: la
+  /// existencia se verifica en [load], al descargar y en [refreshSizes].
+  String? localPathFor(Song s) => isDownload(s) ? _fileFor(s) : null;
 
   Future<void> removeFile(Song s) async {
     final file = File(_fileFor(s));
@@ -312,6 +348,7 @@ class DownloadModel with ChangeNotifier {
     await _lyrics?.cache.remove('${s.songid}');
     _downloadSong.removeWhere((d) => '${d.songid}' == '${s.songid}');
     _ids.remove('${s.songid}');
+    _bytes.remove('${s.songid}');
     await saveData();
     notifyListeners();
   }
