@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mascotas del widget en el hueco de la portada (72dp): una ViewFlipper de
+     cuatro fotogramas a 450 ms por mascota, todas GONE salvo la elegida
+     mientras suena, y widget_mascot_still con el primer fotograma en pausa.
+     El emblema «se enciende» con cuatro copias del PNG a opacidad creciente. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <ViewFlipper
+        android:id="@+id/widget_mascot_voice"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:autoStart="true"
+        android:contentDescription="@string/widget_mascot_voice"
+        android:flipInterval="450"
+        android:visibility="gone">
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_mascot_voice_1" />
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_mascot_voice_2" />
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_mascot_voice_3" />
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_mascot_voice_4" />
+    </ViewFlipper>
+
+    <ViewFlipper
+        android:id="@+id/widget_mascot_emblem"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:autoStart="true"
+        android:contentDescription="@string/widget_mascot_emblem"
+        android:flipInterval="450"
+        android:visibility="gone">
+        <FrameLayout
+            android:layout_width="72dp"
+            android:layout_height="72dp">
+            <ImageView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="center"
+                android:alpha="0.35"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_emblem" />
+        </FrameLayout>
+        <FrameLayout
+            android:layout_width="72dp"
+            android:layout_height="72dp">
+            <ImageView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="center"
+                android:alpha="0.55"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_emblem" />
+            <ImageView
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginStart="2dp"
+                android:layout_marginTop="14dp"
+                android:alpha="0.55"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_note" />
+        </FrameLayout>
+        <FrameLayout
+            android:layout_width="72dp"
+            android:layout_height="72dp">
+            <ImageView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="center"
+                android:alpha="0.8"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_emblem" />
+            <ImageView
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginStart="2dp"
+                android:layout_marginTop="8dp"
+                android:alpha="0.8"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_note" />
+            <ImageView
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginStart="56dp"
+                android:layout_marginTop="20dp"
+                android:alpha="0.8"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_note" />
+        </FrameLayout>
+        <FrameLayout
+            android:layout_width="72dp"
+            android:layout_height="72dp">
+            <ImageView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="center"
+                android:alpha="1.0"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_emblem" />
+            <ImageView
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="2dp"
+                android:alpha="1.0"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_note" />
+            <ImageView
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginStart="56dp"
+                android:layout_marginTop="10dp"
+                android:alpha="1.0"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_note" />
+        </FrameLayout>
+    </ViewFlipper>
+
+    <ViewFlipper
+        android:id="@+id/widget_mascot_choir"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:autoStart="true"
+        android:contentDescription="@string/widget_mascot_choir"
+        android:flipInterval="450"
+        android:visibility="gone">
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_mascot_choir_1" />
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_mascot_choir_2" />
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_mascot_choir_3" />
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_mascot_choir_4" />
+    </ViewFlipper>
+
+    <ImageView
+        android:id="@+id/widget_mascot_still"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:layout_gravity="center"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+</merge>

@@ -9,6 +9,7 @@ import 'package:church_of_christ/ui/page/stats_page.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/playback_controls_service.dart';
 import 'package:church_of_christ/ui/widgets/backup_flow.dart';
 import 'package:church_of_christ/ui/widgets/playback_controls_tile.dart';
@@ -16,6 +17,7 @@ import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
 import 'package:church_of_christ/ui/widgets/support_card.dart';
+import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/ui/page/equalizer_page.dart';
@@ -126,6 +128,7 @@ class _SettingsPageState extends State<SettingsPage>
               ),
             ]),
             const _DailyMessageSettings(),
+            if (!Platform.isIOS) const _HomeWidgetSettings(),
             if (!Platform.isIOS) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
@@ -519,6 +522,39 @@ class _DailyMessageSettings extends StatelessWidget {
             if (picked != null) await daily.setTime(picked.hour, picked.minute);
           },
         ),
+    ]);
+  }
+}
+
+/// Ajustes › Widget de inicio: mascota animada y anclar el widget (Android 8+).
+class _HomeWidgetSettings extends StatelessWidget {
+  const _HomeWidgetSettings();
+
+  @override
+  Widget build(BuildContext context) {
+    final widgets = context.watch<WidgetSettingsModel?>();
+    if (widgets == null) return const SizedBox.shrink();
+    return SettingsGroup(title: 'Widget de inicio', children: [
+      ListTile(
+        leading: const LeadIcon(Icons.headphones_outlined, Color(0xFFF26B1D)),
+        title: const Text('Mascota'),
+        subtitle: Text(widgets.mascot.label),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => WidgetMascotSheet.show(context),
+      ),
+      // La consulta queda memorizada en el modelo: se hace una vez por sesión.
+      FutureBuilder<bool>(
+        future: widgets.canPin(),
+        builder: (context, snap) {
+          if (snap.data != true) return const SizedBox.shrink();
+          return ListTile(
+            leading: const LeadIcon(Icons.add_to_home_screen, Color(0xFF5FB236)),
+            title: const Text('Agregar a la pantalla de inicio'),
+            subtitle: const Text('Android te pedirá dónde ponerlo'),
+            onTap: widgets.requestPin,
+          );
+        },
+      ),
     ]);
   }
 }

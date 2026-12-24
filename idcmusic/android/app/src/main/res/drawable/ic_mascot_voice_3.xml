@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mascota «voz con audífonos», fotograma 3 de 4. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp" android:height="72dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#EDE6DB" android:pathData="M31,40a13,13 0 1,0 26,0a13,13 0 1,0 -26,0z" />
+    <path android:fillColor="#EDE6DB" android:pathData="M32,58H56L62,88H26z" />
+    <path android:strokeColor="#EDE6DB" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M56,64L68,48" />
+    <path android:strokeColor="#F26B1D" android:strokeWidth="3.5" android:pathData="M28,39a16,16 0 0,1 32,0" />
+    <path android:fillColor="#F26B1D" android:pathData="M25,36h7v11h-7z" />
+    <path android:fillColor="#5FB236" android:pathData="M56,36h7v11h-7z" />
+    <path android:strokeColor="#201D23" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M41,45H47" />
+    <path android:fillColor="#F26B1D" android:pathData="M63.5,18a4.5,3.5 0 1,0 9,0a4.5,3.5 0 1,0 -9,0z" />
+    <path android:strokeColor="#F26B1D" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M71.4,18V4l5,4" />
+    <path android:fillColor="#F5C518" android:pathData="M76.4,44a3.6,2.8 0 1,0 7.2,0a3.6,2.8 0 1,0 -7.2,0z" />
+    <path android:strokeColor="#F5C518" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M82.72,44V32.8l4,3.2" />
+</vector>
