@@ -586,7 +586,7 @@ class _SleepTimerButton extends StatelessWidget {
   static String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 }
 
-/// Menú "⋮": velocidad de reproducción y ecualizador.
+/// Menú "⋮": velocidad y tono, y ecualizador.
 class _SpeedMenu extends StatelessWidget {
   final Color color;
   const _SpeedMenu({required this.color});
@@ -595,6 +595,8 @@ class _SpeedMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final songModel = context.watch<SongModel>();
     final muted = AppPalette.mutedOf(context);
+    final pitch = songModel.pitch;
+    final pitchSuffix = pitch == 0 ? '' : ' · Tono: ${pitch > 0 ? '+' : '−'}${pitch.abs()}';
     return PopupMenuButton<String>(
       tooltip: 'Más opciones',
       icon: Icon(Icons.more_vert, color: color),
@@ -608,7 +610,7 @@ class _SpeedMenu extends StatelessWidget {
           child: Row(children: [
             Icon(Icons.speed, size: 20, color: muted),
             const SizedBox(width: 12),
-            Expanded(child: Text('Velocidad: ${speedLabel(songModel.speed)}')),
+            Expanded(child: Text('Velocidad: ${speedLabel(songModel.speed)}$pitchSuffix')),
           ]),
         ),
         if (songModel.equalizer != null)
