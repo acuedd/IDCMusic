@@ -1,6 +1,14 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [4.0.1] - 24 de diciembre de 2026
+Arreglo del modo aleatorio del reproductor.
+
+### Reproductor
+* El aleatorio ahora lo lleva el motor de audio: «anterior» vuelve a la canción que sonó antes, al terminar una canción la siguiente también es al azar, y la notificación, la Now Bar de Samsung y Android Auto muestran el mismo estado que el botón.
+* La cola de reproducción muestra el orden en que van a sonar las canciones cuando el aleatorio está activo, con la actual resaltada y el contador sobre ese orden. Mientras está activo no se puede arrastrar para reordenar.
+* «Reproducir a continuación» respeta su nombre también en aleatorio: la canción entra justo después de la que suena.
+
 ## [4.0.0] - 23 de diciembre de 2026
 La app se llama Acaplayer, estrena imagen y reúne todo lo construido desde la 3.6.0: reproductor nuevo, biblioteca con listas inteligentes, práctica coral, Android Auto y uso sin conexión. Sin cuenta, sin anuncios y sin servicios de Google.
 
