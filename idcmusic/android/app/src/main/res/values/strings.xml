@@ -10,4 +10,7 @@
     <string name="widget_play">Reproducir</string>
     <string name="widget_pause">Pausar</string>
     <string name="widget_next">Siguiente</string>
+    <string name="widget_play_song">Reproducir la canción del día</string>
+    <string name="widget_open_app">Abrir Acaplayer</string>
+    <string name="widget_cover">Portada</string>
 </resources>

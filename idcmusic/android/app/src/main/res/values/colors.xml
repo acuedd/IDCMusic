@@ -2,7 +2,9 @@
 <resources>
     <color name="ic_launcher_background">#17151A</color>
     <!-- Widget de inicio (tema claro; el oscuro está en values-night) -->
-    <color name="widget_bg">#FBF7F0</color>
+    <color name="widget_bg_start">#FBF7F0</color>
+    <color name="widget_bg_end">#EFE3D2</color>
+    <color name="widget_chip">#33E25A0E</color>
     <color name="widget_text">#1D1A1F</color>
     <color name="widget_muted">#7A716B</color>
     <color name="widget_accent">#E25A0E</color>

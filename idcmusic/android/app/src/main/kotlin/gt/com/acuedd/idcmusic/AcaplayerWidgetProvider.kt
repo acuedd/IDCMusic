@@ -6,23 +6,36 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import android.net.Uri
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * Widget de inicio: mensaje del día con su cita, canción del día y «ahora
- * suena» con anterior, reproducir/pausar y siguiente.
+ * Widget de inicio: marca, portada, mensaje del día con su cita y «ahora
+ * suena» con anterior, reproducir/pausar y siguiente. Sin nada sonando,
+ * reproducir abre la canción del día.
  *
  * Los datos los deja Flutter en SharedPreferences (`widget_daily` con 7 días
- * y `widget_now`); el widget elige la entrada de hoy, así que cambia de día
- * con `updatePeriodMillis` aunque la app no corra.
+ * y `widget_now`, con la ruta local de la portada en `coverPath`); el widget
+ * elige la entrada de hoy, así que cambia de día con `updatePeriodMillis`
+ * aunque la app no corra.
  */
 class AcaplayerWidgetProvider : AppWidgetProvider() {
 
@@ -37,6 +50,10 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
         private const val KEY_NOW = "flutter.widget_now"
         private const val SHARE_URL = "https://acaplayer.info/s/"
         private const val AUDIO_RECEIVER = "com.ryanheise.audioservice.MediaButtonReceiver"
+        private const val TAG = "AcaplayerWidget"
+
+        /** 72dp a ~3x: más no se nota y los RemoteViews tienen límite de memoria. */
+        private const val COVER_PX = 216
 
         /** Vuelve a pintar todos los widgets añadidos (canal `refresh`). */
         fun updateAll(context: Context) {
@@ -54,42 +71,41 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_message, openApp(context))
 
             val today = todayEntry(prefs.getString(KEY_DAILY, null))
+            val now = parseObject(prefs.getString(KEY_NOW, null))?.takeIf { nullableString(it, "title") != null }
+
             if (today == null) {
                 // App nunca abierta (o más de 7 días sin abrir).
                 views.setTextViewText(R.id.widget_message, context.getString(R.string.widget_empty))
                 views.setViewVisibility(R.id.widget_source, View.GONE)
-                views.setViewVisibility(R.id.widget_song, View.GONE)
-                views.setViewVisibility(R.id.widget_now_row, View.GONE)
-                return views
-            }
-            views.setTextViewText(R.id.widget_message, today.optString("text"))
-            val source = today.optString("source")
-            views.setTextViewText(R.id.widget_source, source)
-            views.setViewVisibility(R.id.widget_source, if (source.isEmpty()) View.GONE else View.VISIBLE)
-
-            val songId = nullableString(today, "songId")
-            val songTitle = nullableString(today, "songTitle")
-            if (songId != null && songTitle != null) {
-                views.setTextViewText(R.id.widget_song, context.getString(R.string.widget_song_of_day, songTitle))
-                views.setOnClickPendingIntent(R.id.widget_song, openSong(context, songId))
-                views.setViewVisibility(R.id.widget_song, View.VISIBLE)
             } else {
-                views.setViewVisibility(R.id.widget_song, View.GONE)
+                views.setTextViewText(R.id.widget_message, today.optString("text"))
+                val source = today.optString("source")
+                views.setTextViewText(R.id.widget_source, source)
+                views.setViewVisibility(R.id.widget_source, if (source.isEmpty()) View.GONE else View.VISIBLE)
             }
 
-            bindNow(context, views, parseObject(prefs.getString(KEY_NOW, null)))
+            // Portada: la de lo que suena, si no la de la canción del día, si no el logo.
+            val coverPath = now?.let { nullableString(it, "coverPath") } ?: today?.let { nullableString(it, "coverPath") }
+            views.setImageViewBitmap(R.id.widget_cover, cover(context, coverPath))
+
+            if (now != null) {
+                bindNow(context, views, now)
+            } else {
+                bindIdle(context, views, today)
+            }
             return views
         }
 
-        private fun bindNow(context: Context, views: RemoteViews, now: JSONObject?) {
-            val title = now?.let { nullableString(it, "title") }
-            if (now == null || title == null) {
-                views.setViewVisibility(R.id.widget_now_row, View.GONE)
-                return
-            }
+        /** Algo en la sesión: controles multimedia como en la notificación. */
+        private fun bindNow(context: Context, views: RemoteViews, now: JSONObject) {
             val playing = now.optBoolean("playing", false)
-            views.setViewVisibility(R.id.widget_now_row, View.VISIBLE)
-            views.setTextViewText(R.id.widget_now_title, context.getString(R.string.widget_now_playing, title))
+            views.setTextViewText(
+                R.id.widget_now_title,
+                context.getString(R.string.widget_now_playing, nullableString(now, "title")),
+            )
+            views.setOnClickPendingIntent(R.id.widget_now_title, openApp(context))
+            views.setViewVisibility(R.id.widget_prev, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_next, View.VISIBLE)
             views.setImageViewResource(
                 R.id.widget_play_pause,
                 if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
@@ -101,6 +117,76 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_prev, mediaButton(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS))
             views.setOnClickPendingIntent(R.id.widget_play_pause, mediaButton(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
             views.setOnClickPendingIntent(R.id.widget_next, mediaButton(context, KeyEvent.KEYCODE_MEDIA_NEXT))
+        }
+
+        /**
+         * Nada sonando: reproducir abre la canción del día (o la app si aún no
+         * hay). Anterior y siguiente quedan INVISIBLE para no mover el botón.
+         */
+        private fun bindIdle(context: Context, views: RemoteViews, today: JSONObject?) {
+            views.setViewVisibility(R.id.widget_prev, View.INVISIBLE)
+            views.setViewVisibility(R.id.widget_next, View.INVISIBLE)
+            views.setImageViewResource(R.id.widget_play_pause, R.drawable.ic_widget_play)
+
+            val songId = today?.let { nullableString(it, "songId") }
+            val songTitle = today?.let { nullableString(it, "songTitle") }
+            if (songId != null && songTitle != null) {
+                val open = openSong(context, songId)
+                views.setTextViewText(R.id.widget_now_title, context.getString(R.string.widget_song_of_day, songTitle))
+                views.setOnClickPendingIntent(R.id.widget_now_title, open)
+                views.setOnClickPendingIntent(R.id.widget_play_pause, open)
+                views.setContentDescription(R.id.widget_play_pause, context.getString(R.string.widget_play_song))
+            } else {
+                views.setTextViewText(R.id.widget_now_title, "")
+                views.setOnClickPendingIntent(R.id.widget_play_pause, openApp(context))
+                views.setContentDescription(R.id.widget_play_pause, context.getString(R.string.widget_open_app))
+            }
+        }
+
+        /** Portada cuadrada con esquinas redondeadas, a lo sumo [COVER_PX]. */
+        private fun cover(context: Context, path: String?): Bitmap {
+            val size = min(COVER_PX, (72 * context.resources.displayMetrics.density).roundToInt())
+            val source = path?.let { decodeScaled(it, size) } ?: logo(context, size)
+            return rounded(source, size, size * 14f / 72f)
+        }
+
+        /** `inSampleSize` para no cargar en memoria una portada grande entera. */
+        private fun decodeScaled(path: String, size: Int): Bitmap? = try {
+            if (!File(path).isFile) {
+                null
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, bounds)
+                var sample = 1
+                while (min(bounds.outWidth, bounds.outHeight) / (sample * 2) >= size) sample *= 2
+                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "portada ilegible: $path", e)
+            null
+        }
+
+        /** El icono de la app es adaptativo (no un PNG), así que se dibuja. */
+        private fun logo(context: Context, size: Int): Bitmap {
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            context.getDrawable(R.mipmap.launcher_icon)?.let {
+                it.setBounds(0, 0, size, size)
+                it.draw(Canvas(bitmap))
+            }
+            return bitmap
+        }
+
+        /** Recorta al centro a un cuadrado de [size] con esquinas de [radius]. */
+        private fun rounded(source: Bitmap, size: Int, radius: Float): Bitmap {
+            val side = min(source.width, source.height)
+            val square = Bitmap.createBitmap(source, (source.width - side) / 2, (source.height - side) / 2, side, side)
+            val scaled = Bitmap.createScaledBitmap(square, size, size, true)
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            }
+            Canvas(out).drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
+            return out
         }
 
         /** Entrada cuyo `day` es hoy en la zona local, igual que `dayKey` en Dart. */

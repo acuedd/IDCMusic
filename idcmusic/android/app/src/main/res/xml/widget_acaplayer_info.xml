@@ -6,6 +6,9 @@
     android:initialLayout="@layout/widget_acaplayer"
     android:minWidth="250dp"
     android:minHeight="110dp"
+    android:previewLayout="@layout/widget_acaplayer"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />
