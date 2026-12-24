@@ -11,6 +11,7 @@ import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -225,18 +226,18 @@ class _SongsTabState extends State<SongsTab> with AutomaticKeepAliveClientMixin 
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(children: [
           Expanded(
-            child: OutlinedButton.icon(
+            child: LabeledActionButton(
               onPressed: songs.isEmpty ? null : () => SongListPage.play(context, songs),
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Reproducir'),
+              icon: Icons.play_arrow,
+              label: 'Reproducir',
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: OutlinedButton.icon(
+            child: LabeledActionButton(
               onPressed: songs.isEmpty ? null : () => SongListPage.play(context, songs, shuffle: true),
-              icon: const Icon(Icons.shuffle),
-              label: const Text('Aleatorio'),
+              icon: Icons.shuffle,
+              label: 'Aleatorio',
             ),
           ),
           if (!Platform.isIOS) ...[

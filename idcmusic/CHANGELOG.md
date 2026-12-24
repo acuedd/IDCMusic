@@ -14,6 +14,14 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * La tipografía elegida (Auto, Lato o la nueva Nunito) ahora se aplica a toda la app; antes varios textos tenían Lato fijo.
 * Nunito, con licencia abierta y cobertura completa del español, sustituye a dos fuentes que venían empaquetadas sin usarse y sin acentos ni ñ.
 
+### Accesibilidad
+
+- Con la fuente del sistema agrandada la app ya no se desborda: los accesos
+  rápidos de Inicio van en dos columnas, «Reproducir» y «Aleatorio» quedan
+  como botones de icono (con su rótulo para el lector de pantalla), el selector
+  de tipografía baja debajo de su título y la cabecera de la cola va en columna.
+- El tamaño de texto del sistema se respeta hasta 1,5×.
+
 ## [4.0.1] - 24 de diciembre de 2026
 Arreglo del modo aleatorio del reproductor.
 

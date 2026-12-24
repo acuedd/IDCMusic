@@ -52,6 +52,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('con la fuente del sistema a 1.7× nada desborda en General', (tester) async {
+    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
+        ChangeNotifierProvider<SongModel>.value(value: songModel),
+        ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
+        ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel(pick: () async => [])),
+        ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel(store: FakeCoffeeStore())),
+        ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()),
+      ],
+      child: MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.7)),
+        child: const MaterialApp(home: SettingsPage()),
+      ),
+    ));
+    expect(find.text('Tipografía'), findsOneWidget);
+    expect(find.text('Nunito'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('el color de acento va plegado y se despliega para elegir', (tester) async {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 2;

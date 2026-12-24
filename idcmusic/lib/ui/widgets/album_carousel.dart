@@ -5,6 +5,7 @@ import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
@@ -46,19 +47,19 @@ class _AlbumCarouselState extends State<AlbumCarousel>{
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: Row(children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => SongListPage.play(context, mylist),
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('Reproducir'),
-                    ),
+                    child: LabeledActionButton(
+              onPressed: () => SongListPage.play(context, mylist),
+              icon: Icons.play_arrow,
+              label: 'Reproducir',
+            ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => SongListPage.play(context, mylist, shuffle: true),
-                      icon: const Icon(Icons.shuffle),
-                      label: const Text('Aleatorio'),
-                    ),
+                    child: LabeledActionButton(
+              onPressed: () => SongListPage.play(context, mylist, shuffle: true),
+              icon: Icons.shuffle,
+              label: 'Aleatorio',
+            ),
                   ),
                 ]),
               ),
