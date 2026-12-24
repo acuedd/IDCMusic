@@ -72,6 +72,7 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
     _subs.clear();
     _transport = transport;
     _player = player;
+    _lastSequence = null;
     _subs.add(player.playbackEventStream.listen(_publishState, onError: (Object e) {
       debugPrint('sesión multimedia: $e');
     }));
@@ -135,21 +136,38 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
     ));
   }
 
+  /// Veces que se reconstruyó la lista de la cola publicada.
+  @visibleForTesting
+  int debugQueueBuilds = 0;
+
+  /// Última secuencia publicada. just_audio entrega una lista nueva cada vez
+  /// que la cola cambia, así que la misma lista significa la misma cola.
+  List<IndexedAudioSource>? _lastSequence;
+  int _lastSequenceLength = 0;
+
   void _publishQueue(SequenceState? seq, Duration? duration) {
-    final items = <MediaItem>[];
-    if (seq != null) {
-      for (final source in seq.sequence) {
-        final tag = source.tag;
-        if (tag is MediaItem) items.add(tag);
-      }
-    }
-    if (!listEquals(queue.value.map((m) => m.id).toList(), items.map((m) => m.id).toList())) {
-      queue.add(items);
+    final sequence = seq?.sequence ?? const <IndexedAudioSource>[];
+    if (!identical(sequence, _lastSequence) || sequence.length != _lastSequenceLength) {
+      _lastSequence = sequence;
+      _lastSequenceLength = sequence.length;
+      _publishItems(sequence);
     }
     final currentTag = seq?.currentSource?.tag;
     final current = currentTag is MediaItem ? currentTag.copyWith(duration: duration) : null;
     if (current?.id != mediaItem.value?.id || current?.duration != mediaItem.value?.duration) {
       mediaItem.add(current);
+    }
+  }
+
+  void _publishItems(List<IndexedAudioSource> sequence) {
+    debugQueueBuilds++;
+    final items = <MediaItem>[];
+    for (final source in sequence) {
+      final tag = source.tag;
+      if (tag is MediaItem) items.add(tag);
+    }
+    if (!listEquals(queue.value.map((m) => m.id).toList(), items.map((m) => m.id).toList())) {
+      queue.add(items);
     }
   }
 
