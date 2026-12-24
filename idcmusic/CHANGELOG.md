@@ -1,6 +1,15 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## Sin publicar
+
+### Inicio
+* El widget de la pantalla de inicio se rediseñó con la marca de la app: logotipo «AcaPlayer», emblema como marca de agua, portada real del canto en curso o de la canción del día, y notas que se animan mientras suena la música. Los controles de anterior, reproducir/pausar y siguiente se ven siempre sobre un botón naranja; si no hay nada sonando, reproducir arranca la canción del día.
+
+### Corregido
+* El widget ya no se veía todo negro o todo blanco: ahora guarda una copia local de la portada para mostrarla sin red.
+* Reproducir desde el widget tras cerrar la app retoma la última sesión en vez de quedarse sin responder.
+
 ## [4.1.0] - 24 de diciembre de 2026
 Herramientas de ensayo en el reproductor, un widget para la pantalla de inicio y nombres del catálogo más limpios.
 
