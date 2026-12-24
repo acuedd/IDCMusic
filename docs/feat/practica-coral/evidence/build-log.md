@@ -28,3 +28,11 @@
 - Verde: `fvm flutter test test/widgets/choral_practice_page_test.dart test/model/choral_practice_model_test.dart` → `+11: All tests passed!`.
 - Regresión: `player_page_test`, `playlists_smoke_test`, `settings_smoke_test`, `history_smoke_test`, `smart_lists_test`, `song_filters_test`, `choral_practice_test` → `+59: All tests passed!`.
 - `fvm flutter analyze lib test`: 0 errores; 136 avisos/infos, todos previos salvo el info `depend_on_referenced_packages` de `fake_async` en el test nuevo (el mismo que ya tiene `song_model_queue_test.dart`).
+
+## D. Versión y cierre
+- `pubspec.yaml` → `3.9.0+52`; entrada `[3.9.0]` en `CHANGELOG.md` (Novedades se lee de ahí). La guía de novedades (`kFeatureTourVersion`) no se tocó: 3.8.1 tampoco la cambió.
+- `fvm flutter test test/service/changelog_source_test.dart test/utils/app_version_test.dart test/widgets/feature_tour_test.dart` → `+12: All tests passed!`.
+- `fvm flutter analyze` (proyecto): 0 errores, 138 avisos/infos (heredados, más el info de `fake_async` en el test nuevo).
+- Tests de AC10 (choral_*, smart_lists, song_filters, catalog_parsing, song_model_*, choral_practice_page): `+119: All tests passed!`.
+- Suite completa (cupo en presupuesto, ~10 s): `fvm flutter test` → `+347: All tests passed!`.
+- `fvm flutter build apk --debug` → `✓ Built build/app/outputs/flutter-apk/app-debug.apk` (26 s). No se instaló en ningún dispositivo.
