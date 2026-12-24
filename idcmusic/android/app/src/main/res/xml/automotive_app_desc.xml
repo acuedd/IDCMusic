@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto: la app es un reproductor de medios (árbol de navegación
+     vía MediaBrowserService, sin pantallas propias). -->
+<automotiveApp>
+    <uses name="media" />
+</automotiveApp>

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 
 /// Versión que describe la guía. Al cambiarla, la guía vuelve a mostrarse
 /// una vez a quien actualice.
-const kFeatureTourVersion = '3.8.0';
+const kFeatureTourVersion = '3.9.0';
 
 /// Clave de preferencias: última versión cuya guía se dio por vista.
 const kFeatureTourSeen = 'featureTourSeen';
@@ -34,6 +34,18 @@ class TourStop {
 }
 
 const List<TourStop> kFeatureTour = [
+  TourStop(
+    icon: Icons.directions_car_outlined,
+    title: 'Android Auto',
+    body: 'Acaplayer ya aparece entre las apps de música del coche: tus listas, favoritas y el catálogo '
+        'en la pantalla del auto, con búsqueda por voz.',
+    steps: [
+      'Conecta el teléfono al coche como siempre (cable o inalámbrico).',
+      'En la pantalla del auto abre Acaplayer desde el selector de apps de música.',
+      'Pestañas: Favoritas, Mis listas, Recientes y Explorar (álbumes, artistas, listas inteligentes…).',
+      'Di «pon [nombre de la canción] en Acaplayer» para buscar por voz.',
+    ],
+  ),
   TourStop(
     icon: Icons.wb_sunny_outlined,
     title: 'Mensaje de hoy',

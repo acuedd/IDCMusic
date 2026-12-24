@@ -1,6 +1,10 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [3.9.0] - Sin publicar
+* Android Auto: Acaplayer aparece entre las apps de música del coche. Desde la pantalla del auto se navegan Favoritas, Mis listas, Recientes y Explorar (nuevas, álbumes, artistas, listas inteligentes, descargadas, mis canciones y todo el catálogo), se busca por voz («pon Sublime gracia en Acaplayer») y se controla la reproducción. Lo que se elige en el coche arma la misma cola que en el teléfono, con fundido, velocidad y radio incluidos.
+* La notificación y los controles de pantalla de bloqueo pasan a la sesión multimedia propia de la app (audio_service): «anterior» reinicia la pista pasados 3 s igual que el botón de la app, y los saltos de ±10 s de los auriculares coinciden con los del reproductor.
+
 ## [3.8.0] - 23 de diciembre de 2026
 * «Mis notas» a la vista en el reproductor: un icono de notas en la fila de acciones (junto a compartir) y una tarjeta debajo de los controles, encima de la letra, que sin notas invita a crearlas y con notas muestra las estrellas, el tono, la voz y el apunte. Una pista «Letra y notas ⌄» indica que se puede bajar y lleva hasta ahí.
 * Guía de novedades: al abrir la app tras actualizar, un recorrido explica cada función nueva y los pasos para llegar a ella (con «Abrir ahora» donde aplica). Se puede volver a ver en General › Acerca de › «Guía de novedades».

@@ -18,9 +18,11 @@ import 'package:church_of_christ/service/daily_notification_service.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:church_of_christ/player/audio/acaplayer_audio_handler.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
+import 'package:church_of_christ/player/car/app_car_source.dart';
+import 'package:church_of_christ/player/car/car_library.dart';
 import 'package:church_of_christ/utils/palette.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'dart:io';
 
 import 'package:audio_session/audio_session.dart';
@@ -34,17 +36,10 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await StorageManager.init();
 
-  // Notificación y controles de pantalla de bloqueo. No se espera antes de
-  // runApp para no retrasar el arranque; SongModel espera a que termine antes
-  // de abrir la primera cola.
-  final audioReady = JustAudioBackground.init(
-    androidNotificationChannelId: 'gt.com.acuedd.idcmusic.channel.audio',
-    androidNotificationChannelName: 'Reproducción',
-    androidNotificationChannelDescription: 'Controles de la música en reproducción',
-    androidNotificationOngoing: true,
-    androidNotificationIcon: 'drawable/ic_stat_acaplayer',
-    notificationColor: AppPalette.accent,
-  );
+  // Sesión multimedia: notificación, controles de pantalla de bloqueo y
+  // Android Auto. No se espera antes de runApp para no retrasar el arranque;
+  // SongModel espera a que termine antes de abrir la primera cola.
+  final Future<void> audioReady = AcaplayerAudioHandler.init(notificationColor: AppPalette.accent);
   // Portada de respaldo para la notificación y la pantalla de bloqueo cuando
   // la canción no trae imagen: el logo de la app copiado a un archivo local.
   JustAudioEngine.fallbackArtUri = await _copyLogoForArtwork();
@@ -155,6 +150,29 @@ class _MyAppState extends State<MyApp> {
         debugPrint('descargas no disponibles al restaurar: $e');
       }
       await songModel.restoreLastSession(localPathOf: downloads.localPathFor);
+    });
+    _wireCar(context, songModel, downloads);
+  }
+
+  /// Da al coche la biblioteca de la app y la forma de arrancar una lista:
+  /// la cola se arma en `SongModel` igual que al tocar una lista en pantalla.
+  void _wireCar(BuildContext context, SongModel songModel, DownloadModel downloads) {
+    final source = AppCarSource(
+      favorites: context.read<FavoriteModel>(),
+      playlists: context.read<PlaylistsModel>(),
+      history: context.read<HistoryModel>(),
+      downloads: downloads,
+      local: context.read<LocalSongsModel>(),
+      home: context.read<HomeModel>(),
+    );
+    widget.audioReady.then((_) {
+      final handler = AcaplayerAudioHandler.instance;
+      if (handler == null) return;
+      handler.library = CarLibrary(source);
+      handler.onPlaySongs = (songs, index) {
+        songModel.setQueue(songs, localPathOf: downloads.localPathFor);
+        songModel.open(startIndex: index);
+      };
     });
   }
 
