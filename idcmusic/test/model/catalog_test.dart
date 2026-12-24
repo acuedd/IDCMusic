@@ -142,4 +142,44 @@ void main() {
       expect(cat.emptyCollections.map((c) => c.id), [4, 7]);
     });
   });
+
+  group('nombres saneados', () {
+    test('TC-006: las variantes de un artista quedan en una entrada con la forma más frecuente', () {
+      final cat = Catalog(songs: [
+        song(1, 'Uno', author: 'Acapella'),
+        song(2, 'Dos', author: 'ACAPELLA'),
+        song(3, 'Tres', author: 'Acapella .'),
+        song(4, 'Cuatro', author: 'Acapella'),
+      ]);
+      expect(cat.artistsWithSongs, hasLength(1));
+      expect(cat.artistsWithSongs.single.name, 'Acapella');
+      expect(cat.artistsWithSongs.single.songs, hasLength(4));
+    });
+
+    test('la forma más frecuente gana aunque no sea la primera vista', () {
+      final cat = Catalog(songs: [
+        song(1, 'Uno', author: 'ACAPELLA'),
+        song(2, 'Dos', author: 'Acapella,'),
+        song(3, 'Tres', author: 'Acapella'),
+      ]);
+      expect(cat.artistsWithSongs.single.name, 'Acapella');
+    });
+
+    test('un autor del backend sin canciones conserva su nombre limpio', () {
+      final cat = Catalog(authors: [Author(id: 9, fullname: 'Grupo Fe,')]);
+      expect(cat.artistNamed('Grupo Fe')!.name, 'Grupo Fe');
+      expect(cat.authors.single.fullname, 'Grupo Fe');
+    });
+
+    test('TC-007: la colección «Himnos,» se muestra limpia y encuentra sus canciones', () {
+      final himnos = Collection(id: 1, name_collection: 'Himnos,', fullname: 'Coro IDC .');
+      final cat = Catalog(
+        collections: [himnos],
+        songs: [song(1, 'Uno', album: 'Himnos'), song(2, 'Dos', album: 'Himnos')],
+      );
+      expect(cat.collections.single.name_collection, 'Himnos');
+      expect(cat.collections.single.fullname, 'Coro IDC');
+      expect(cat.songsOfCollection(himnos).map((s) => s.songid), [1, 2]);
+    });
+  });
 }
