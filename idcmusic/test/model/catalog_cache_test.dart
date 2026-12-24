@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:church_of_christ/model/catalog_cache.dart';
@@ -53,6 +54,35 @@ void main() {
       expect(read.songs, _songs);
       expect(read.recently, _recently);
       expect(File('$path.tmp').existsSync(), isFalse);
+    });
+
+    test('TC-006: tres colecciones, campo a campo y con el mismo formato en disco', () async {
+      final cols = {
+        "detailCollections": [
+          {"id": 1, "name_collection": "Himnos Vol. 1", "fullname": "Coro IDC", "release_date": "2019-05-01"},
+          {"id": "2", "name_collection": "Jóvenes «en vivo»", "fullname": null, "path_image": ""},
+          {"id": 3, "name_collection": "Navidad", "id_Autor": 4, "extra": [1, 2.5, true, null]},
+        ]
+      };
+      final at = DateTime(2026, 12, 24, 8, 15, 30, 123);
+      await CatalogCache(path: path)
+          .write(collections: cols, authors: _authors, songs: _songs, recently: _recently, savedAt: at);
+      expect(
+        await File(path).readAsString(),
+        jsonEncode({
+          'savedAt': at.toIso8601String(),
+          'collections': cols,
+          'authors': _authors,
+          'songs': _songs,
+          'recently': _recently,
+        }),
+      );
+      final read = (await CatalogCache(path: path).read())!;
+      expect(read.savedAt, at);
+      expect(read.collections, cols);
+      expect(read.authors, _authors);
+      expect(read.songs, _songs);
+      expect(read.recently, _recently);
     });
 
     test('sin archivo devuelve null', () async {
