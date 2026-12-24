@@ -17,7 +17,6 @@ import 'package:church_of_christ/ui/page/tab/favorite_page.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
@@ -26,19 +25,30 @@ import 'package:provider/provider.dart';
 class Tabnavigator extends StatefulWidget {
   const Tabnavigator({super.key});
 
+  /// Avisa de cada build del shell, para probar qué lo redibuja.
+  @visibleForTesting
+  static VoidCallback? debugOnBuild;
+
   @override
   _TabNavigatorState createState() => _TabNavigatorState();
 }
 
 class _TabNavigatorState extends State<Tabnavigator> {
-  var _pageController = PageController();
+  final _pageController = PageController();
   int _selectedIndex = 0;
   StreamSubscription<String>? _noticeSub;
   DeepLinkHandler? _deepLinks;
 
+  // Una sola instancia por shell; se leen los modelos sin escucharlos para que
+  // el avance de una descarga no redibuje las pestañas.
+  late final FavoriteListModel _favList;
+  late final DownloadListModel _dlList;
+
   @override
   void initState() {
     super.initState();
+    _favList = FavoriteListModel(favoriteModel: context.read<FavoriteModel>());
+    _dlList = DownloadListModel(downloadModel: context.read<DownloadModel>());
     // Avisos del reproductor (pista rota saltada, temporizador) como snackbar
     // en la raíz, visibles desde cualquier pestaña.
     _noticeSub = context.read<SongModel>().notices.listen((msg) {
@@ -198,8 +208,9 @@ class _TabNavigatorState extends State<Tabnavigator> {
     final done = Completer<void>();
     void check() {
       if (done.isCompleted) return;
-      if (!home.fromCache || home.offline || home.viewState == ViewState.error)
+      if (!home.fromCache || home.offline || home.viewState == ViewState.error) {
         done.complete();
+      }
     }
 
     home.addListener(check);
@@ -215,6 +226,8 @@ class _TabNavigatorState extends State<Tabnavigator> {
     _daily?.detachOpenHandler();
     _noticeSub?.cancel();
     _pageController.dispose();
+    _favList.dispose();
+    _dlList.dispose();
     super.dispose();
   }
 
@@ -228,8 +241,7 @@ class _TabNavigatorState extends State<Tabnavigator> {
 
   @override
   Widget build(BuildContext context) {
-    FavoriteModel favoriteModel = Provider.of(context);
-    DownloadModel downloadModel = Provider.of(context);
+    Tabnavigator.debugOnBuild?.call();
 
     // «Atrás» en una pestaña distinta de Inicio vuelve a Inicio; desde
     // Inicio sale de la app sin preguntar (la navegación por gestos de
@@ -245,8 +257,8 @@ class _TabNavigatorState extends State<Tabnavigator> {
               await favoriteListModel.initData();
               await downloadListModel.initData();
             },
-            model1: FavoriteListModel(favoriteModel: favoriteModel),
-            model2: DownloadListModel(downloadModel: downloadModel),
+            model1: _favList,
+            model2: _dlList,
             builder: (context, model1, model2, child) {
               return PageView.builder(
                 itemBuilder: (ctx, index) => pages[index],

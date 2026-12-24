@@ -178,6 +178,79 @@ void main() {
     expect(r.blocked, isFalse);
   });
 
+  /// Guarda [songs] como descargadas en preferencias, con archivos de [bytes].
+  Future<void> seed(List<Song> songs, {int bytes = 10}) async {
+    for (final s in songs) {
+      await File('${dir.path}/${s.songid}').writeAsBytes(List.filled(bytes, 1));
+    }
+    await StorageManager.writeList(kDownloadList, songs.map((s) => s.toJson()).toList());
+  }
+
+  test('TC-002 isDownload sigue a load, removeMany y setDownloads', () async {
+    final a = song(41, '/ok/1'), b = song(42, '/ok/1');
+    await seed([a, b]);
+    final dm = DownloadModel();
+    expect([dm.isDownload(a), dm.isDownload(b)], [false, false]);
+    await dm.load();
+    expect([dm.isDownload(a), dm.isDownload(b)], [true, true]);
+    await dm.removeMany([a]);
+    expect([dm.isDownload(a), dm.isDownload(b)], [false, true]);
+    dm.setDownloads([]);
+    expect([dm.isDownload(a), dm.isDownload(b)], [false, false]);
+  });
+
+  test('TC-003 totalBytes sale de la caché hasta el siguiente refreshSizes', () async {
+    final s = song(43, '/ok/1');
+    await seed([s], bytes: 1234);
+    final dm = DownloadModel();
+    await dm.load();
+    await dm.refreshSizes();
+    expect(dm.totalBytes, 1234);
+    await File('${dir.path}/43').writeAsBytes(List.filled(50, 1));
+    expect(dm.totalBytes, 1234);
+    await dm.refreshSizes();
+    expect(dm.totalBytes, 50);
+  });
+
+  test('TC-004 removeFile deja totalBytes en 0 y localPathFor nulo', () async {
+    final s = song(44, '/ok/1');
+    await seed([s], bytes: 1234);
+    final dm = DownloadModel();
+    await dm.load();
+    expect(dm.totalBytes, 1234, reason: 'load() ya mide los archivos');
+    expect(dm.localPathFor(s), '${dir.path}/44');
+    await dm.removeFile(s);
+    expect(dm.totalBytes, 0);
+    expect(dm.localPathFor(s), isNull);
+  });
+
+  test('totalBytes sigue a downloadFile, removeMany y setDownloads', () async {
+    final a = song(45, '/ok/2'), b = song(46, '/ok/3');
+    final dm = DownloadModel();
+    await dm.downloadMany([a, b]);
+    expect(dm.totalBytes, 5 * 1024);
+    await dm.removeMany([a]);
+    expect(dm.totalBytes, 3 * 1024);
+    dm.setDownloads([]);
+    expect(dm.totalBytes, 0);
+  });
+
+  test('refreshSizes quita de la lista el archivo desaparecido y avisa una vez', () async {
+    final a = song(47, '/ok/1'), b = song(48, '/ok/1');
+    await seed([a, b]);
+    final dm = DownloadModel();
+    await dm.load();
+    await File('${dir.path}/47').delete();
+    var notified = 0;
+    dm.addListener(() => notified++);
+    await dm.refreshSizes();
+    expect(notified, 1);
+    expect(dm.downloadSong.map((s) => s.songid), [48]);
+    expect(dm.isDownload(a), isFalse);
+    expect(dm.totalBytes, 10);
+    expect((await StorageManager.readList(kDownloadList)).length, 1);
+  });
+
   group('letras sin conexión', () {
     const ok = {'valido': 1, 'razon': '', 'first_annotation': 'Sublime gracia'};
 
