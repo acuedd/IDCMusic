@@ -1,7 +1,7 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## [Sin publicar]
+## [4.0.2] - 24 de diciembre de 2026
 
 ### Reproductor
 * El fundido entre canciones ya no suena como un apagón: baja con una curva más natural hasta un cuarto del volumen (antes casi silencio) y la siguiente canción recupera el volumen en un tercio del tiempo elegido. Con 6 s, el tramo bajo pasa de 12 s a 8 s y nunca deja de oírse.
@@ -15,12 +15,8 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * Nunito, con licencia abierta y cobertura completa del español, sustituye a dos fuentes que venían empaquetadas sin usarse y sin acentos ni ñ.
 
 ### Accesibilidad
-
-- Con la fuente del sistema agrandada la app ya no se desborda: los accesos
-  rápidos de Inicio van en dos columnas, «Reproducir» y «Aleatorio» quedan
-  como botones de icono (con su rótulo para el lector de pantalla), el selector
-  de tipografía baja debajo de su título y la cabecera de la cola va en columna.
-- El tamaño de texto del sistema se respeta hasta 1,5×.
+* Con la fuente del sistema agrandada la app ya no se desborda: los accesos rápidos de Inicio van en dos columnas, «Reproducir» y «Aleatorio» quedan como botones de icono (con su rótulo para el lector de pantalla), el selector de tipografía baja debajo de su título, las pestañas de Biblioteca omiten el contador y la cabecera de la cola va en columna.
+* El tamaño de texto del sistema se respeta hasta 1,5×.
 
 ## [4.0.1] - 24 de diciembre de 2026
 Arreglo del modo aleatorio del reproductor.
