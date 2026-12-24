@@ -164,7 +164,7 @@ class _Hero extends StatelessWidget {
         const SizedBox(height: 14),
         const Text('Acaplayer', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        Text('Música cristiana a capela', style: TextStyle(fontSize: 14, color: muted)),
+        Text('Solo voces que adoran', style: TextStyle(fontSize: 14, color: muted)),
         const SizedBox(height: 12),
         Material(
           color: AppPalette.surface2Of(context),
