@@ -84,6 +84,16 @@ class FakeSource extends ChangeNotifier implements CarLibrarySource {
   Listenable get changes => this;
 }
 
+/// Reproductor cuya secuencia y duración las dicta la prueba.
+class SequencePlayer extends AudioPlayer {
+  final sequences = StreamController<SequenceState>.broadcast();
+  final durations = StreamController<Duration?>.broadcast();
+  @override
+  Stream<SequenceState> get sequenceStateStream => sequences.stream;
+  @override
+  Stream<Duration?> get durationStream => durations.stream;
+}
+
 Song song(int id, String title) => Song(songid: id, title: title, author: 'Coro', url: 'https://x/$id.mp3');
 
 void main() {
@@ -143,6 +153,83 @@ void main() {
     test('un fallo del motor no rompe la sesión', () async {
       handler.attach(transport: FailingEngine(), player: AudioPlayer());
       await handler.play();
+    });
+  });
+
+  group('cola publicada', () {
+    late SequencePlayer player;
+    late List<List<String>> queues;
+    late List<MediaItem?> items;
+
+    List<IndexedAudioSource> sources(List<int> ids) => [
+          for (final id in ids)
+            AudioSource.uri(Uri.parse('https://x/$id.mp3'), tag: MediaItem(id: '$id', title: 'S$id')),
+        ];
+
+    Future<void> publish(List<IndexedAudioSource> sequence, {int index = 0}) async {
+      player.sequences.add(SequenceState(
+        sequence: sequence,
+        currentIndex: index,
+        shuffleIndices: [for (var i = 0; i < sequence.length; i++) i],
+        shuffleModeEnabled: false,
+        loopMode: LoopMode.off,
+      ));
+      await pumpEventQueue();
+    }
+
+    Future<void> duration(int seconds) async {
+      player.durations.add(Duration(seconds: seconds));
+      await pumpEventQueue();
+    }
+
+    setUp(() async {
+      player = SequencePlayer();
+      handler.attach(transport: engine, player: player);
+      await duration(10);
+      queues = [];
+      items = [];
+      final subs = [
+        handler.queue.skip(1).listen((q) => queues.add([for (final m in q) m.id])),
+        handler.mediaItem.skip(1).listen(items.add),
+      ];
+      addTearDown(() async {
+        for (final s in subs) {
+          await s.cancel();
+        }
+      });
+    });
+
+    test('[TC-005] la misma secuencia con otra duración no reconstruye la cola', () async {
+      await publish(sources([1, 2, 3]));
+      expect(queues, [
+        ['1', '2', '3']
+      ]);
+      expect(handler.debugQueueBuilds, 1);
+
+      await duration(20);
+      expect(queues, hasLength(1));
+      expect(handler.debugQueueBuilds, 1);
+      expect(items.map((m) => (m?.id, m?.duration?.inSeconds)), [('1', 10), ('1', 20)]);
+    });
+
+    test('cambiar de pista en la misma secuencia actualiza solo el elemento actual', () async {
+      final sequence = sources([1, 2, 3]);
+      await publish(sequence);
+      await publish(sequence, index: 2);
+      expect(handler.debugQueueBuilds, 1);
+      expect(items.last?.id, '3');
+    });
+
+    test('reordenar la cola con la misma longitud sí la publica', () async {
+      await publish(sources([1, 2, 3]));
+      await publish(sources([3, 1, 2]));
+      expect(queues.last, ['3', '1', '2']);
+    });
+
+    test('una secuencia nueva con los mismos ids no se vuelve a emitir', () async {
+      await publish(sources([1, 2, 3]));
+      await publish(sources([1, 2, 3]));
+      expect(queues, hasLength(1));
     });
   });
 
