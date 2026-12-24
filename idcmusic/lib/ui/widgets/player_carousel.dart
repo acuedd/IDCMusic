@@ -22,6 +22,9 @@ class Player extends StatefulWidget {
   final Color color;
   final bool isLocal;
 
+  /// Menos aire vertical: para ir sobre la portada del reproductor.
+  final bool compact;
+
   const Player({
     super.key,
     required this.songData,
@@ -30,6 +33,7 @@ class Player extends StatefulWidget {
     this.volume = 1.0,
     this.color = Colors.white,
     this.isLocal = false,
+    this.compact = false,
   });
 
   @override
@@ -181,7 +185,7 @@ class PlayerState extends State<Player> {
           ),
         ),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 30),
+        padding: EdgeInsets.symmetric(horizontal: 20.0, vertical: widget.compact ? 4 : 30),
         child: Column(
           children: [
             if (_songData.showList)
