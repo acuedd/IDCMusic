@@ -271,13 +271,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                 downloadData: downloadModel,
                 nowPlay: widget.nowPlay,
               ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: SongNotesButton(song: song),
-                ),
-              ),
+              SongNotesCard(song: song),
               LyricsCard(song: song, future: _annotationsOf(song)),
             ],
           ),

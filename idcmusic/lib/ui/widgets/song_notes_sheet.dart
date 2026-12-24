@@ -146,18 +146,124 @@ class SongRatingStars extends StatelessWidget {
   }
 }
 
-/// Botón "Mis notas" del reproductor, con un punto si la canción tiene notas.
-class SongNotesButton extends StatelessWidget {
+/// Tarjeta «Mis notas» del reproductor, a la vista como la de la letra: sin
+/// notas invita a crearlas; con notas muestra estrellas, tono, voz y el
+/// apunte. Tocarla abre [SongNotesSheet].
+class SongNotesCard extends StatelessWidget {
   final Song song;
-  const SongNotesButton({super.key, required this.song});
+  const SongNotesCard({super.key, required this.song});
 
   @override
   Widget build(BuildContext context) {
-    final has = context.select<SongNotesModel, bool>((m) => m.noteFor(song.songid) != null);
-    return TextButton.icon(
-      onPressed: () => SongNotesSheet.show(context, song),
-      icon: Badge(isLabelVisible: has, smallSize: 7, child: const Icon(Icons.edit_note_rounded)),
-      label: Text(has ? 'Mis notas' : 'Agregar notas'),
+    final note = context.select<SongNotesModel, SongNote?>((m) => m.noteFor(song.songid));
+    final surface = AppPalette.surface2Of(context);
+    final muted = AppPalette.mutedOf(context);
+    final accent = AppPalette.accentOnOf(context);
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final has = note != null &&
+        (note.rating != null || note.key.trim().isNotEmpty || note.voice != null || note.text.trim().isNotEmpty);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Material(
+        color: surface,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => SongNotesSheet.show(context, song),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.edit_note_rounded, size: 20, color: accent),
+                    const SizedBox(width: 8),
+                    Text('Mis notas',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: muted)),
+                    const Spacer(),
+                    Icon(has ? Icons.edit_outlined : Icons.add_rounded, size: 18, color: muted),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (!has) ...[
+                  Text('Guarda el tono, la voz que cantas y tu valoración de esta canción.',
+                      style: TextStyle(fontSize: 14, height: 1.4, color: muted)),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_circle_outline_rounded, size: 18, color: accent),
+                      const SizedBox(width: 6),
+                      Text('Agregar notas', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: accent)),
+                    ],
+                  ),
+                ] else ...[
+                  if (note.rating != null)
+                    Row(
+                      children: [
+                        for (var i = 1; i <= 5; i++)
+                          Icon(i <= note.rating! ? Icons.star_rounded : Icons.star_outline_rounded,
+                              size: 22, color: i <= note.rating! ? accent : muted),
+                      ],
+                    ),
+                  if (note.key.trim().isNotEmpty || note.voice != null) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (note.key.trim().isNotEmpty) _Tag(label: 'Tono', value: note.key.trim()),
+                        if (note.voice != null) _Tag(label: 'Voz', value: note.voice!),
+                      ],
+                    ),
+                  ],
+                  if (note.text.trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(note.text.trim(),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14.5, height: 1.45, color: onSurface)),
+                  ],
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('Editar notas', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: accent)),
+                      const SizedBox(width: 4),
+                      Icon(Icons.chevron_right_rounded, size: 18, color: accent),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  final String label;
+  final String value;
+  const _Tag({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppPalette.accentOnOf(context);
+    final muted = AppPalette.mutedOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text.rich(TextSpan(children: [
+        TextSpan(text: '$label  ', style: TextStyle(fontSize: 12, color: muted, fontWeight: FontWeight.w600)),
+        TextSpan(text: value, style: TextStyle(fontSize: 13, color: accent, fontWeight: FontWeight.w800)),
+      ])),
     );
   }
 }

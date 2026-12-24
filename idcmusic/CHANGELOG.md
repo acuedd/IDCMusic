@@ -2,6 +2,8 @@
 Música cristiana a capela, sin cuenta y sin anuncios.
 
 ## [3.8.0] - 23 de diciembre de 2026
+* «Mis notas» pasa a ser una tarjeta visible en el reproductor, debajo de los controles y encima de la letra: sin notas invita a crearlas y con notas muestra las estrellas, el tono, la voz y el apunte.
+* Guía de novedades: al abrir la app tras actualizar, un recorrido explica cada función nueva y los pasos para llegar a ella (con «Abrir ahora» donde aplica). Se puede volver a ver en General › Acerca de › «Guía de novedades».
 * Al tocar otra canción de la lista mientras una sonaba, a veces seguía la anterior y había que tocar dos veces: ahora la elegida arranca a la primera.
 * «Mensaje de hoy» en Inicio: un versículo (Reina-Valera 1909) o una frase de ánimo distinta cada día, con una canción sugerida para escucharla o compartir ambos con su enlace. Mantén pulsado el texto para copiarlo y toca el marcador para guardarlo en «Mensajes guardados» (también en Ajustes › Inicio; entran en el respaldo). Funciona sin conexión y se puede ocultar en Ajustes › Inicio.
 * Notificación diaria con el mensaje del día y su canción, a la hora que elijas en Ajustes › Inicio; al tocarla se abre la canción en el reproductor. Se apaga desde el mismo ajuste.
