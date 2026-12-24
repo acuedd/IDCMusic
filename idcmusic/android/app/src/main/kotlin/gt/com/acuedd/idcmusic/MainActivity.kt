@@ -1,6 +1,8 @@
 package gt.com.acuedd.idcmusic
 
 import android.app.NotificationManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -37,9 +39,26 @@ class MainActivity : AudioServiceActivity() {
                     AcaplayerWidgetProvider.updateAll(this)
                     result.success(true)
                 }
+                "canPin" -> result.success(canPinWidget())
+                "pin" -> result.success(pinWidget())
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** Anclar widgets desde la app existe desde Android 8 y depende del lanzador. */
+    private fun canPinWidget(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported
+    }
+
+    /** Abre el diálogo de anclar de Android; el resultado lo gestiona el sistema. */
+    private fun pinWidget(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val manager = AppWidgetManager.getInstance(this)
+        if (!manager.isRequestPinAppWidgetSupported) return false
+        val provider = ComponentName(this, AcaplayerWidgetProvider::class.java)
+        return manager.requestPinAppWidget(provider, null, null)
     }
 
     /** Estado de lo que One UI y Android necesitan para mostrar los controles de reproducción. */

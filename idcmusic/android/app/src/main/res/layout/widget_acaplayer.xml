@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Widget de inicio: logotipo arriba, portada con el mensaje del día y la
      cita, y abajo lo que suena (o la canción del día) con sus controles. El
-     emblema va de marca de agua; mientras suena, notas animadas (ViewFlipper). -->
+     emblema va de marca de agua; mientras suena, la mascota elegida (widget_mascot)
+     o, sin mascota, notas animadas (ViewFlipper). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -151,6 +152,8 @@
                     android:scaleType="fitCenter"
                     android:src="@drawable/widget_emblem" />
 
+                <include layout="@layout/widget_mascot" />
+
                 <ViewFlipper
                     android:id="@+id/widget_notes_big"
                     android:layout_width="72dp"
@@ -291,6 +294,16 @@
             android:layout_marginTop="4dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
+
+            <!-- Miniatura de la portada cuando la mascota ocupa su lugar. -->
+            <ImageView
+                android:id="@+id/widget_now_cover"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="@string/widget_cover"
+                android:scaleType="fitCenter"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/widget_now_title"

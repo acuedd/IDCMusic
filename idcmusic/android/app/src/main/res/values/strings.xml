@@ -14,4 +14,7 @@
     <string name="widget_open_app">Abrir Acaplayer</string>
     <string name="widget_cover">Portada</string>
     <string name="widget_today">Mensaje de hoy</string>
+    <string name="widget_mascot_voice">Una voz con audífonos cantando</string>
+    <string name="widget_mascot_emblem">El emblema de Acaplayer encendiéndose</string>
+    <string name="widget_mascot_choir">Coro a capela cantando</string>
 </resources>
