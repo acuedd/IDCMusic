@@ -16,6 +16,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../model/song_model_test.dart' show FakeEngine;
 import '../model/support_model_test.dart' show FakeCoffeeStore;
 
+/// Descargas fijas con un total precalculado: si el resumen consultara el
+/// disco, las rutas inexistentes darían 0 MB en vez de [totalBytes].
+class _SizedDownloads extends DownloadModel {
+  _SizedDownloads(this._songs, this._total);
+  final List<Song> _songs;
+  final int _total;
+  @override
+  List<Song> get downloadSong => _songs;
+  @override
+  int get totalBytes => _total;
+  @override
+  String? localPathFor(Song song) => '/no/existe/${song.songid}.mp3';
+}
+
 void main() {
   late SongModel songModel;
 
@@ -101,6 +115,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(theme.themeColor, Colors.blue);
     expect(find.text('Azul'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('el resumen de descargas usa el total precalculado, no el disco', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final dm = _SizedDownloads(
+        [Song(songid: 1, title: 'A', url: 'u'), Song(songid: 2, title: 'B', url: 'u')], 5 * 1024 * 1024);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
+        ChangeNotifierProvider<SongModel>.value(value: songModel),
+        ChangeNotifierProvider<DownloadModel>.value(value: dm),
+        ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel(pick: () async => [])),
+        ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel(store: FakeCoffeeStore())),
+        ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()),
+      ],
+      child: const MaterialApp(home: SettingsPage()),
+    ));
+    expect(find.text('2 canciones · 5 MB'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
