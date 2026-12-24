@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:church_of_christ/service/changelog_source.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +21,8 @@ void main() {
 
   test('el CHANGELOG.md va empaquetado y trae la versión del pubspec', () async {
     final raw = await rootBundle.loadString(ChangelogSource.asset);
-    expect(raw, contains('## [3.7.0]'));
+    final version = RegExp(r'^version:\s*([\d.]+)', multiLine: true).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1);
+    expect(raw, contains('## [$version]'));
     final shown = ChangelogSource.forDisplay(raw);
     expect(shown, isNot(contains('[Sin publicar]')));
   });
