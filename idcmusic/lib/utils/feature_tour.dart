@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 
 /// Versión que describe la guía. Al cambiarla, la guía vuelve a mostrarse
 /// una vez a quien actualice.
-const kFeatureTourVersion = '3.9.0';
+const kFeatureTourVersion = '4.0.0';
 
 /// Clave de preferencias: última versión cuya guía se dio por vista.
 const kFeatureTourSeen = 'featureTourSeen';
