@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
+import 'package:church_of_christ/service/widget_bridge.dart';
 import 'package:church_of_christ/utils/daily_messages.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -144,6 +145,22 @@ class SavedMessage {
   DailyMessage get asMessage => DailyMessage(text, source, const []);
 }
 
+// ── Widget de inicio ────────────────────────────────────────────────────
+
+/// Un día del widget de inicio: mensaje, cita y canción sugerida.
+class WidgetDailyEntry {
+  /// `yyyy-MM-dd` (ver [dayKey]); el widget elige la entrada de hoy.
+  final String day;
+  final String text;
+  final String source;
+  final String? songId;
+  final String? songTitle;
+
+  const WidgetDailyEntry({required this.day, required this.text, required this.source, this.songId, this.songTitle});
+
+  Map<String, dynamic> toJson() => {'day': day, 'text': text, 'source': source, 'songId': songId, 'songTitle': songTitle};
+}
+
 // ── Notificación diaria ─────────────────────────────────────────────────
 
 class ScheduledDaily {
@@ -179,7 +196,11 @@ class DailyMessageModel extends ChangeNotifier {
   /// Catálogo actual (lo da [HomeModel]); vacío mientras carga.
   List<Song> Function() songs;
 
-  DailyMessageModel({this.notifier, List<Song> Function()? songs}) : songs = songs ?? (() => const []);
+  /// Refresco del widget de inicio; sin él solo se escriben las preferencias.
+  final WidgetBridge? widgetBridge;
+
+  DailyMessageModel({this.notifier, List<Song> Function()? songs, this.widgetBridge})
+      : songs = songs ?? (() => const []);
 
   bool _enabled = true;
   bool _notify = true;
@@ -224,6 +245,39 @@ class DailyMessageModel extends ChangeNotifier {
     }
     _loaded = true;
     notifyListeners();
+    await publishWidget();
+  }
+
+  /// Mensajes de los [kWidgetDays] días que empiezan en [now], con la canción
+  /// del día si el catálogo ya cargó.
+  List<WidgetDailyEntry> widgetEntries(DateTime now) {
+    final catalog = songs();
+    return [for (var i = 0; i < kWidgetDays; i++) _widgetEntry(DateTime(now.year, now.month, now.day + i), catalog)];
+  }
+
+  static WidgetDailyEntry _widgetEntry(DateTime day, List<Song> catalog) {
+    final msg = messageFor(day);
+    final song = songFor(msg, catalog, day);
+    return WidgetDailyEntry(
+      day: dayKey(day),
+      text: msg.text,
+      source: msg.source,
+      songId: song?.songid == null ? null : '${song!.songid}',
+      songTitle: song?.title,
+    );
+  }
+
+  /// Deja los mensajes en preferencias para el widget y le pide refrescar.
+  /// Un fallo aquí nunca afecta al mensaje del día en la app.
+  Future<void> publishWidget({DateTime? now}) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final entries = widgetEntries(now ?? DateTime.now());
+      await p.setString(kWidgetDaily, jsonEncode([for (final e in entries) e.toJson()]));
+      await widgetBridge?.refresh();
+    } catch (e) {
+      debugPrint('widget de inicio: no se pudo publicar el mensaje ($e)');
+    }
   }
 
   Future<void> setEnabled(bool v) async {
@@ -375,6 +429,8 @@ class DailyMessageModel extends ChangeNotifier {
   Iterable<int> get _ids => List.generate(kDailyNotificationDays, (i) => kDailyNotificationBaseId + i);
 
   Future<void> reschedule({DateTime? now}) async {
+    // El widget se actualiza aunque no haya notificaciones (iOS, tests).
+    await publishWidget(now: now);
     final n = notifier;
     if (n == null) return;
     try {
