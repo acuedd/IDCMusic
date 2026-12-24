@@ -201,6 +201,9 @@ class _MyAppState extends State<MyApp> {
           final history = context.read<HistoryModel>();
           final home = context.read<HomeModel>();
           final model = SongModel(ready: widget.audioReady);
+          // Una descarga borrada fuera de la app sale de la lista y del total.
+          final downloads = context.read<DownloadModel>();
+          model.onLocalSourceFailed = () => downloads.refreshSizes();
           model.songStarted.listen(history.record);
           model.songListened.listen((e) => history.addListened(e.$1, e.$2));
           // Radio local: al terminar la cola sigue con canciones parecidas.
