@@ -87,8 +87,8 @@ void main() {
       expect(groups.fold<int>(0, (n, g) => n + g.tracks.length), 62);
       expect(titles, [
         'Abres caminos', 'Bueno es alabar', 'Cerca de ti', 'Cordero de Dios', 'De tal Manera',
-        'Jesucrito conmigo va', 'Quiero Cantar', 'Rey de Reyes', 'Solo en Jesús', 'Soy la luz del mundo',
-        'Un día iré', 'Ven adorar', 'Vine a adorarte',
+        'Jesucristo conmigo va', 'Quiero Cantar', 'Rey de Reyes', 'Solo en Jesús', 'Soy la luz del mundo',
+        'Un día iré', 'Ven a adorar', 'Vine a adorarte',
       ]);
     });
 
@@ -116,14 +116,18 @@ void main() {
       expect(g.first.tracks.map((t) => t.song.songid), [1, 3]);
     });
 
-    test('título: álbum si coincide con la clave; si no, el canto más frecuente', () {
+    test('título: álbum si coincide con la clave o si es su álbum Vox estudio y se parece', () {
       final g = ChoralSongs.group([
         s('Soprano vox estudio - Ven adorar', album: 'Ven a adorar - Vox estudio', id: 1),
         s('Tenor vox estudio - Ven adorar', album: 'Ven a adorar - Vox estudio', id: 2),
         s('Bajo vox estudio - un día ire', album: 'Un día iré - Vox estudio', id: 3),
         s('Tenor vox estudio - Sin álbum', id: 4),
+        // Álbum sin sufijo y con otro nombre: no se usa aunque se parezca.
+        s('Bajo vox estudio - Cantad', album: 'Cantar', id: 5),
+        // Álbum Vox estudio con varios cantos: el que no se parece conserva su nombre.
+        s('Bajo vox estudio - Gloria a Dios', album: 'Quiero Cantar - Vox estudio', id: 6),
       ]);
-      expect(g.map((x) => x.title), ['Sin álbum', 'Un día iré', 'Ven adorar']);
+      expect(g.map((x) => x.title), ['Cantad', 'Gloria a Dios', 'Sin álbum', 'Un día iré', 'Ven a adorar']);
     });
 
     test('voiceFor elige la voz preferida o la del mismo grupo', () {
@@ -147,7 +151,7 @@ void main() {
       ]);
       expect(old.single.idCollection, isNull);
       expect(Song.fromJsonMap({'songid': 1, 'title': 'x'}).idCollection, isNull);
-      expect(ChoralSongs.group(old).single.title, 'Ven adorar');
+      expect(ChoralSongs.group(old).single.title, 'Ven a adorar');
     });
   });
 }

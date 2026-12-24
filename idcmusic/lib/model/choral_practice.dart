@@ -185,10 +185,15 @@ class ChoralSongs {
       return counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
     }
 
-    final album = mostFrequent(sorted.map((t) => ChoralTrack.stripCollectionSuffix('${t.song.name_collection ?? ''}')));
-    var title = album.isNotEmpty && album != 'null' && normalize(album) == key
-        ? album
-        : mostFrequent(sorted.map((t) => t.songTitle));
+    final rawAlbum = mostFrequent(sorted.map((t) => '${t.song.name_collection ?? ''}'));
+    final album = ChoralTrack.stripCollectionSuffix(rawAlbum);
+    // Un álbum « - Vox estudio» es el del canto: su nombre vale aunque la
+    // pista traiga una errata («Ven adorar», «Jesucrito»), si se le parece.
+    final dedicated = rawAlbum.length != album.length;
+    final usable = album.isNotEmpty &&
+        album != 'null' &&
+        (normalize(album) == key || (dedicated && _editDistance(normalize(album), key) <= 3));
+    var title = usable ? album : mostFrequent(sorted.map((t) => t.songTitle));
     if (title.isNotEmpty) title = title[0].toUpperCase() + title.substring(1);
     return ChoralSong(
       key: key,
@@ -198,6 +203,21 @@ class ChoralSongs {
       tracks: sorted,
     );
   }
+}
+
+/// Distancia de edición (Levenshtein) entre dos textos cortos.
+int _editDistance(String a, String b) {
+  if (a == b) return 0;
+  var prev = List<int>.generate(b.length + 1, (i) => i);
+  for (var i = 1; i <= a.length; i++) {
+    final cur = List<int>.filled(b.length + 1, 0)..[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+      cur[j] = [prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost].reduce((x, y) => x < y ? x : y);
+    }
+    prev = cur;
+  }
+  return prev[b.length];
 }
 
 final _cache = Expando<Object>('choralTrack');
