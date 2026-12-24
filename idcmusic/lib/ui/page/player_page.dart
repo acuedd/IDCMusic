@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/home_model.dart';
+import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
@@ -451,9 +454,37 @@ class _TopBar extends StatelessWidget {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: Colors.white.withAlpha(215)),
             ),
           ),
+          const _PracticeButton(),
           const _PlayerMenu(onImage: true),
         ],
       ),
+    );
+  }
+}
+
+/// «Practicar»: solo con pistas Vox Estudio; abre el modo práctica coral
+/// con la voz que suena.
+class _PracticeButton extends StatelessWidget {
+  const _PracticeButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final song = context.select<SongModel, Song?>((m) => m.currentSongOrNull);
+    if (song == null || !song.isChoralPractice) return const SizedBox.shrink();
+    return IconButton(
+      tooltip: 'Practicar (modo coral)',
+      color: Colors.white,
+      icon: const Icon(Icons.record_voice_over_outlined),
+      onPressed: () {
+        List<Song> catalog;
+        try {
+          catalog = context.read<HomeModel>().catalog.choralSongs;
+        } on ProviderNotFoundException {
+          catalog = const [];
+        }
+        final choral = ChoralSongs.of(song, catalog);
+        if (choral != null) ChoralPracticePage.open(context, choral, initial: choral.trackOf(song));
+      },
     );
   }
 }

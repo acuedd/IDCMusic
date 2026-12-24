@@ -62,6 +62,10 @@ abstract class AudioEngine {
   /// Velocidad de reproducción (1.0 = normal).
   Future<void> setSpeed(double speed);
 
+  /// Transpone el tono en [semitones] (0 = original) sin cambiar el tempo.
+  /// Lanza [UnsupportedError] si la plataforma no lo permite.
+  Future<void> setPitch(double semitones);
+
   /// Quita de la cola cargada la pista en [index] (sin recargar la cola).
   Future<void> removeAt(int index);
 

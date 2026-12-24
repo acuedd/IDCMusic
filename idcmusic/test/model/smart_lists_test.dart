@@ -52,6 +52,30 @@ void main() {
     });
   });
 
+  group('práctica coral (AC6)', () {
+    test('aparece con todas las pistas vox estudio del catálogo, escuchadas o no', () {
+      final vox = [
+        Song(songid: 741, title: 'Tenor vox estudio - Vine a adorarte', idCollection: 101),
+        Song(songid: 742, title: 'Soprano vox estudio - Vine a adorarte', idCollection: 101),
+      ];
+      final l = SmartLists.build(
+          catalog: Catalog(songs: [...songs, ...vox]),
+          history: [h(vox[0], 1, 20)],
+          favorites: const [],
+          downloads: const [],
+          recentlyAdded: const []);
+      final choral = l.firstWhere((x) => x.id == 'choral-practice');
+      expect(choral.title, 'Práctica coral');
+      expect(choral.subtitle, 'Pistas Vox Estudio por canto');
+      expect(choral.songs.map((s) => s.songid), [741, 742]);
+    });
+
+    test('sin pistas vox estudio no aparece', () {
+      final l = SmartLists.build(catalog: catalog, history: const [], favorites: const [], downloads: const [], recentlyAdded: const []);
+      expect(l.where((x) => x.id == 'choral-practice'), isEmpty);
+    });
+  });
+
   group('radioFor', () {
     test('mismo artista, luego colección, luego etiquetas; sin repetir lo excluido', () {
       final pick = radioFor(songs[0], catalog, exclude: {'2'}, random: Random(1));

@@ -2,6 +2,7 @@
 
 import 'dart:io';
 
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/base_repository.dart';
@@ -36,7 +37,7 @@ class _AlbumsPageState extends State<AlbumsPage>{
   /// (la lista visible la carga [AlbumCarousel] por su cuenta).
   Future<List<Song>> _albumSongs() async {
     final data = await BaseRepository.fetchShongList(idCollection: widget.album.id?.toString());
-    return convertResponseToListSong(data["resources"] ?? []);
+    return withoutChoral(convertResponseToListSong(data["resources"] ?? []));
   }
 
   @override

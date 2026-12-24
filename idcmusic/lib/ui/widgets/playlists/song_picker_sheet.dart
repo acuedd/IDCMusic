@@ -1,3 +1,4 @@
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/base_repository.dart';
@@ -47,7 +48,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
     try {
       final data = await BaseRepository.fetchShongList(limitFrom: '0', limitTo: '1000');
       if (!mounted) return;
-      setState(() => _catalog = convertResponseToListSong(data['resources'] ?? []));
+      setState(() => _catalog = withoutChoral(convertResponseToListSong(data['resources'] ?? [])));
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = 'No se pudo cargar el catálogo. Revisa tu conexión.');

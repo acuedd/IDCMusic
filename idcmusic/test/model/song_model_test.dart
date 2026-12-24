@@ -44,6 +44,8 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> setSpeed(double s) async => calls.add('speed:$s');
   @override
+  Future<void> setPitch(double s) async => calls.add('pitch:$s');
+  @override
   Future<void> removeAt(int i) async => calls.add('removeAt:$i');
   @override
   Future<void> move(int from, int to) async => calls.add('move:$from:$to');

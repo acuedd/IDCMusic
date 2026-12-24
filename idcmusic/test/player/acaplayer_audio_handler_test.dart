@@ -39,6 +39,8 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> setShuffle(bool e) async => calls.add('shuffle:$e');
   @override
+  Future<void> setPitch(double s) async => calls.add('pitch:$s');
+  @override
   Future<void> setRepeat(RepeatMode m) async => calls.add('repeat:${m.name}');
   @override
   Future<void> setSpeed(double s) async => calls.add('speed:$s');

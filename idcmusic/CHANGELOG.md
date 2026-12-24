@@ -1,6 +1,11 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [3.9.1] - 23 de diciembre de 2026
+* Práctica coral para las pistas Vox Estudio: las voces de un mismo canto (Soprano, Contralto, Tenor, Barítono, Bajo, Melodía…) se agrupan aunque sus títulos tengan erratas o acentos distintos. En Listas › «Práctica coral» aparece un canto por fila con sus voces; «Ver pistas sueltas» muestra la lista de siempre. Se puede desactivar en Ajustes › Reproducción › «Agrupar pistas Vox Estudio por canto».
+* Modo práctica (desde esa lista, el menú de la canción o el botón «Practicar» del reproductor): cambia de voz sin perder el punto, repite un tramo A–B de 1 a 10 veces con pausa opcional de 2 s, guarda tramos como secciones (Intro, Estrofa 1, Coro…), ajusta la velocidad de 0.5× a 1.5× y el tono en semitonos (solo Android), cuenta 1-2-3-4 antes de entrar y muestra la letra y tus notas. Recuerda tu voz en cada canto y abre la misma voz en los demás.
+* Las pistas Vox Estudio son una clasificación aparte: ya no salen en Biblioteca, Aleatorio, Nuevas, búsqueda, artistas, álbumes ni radio (solo en «Práctica coral»), para no romper el flujo de escucha. En las listas donde aparecen llevan la etiqueta «PRÁCTICA CORAL» y se leen como «Voz · Canto». Un enlace compartido a una de estas pistas abre el modo práctica.
+
 ## [3.9.0] - Sin publicar
 * Android Auto: Acaplayer aparece entre las apps de música del coche. Desde la pantalla del auto se navegan Favoritas, Mis listas, Recientes y Explorar (nuevas, álbumes, artistas, listas inteligentes, descargadas, mis canciones y todo el catálogo), se busca por voz («pon Sublime gracia en Acaplayer») y se controla la reproducción. Lo que se elige en el coche arma la misma cola que en el teléfono, con fundido, velocidad y radio incluidos.
 * La notificación y los controles de pantalla de bloqueo pasan a la sesión multimedia propia de la app (audio_service): «anterior» reinicia la pista pasados 3 s igual que el botón de la app, y los saltos de ±10 s de los auriculares coinciden con los del reproductor.

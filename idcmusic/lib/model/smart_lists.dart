@@ -16,6 +16,7 @@ class SmartLists {
   SmartLists._();
 
   static const mostPlayedLimit = 50;
+  static const choralId = 'choral-practice';
   static const minFavoritesPerArtist = 3;
 
   static String _id(Song s) => '${s.songid}';
@@ -52,6 +53,11 @@ class SmartLists {
           title: 'Descargadas sin escuchar',
           subtitle: 'En el teléfono, aún sin sonar',
           songs: downloads.where((s) => !heard.contains(_id(s))).toList()),
+      SmartList(
+          id: choralId,
+          title: 'Práctica coral',
+          subtitle: 'Pistas Vox Estudio por canto',
+          songs: List.of(catalog.choralSongs)),
     ];
     final byArtist = <String, List<Song>>{};
     for (final s in favorites) {

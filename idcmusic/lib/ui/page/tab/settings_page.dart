@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/ui/page/saved_messages_page.dart';
@@ -179,6 +180,16 @@ class _SettingsPageState extends State<SettingsPage>
                 subtitle: const Text('Radio: mismo artista, álbum o tema'),
                 value: songModel.radioEnabled,
                 onChanged: songModel.setRadioEnabled,
+              ),
+              SwitchListTile(
+                secondary: const LeadIcon(Icons.record_voice_over_outlined, Color(0xFFF26B1D)),
+                title: const Text('Agrupar pistas Vox Estudio por canto'),
+                subtitle: const Text('«Práctica coral» muestra un canto con todas sus voces'),
+                value: ChoralPrefs.groupByCanto,
+                onChanged: (v) async {
+                  await ChoralPrefs.setGroupByCanto(v);
+                  if (mounted) setState(() {});
+                },
               ),
               ListTile(
                 leading: const LeadIcon(Icons.insights_outlined, Color(0xFF7E57C2)),

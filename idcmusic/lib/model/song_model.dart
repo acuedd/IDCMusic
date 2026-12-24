@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/equalizer_model.dart';
 import 'package:church_of_christ/model/radio.dart';
@@ -177,6 +178,8 @@ class SongModel with ChangeNotifier {
       final items = await StorageManager.readList(kLastQueue);
       final songs = items.map(Song.fromJsonMap).toList();
       if (songs.isEmpty || hasSongs || _disposed) return;
+      // Una sesión de práctica coral no se retoma en el reproductor normal.
+      if (songs.any((s) => s.isChoralPractice)) return;
       final index = (prefs.getInt(kLastQueueIndex) ?? 0).clamp(0, songs.length - 1);
       final ms = prefs.getInt(kLastQueuePosition) ?? 0;
       setQueue(songs, localPathOf: localPathOf);
@@ -295,9 +298,21 @@ class SongModel with ChangeNotifier {
   bool _radioFilling = false;
   bool _radioNoticeShown = false;
 
+  // ---- modo práctica coral -----------------------------------------------
+
+  /// Activo mientras el modo práctica coral tiene la cola: al terminar la
+  /// pista no hay radio, ni salto automático tras un fallo, ni «siguiente».
+  bool _practiceLock = false;
+  bool get practiceLock => _practiceLock;
+  set practiceLock(bool value) {
+    if (_practiceLock == value) return;
+    _practiceLock = value;
+    notifyListeners();
+  }
+
   Future<void> _fillRadio() async {
     final source = radioSource;
-    if (_radioFilling || !(radioOverride ?? radioEnabled) || source == null || _songs.isEmpty) return;
+    if (_practiceLock || _radioFilling || !(radioOverride ?? radioEnabled) || source == null || _songs.isEmpty) return;
     _radioFilling = true;
     try {
       final last = _songs[_currentSongIndex.clamp(0, _songs.length - 1)];
@@ -406,7 +421,7 @@ class SongModel with ChangeNotifier {
   /// Hay una pista siguiente reproducible (o cualquier otra con aleatorio /
   /// repetir todo).
   bool get canGoNext {
-    if (!hasSongs) return false;
+    if (!hasSongs || practiceLock) return false;
     if (_isShuffle || _repeat == RepeatMode.all) return _hasOtherPlayable;
     return _playableIndices.any((i) => i > _currentSongIndex);
   }
@@ -653,14 +668,14 @@ class SongModel with ChangeNotifier {
     });
   }
 
-  Future<void> _openAt(int index) async {
+  Future<void> _openAt(int index, {Duration? position, bool autoplay = true}) async {
     if (_songs.isEmpty) return;
     _generation++;
     final gen = _generation;
     _currentSongIndex = index.clamp(0, _songs.length - 1);
     _pendingIndex = _currentSongIndex;
     // Primera apertura de una sesión restaurada: retoma donde se quedó.
-    final initial = _restoredPending ? _pendingSeek : null;
+    final initial = position ?? (_restoredPending ? _pendingSeek : null);
     _restoredPending = false;
     _pendingSeek = null;
     _saveIndex();
@@ -678,6 +693,13 @@ class SongModel with ChangeNotifier {
       _pendingIndex = null; // desde aquí el motor ya describe esta pista
       if (_speed != 1.0) await _guard(() => engine.setSpeed(_speed));
       if (gen != _generation) return;
+      if (!autoplay) {
+        // Cargada y en pausa (p. ej. cambiar de voz en el modo práctica).
+        _cancelLoadTimer();
+        _isBuffering = false;
+        notifyListeners();
+        return;
+      }
       _startPlayback();
     } catch (_) {
       // El motor ya emitió el error por su stream; aquí solo garantizamos
@@ -691,11 +713,14 @@ class SongModel with ChangeNotifier {
 
   /// Abre la cola en [startIndex] (o el índice actual) y reproduce. Si el
   /// usuario pide explícitamente una pista que había fallado, se reintenta.
-  Future<void> open({int? startIndex}) async {
+  ///
+  /// Con [position] la pista arranca en ese punto; con `autoplay: false`
+  /// queda cargada y en pausa.
+  Future<void> open({int? startIndex, Duration? position, bool autoplay = true}) async {
     if (_songs.isEmpty) return;
     final index = (startIndex ?? _pendingIndex ?? _currentSongIndex).clamp(0, _songs.length - 1);
     _failedIds.remove(_idOf(_songs[index]));
-    await _openAt(index);
+    await _openAt(index, position: position, autoplay: autoplay);
   }
 
   Future<void> retry() => open();
@@ -774,7 +799,7 @@ class SongModel with ChangeNotifier {
       return;
     }
     _failedIds.add(_idOf(cur));
-    final next = _nextPlayable(_currentSongIndex);
+    final next = _practiceLock ? null : _nextPlayable(_currentSongIndex);
     final title = (cur.title ?? '').isEmpty ? 'esta pista' : cur.title!;
 
     _isPlaying = false;
@@ -895,7 +920,7 @@ class SongModel with ChangeNotifier {
   void playNowIndex() => playAt(_currentSongIndex);
 
   Future<void> next() async {
-    if (!canGoNext) return;
+    if (_practiceLock || !canGoNext) return;
     if (_restoredPending) {
       final n = _nextPlayable(_currentSongIndex);
       if (n != null) return playAt(n);
@@ -1008,6 +1033,13 @@ class Song {
 
   // ignore: non_constant_identifier_names
   dynamic name_collection;
+
+  /// Id del álbum en el catálogo (`id_collection`); null en cachés viejas.
+  dynamic idCollection;
+
+  /// Clasificación Vox Estudio guardada (`choral` en la caché); null si la
+  /// pista viene de una caché vieja o del API y hay que leer el título.
+  bool? choralHint;
   dynamic sourcetype;
   List<Tag> tags;
 
@@ -1024,6 +1056,8 @@ class Song {
     this.annotation1,
     this.annotation2,
     this.name_collection,
+    this.idCollection,
+    this.choralHint,
     this.sourcetype,
     this.tags = const [],
   });
@@ -1041,6 +1075,8 @@ class Song {
         annotation1 = map["has_annotation1"]?.toString(),
         annotation2 = map["has_annotation2"]?.toString(),
         name_collection = map["name_collection"],
+        idCollection = map["id_collection"],
+        choralHint = map["choral"] is bool ? map["choral"] as bool : null,
         sourcetype = map["sourcetype"],
         tags = (map["tags"] is List)
             ? (map["tags"] as List).whereType<Map>().map(Tag.fromJson).toList()
@@ -1059,6 +1095,8 @@ class Song {
         'has_annotation1': annotation1,
         'has_annotation2': annotation2,
         'name_collection': name_collection,
+        'id_collection': idCollection,
+        'choral': isChoralPractice,
         'sourcetype': sourcetype,
       };
 

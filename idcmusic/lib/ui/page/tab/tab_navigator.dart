@@ -7,6 +7,7 @@ import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/ui/page/playlists/playlist_page.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
+import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
@@ -141,6 +142,12 @@ class _TabNavigatorState extends State<Tabnavigator> {
   Future<void> _openSharedSong(String songId) async {
     final home = await _readyCatalog();
     if (!mounted) return;
+    // Una pista Vox Estudio no entra al reproductor normal: modo práctica.
+    final choral = DeepLinks.choralFor(home.catalog, songId);
+    if (choral != null) {
+      ChoralPracticePage.open(context, choral.song, initial: choral.track);
+      return;
+    }
     var target = DeepLinks.queueFor(home.catalog, songId);
     if (target == null && home.fromCache) {
       // El catálogo en pantalla es la copia guardada; la canción puede estar

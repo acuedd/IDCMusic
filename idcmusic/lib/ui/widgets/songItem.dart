@@ -2,9 +2,11 @@
 
 import 'dart:io';
 
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
+import 'package:church_of_christ/ui/page/choral_songs_page.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
@@ -31,6 +33,8 @@ class SongItem extends StatelessWidget{
     FavoriteModel favoriteModel = Provider.of<FavoriteModel>(context);
     DownloadModel downloadModel = Provider.of<DownloadModel>(context);
     int showIndex = index+1;
+    // Pistas vox estudio: «Voz · Canto» en vez del título crudo (que no cambia).
+    final choral = song.choralTrack;
     
     return Padding( 
       padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 20.0),
@@ -93,13 +97,14 @@ class SongItem extends StatelessWidget{
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text( 
-                            song.title ?? '', 
+                            choral != null ? '${choral.voice} · ${choral.songTitle}' : song.title ?? '', 
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                           ), 
                           SizedBox(height: 3.0,),
                           Row(children: [
+                            if (choral != null) ...[const ChoralBadge(), const SizedBox(width: 6)],
                             Flexible(
                               child: Text(
                                 song.author ?? '',
