@@ -1,6 +1,25 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [Sin publicar]
+
+### Rendimiento
+* Inicio ya no se recompone entero al pausar, reanudar o cambiar de canción: solo observa si hay cola, y las novedades, artistas y temas dejan de recalcularse a cada toque.
+* El progreso del mini reproductor sale de un único flujo de datos compartido, así que al redibujarse ya no vuelve a suscribirse ni parpadea.
+* El catálogo se organiza una sola vez al cargar (canciones por álbum, novedades, artistas, temas, «descubre hoy») y la lectura de la caché y de la respuesta del servidor se hace fuera del hilo de la interfaz: el arranque no congela el splash.
+* Favoritas y descargas responden al instante aunque haya cientos: marcar una favorita o ver avanzar una descarga solo redibuja esa fila, y la barra de pestañas deja de redibujarse con cada tramo de descarga.
+* Biblioteca › Artistas, Álbumes y Descargadas, y los resultados de búsqueda, construyen solo lo que se ve en pantalla y se deslizan con fluidez con cientos de elementos.
+* Las portadas en listas, miniaturas y en la lista de reproducción se decodifican al tamaño que se muestra, con mucha menos memoria y el mismo aspecto.
+* «Aleatorio» sobre todo el catálogo o sobre una lista grande arranca con una muestra de hasta 300 canciones en vez de cargar las 2000.
+* La cola se guarda agrupando cambios seguidos (y de inmediato al detener o cerrar), y la notificación y Android Auto no reconstruyen la lista si no cambió.
+* El total en MB de Descargadas y de Ajustes sale de un valor en memoria en vez de medir cada archivo al abrir la pantalla.
+
+### Reproductor
+* Si una canción descargada ya no está en el teléfono, el aviso lo dice así («el archivo descargado ya no está en el teléfono») en lugar de culpar al servidor, y la lista de descargas se refresca sola.
+
+### Interno
+* Los registros de tráfico con el servidor solo se emiten en compilaciones de desarrollo.
+
 ## [4.0.2] - 24 de diciembre de 2026
 
 ### Reproductor
