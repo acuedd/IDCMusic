@@ -54,24 +54,21 @@ String _plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 
 /// Fila de una lista con secciones: el modelo ligero que `ListView.builder`
 /// materializa solo para lo visible.
-sealed class _Row {
+/// Cada pestaña lo tipa con su elemento ([T]), así el `switch` solo tiene
+/// las variantes que de verdad pinta.
+sealed class _Row<T> {
   const _Row();
 }
 
-class _Header extends _Row {
+class _Header<T> extends _Row<T> {
   final String text;
   const _Header(this.text);
 }
 
-class _Artist extends _Row {
-  final ArtistStats artist;
-  const _Artist(this.artist);
-}
-
-class _Song extends _Row {
-  final Song song;
+class _Item<T> extends _Row<T> {
+  final T value;
   final int index;
-  const _Song(this.song, this.index);
+  const _Item(this.value, this.index);
 }
 
 /// Alto de una línea de `Text` con [style] (sobre el estilo heredado, como lo
@@ -181,7 +178,9 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
                 crossAxisCount: 2,
                 mainAxisSpacing: 16,
                 crossAxisSpacing: gap,
-                childAspectRatio: w / h.ceilToDouble(),
+                // +4 px de holgura: con fuentes reales la métrica de línea
+                // puede redondear por encima de la medida y desbordar.
+                childAspectRatio: w / (h + 4).ceilToDouble(),
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, i) => _card(context, s.$2[i], w, empty: cat.songsOfCollection(s.$2[i]).isEmpty),
@@ -220,7 +219,7 @@ class _ArtistsTabState extends State<ArtistsTab> with AutomaticKeepAliveClientMi
     final list =
         widget.catalog.artistsSorted(_sort).where((a) => q.isEmpty || Catalog.normalize(a.name).contains(q)).toList();
     String? last;
-    final rows = <_Row>[];
+    final rows = <_Row<ArtistStats>>[];
     for (final a in list) {
       if (_sort == ArtistSort.alpha) {
         final l = a.name == Catalog.unknownArtist ? '' : Catalog.letterOf(a.name);
@@ -229,7 +228,7 @@ class _ArtistsTabState extends State<ArtistsTab> with AutomaticKeepAliveClientMi
           if (l.isNotEmpty) rows.add(_Header(l));
         }
       }
-      rows.add(_Artist(a));
+      rows.add(_Item(a, rows.length));
     }
     return Column(children: [
       _search('Filtrar artistas', (v) => setState(() => _query = v)),
@@ -241,8 +240,7 @@ class _ArtistsTabState extends State<ArtistsTab> with AutomaticKeepAliveClientMi
           itemCount: rows.length,
           itemBuilder: (context, i) => switch (rows[i]) {
             _Header(:final text) => _header(context, text),
-            _Artist(:final artist) => _artistTile(context, artist),
-            _Song() => const SizedBox.shrink(),
+            _Item(:final value) => _artistTile(context, value),
           },
         ),
       ),
@@ -441,7 +439,7 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
         perAlbum.update(_albumOf(s), (n) => n + 1, ifAbsent: () => 1);
       }
     }
-    final rows = <_Row>[];
+    final rows = <_Row<Song>>[];
     String? lastAlbum;
     for (var i = 0; i < songs.length; i++) {
       if (_sort == _DlSort.album) {
@@ -451,7 +449,7 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
           rows.add(_Header('$name (${perAlbum[name]})'));
         }
       }
-      rows.add(_Song(songs[i], i));
+      rows.add(_Item(songs[i], i));
     }
 
     final allSelected = songs.isNotEmpty && songs.every((s) => _selected.contains(_id(s)));
@@ -515,9 +513,8 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
           itemCount: rows.length,
           itemBuilder: (context, i) => switch (rows[i]) {
             _Header(:final text) => _header(context, text),
-            _Song(:final song, :final index) =>
-              _manage ? _manageRow(context, song) : SongItem(song: song, songs: songs, index: index),
-            _Artist() => const SizedBox.shrink(),
+            _Item(:final value, :final index) =>
+              _manage ? _manageRow(context, value) : SongItem(song: value, songs: songs, index: index),
           },
         ),
       ),
