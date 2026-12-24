@@ -36,3 +36,12 @@
 - Tests de AC10 (choral_*, smart_lists, song_filters, catalog_parsing, song_model_*, choral_practice_page): `+119: All tests passed!`.
 - Suite completa (cupo en presupuesto, ~10 s): `fvm flutter test` → `+347: All tests passed!`.
 - `fvm flutter build apk --debug` → `✓ Built build/app/outputs/flutter-apk/app-debug.apk` (26 s). No se instaló en ningún dispositivo.
+
+## Ronda 2 — corales fuera de la navegación normal (pedido del usuario)
+- Rojo: `fvm flutter test test/model/catalog_choral_test.dart test/model/choral_practice_test.dart` → no compila (`choralSongs`, `allSongs`, `DeepLinks.choralFor`, `Song.choralHint` no existen).
+- Verde: `catalog_choral_test` (songs/choralSongs/allSongs; sin corales en búsqueda, temas, artista, álbum mixto; álbum solo coral fuera de `collections`; radio sin corales; enlace coral → modo práctica; lista compartida con coral se respeta) y `choral_practice_test` (+3: `choral` en toJson, hint true sin marca cuenta, hint false no reparsea, caché vieja parsea) en verde.
+- Rojo `smart_lists_test` AC6 al particionar (usaba `catalog.songs`) → arreglado con `catalog.choralSongs`.
+- Aislamiento de cola: `choral_practice_model_test` (+3): snapshot `completed` con radio activa y cola de una pista → la radio ni se consulta, sin `insertAt`/`seekToIndex`/`next`, `next()` no hace nada; `setPitch` no toca la cola; B al final («completada») vuelve a A y suena. Rojo: no compilaba (`SongModel.practiceLock`).
+- Progreso sin duración: `choral_practice_page_test` comprueba «--:--» ×2 con un snapshot sin duración.
+- `fvm flutter test test/model/choral_practice_model_test.dart test/widgets/choral_practice_page_test.dart` → `+14: All tests passed!`.
+- Suite completa `fvm flutter test` → `+357: All tests passed!`. `fvm flutter analyze` → 0 errores (139 avisos/infos, heredados de archivos tocados solo con un import).

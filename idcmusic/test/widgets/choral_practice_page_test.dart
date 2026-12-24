@@ -63,6 +63,11 @@ void main() {
     expect(engine.calls.first, startsWith('setQueue:783@'));
     expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Contralto')).selected, isTrue);
 
+    // Sin duración todavía (cargando la otra voz): «--:--», no «0:00».
+    engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 0, position: Duration(seconds: 5)));
+    await tester.pump();
+    expect(find.text('--:--'), findsNWidgets(2));
+
     await tester.pumpWidget(const SizedBox());
     songModel.dispose();
   });

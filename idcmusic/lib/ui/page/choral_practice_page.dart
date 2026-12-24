@@ -172,9 +172,11 @@ class _Progress extends StatelessWidget {
     return StreamBuilder<EngineSnapshot>(
       stream: songModel.snapshots,
       builder: (context, _) {
-        final pos = songModel.position;
-        final dur = songModel.duration ?? Duration.zero;
-        final max = dur.inMilliseconds <= 0 ? 1.0 : dur.inMilliseconds.toDouble();
+        // Mientras carga la otra voz no hay duración: barra en 0 y «--:--».
+        final known = songModel.duration != null && songModel.duration! > Duration.zero;
+        final dur = known ? songModel.duration! : Duration.zero;
+        final pos = known ? songModel.position : Duration.zero;
+        final max = known ? dur.inMilliseconds.toDouble() : 1.0;
         double frac(Duration d) => (d.inMilliseconds / max).clamp(0.0, 1.0);
         return Column(children: [
           LayoutBuilder(builder: (context, c) {
@@ -193,7 +195,7 @@ class _Progress extends StatelessWidget {
                   child: Slider(
                     value: pos.inMilliseconds.clamp(0, max.toInt()).toDouble(),
                     max: max,
-                    onChanged: dur == Duration.zero
+                    onChanged: !known
                         ? null
                         : (v) => songModel.seek(Duration(milliseconds: v.round())),
                   ),
@@ -206,9 +208,9 @@ class _Progress extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(children: [
-              Text(_fmt(pos), style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+              Text(known ? _fmt(pos) : '--:--', style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
               const Spacer(),
-              Text(_fmt(dur), style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+              Text(known ? _fmt(dur) : '--:--', style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
             ]),
           ),
         ]);

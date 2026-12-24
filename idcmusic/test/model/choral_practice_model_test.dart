@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/choral_practice_model.dart';
+import 'package:church_of_christ/model/radio.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/audio/equalizer.dart';
@@ -54,9 +55,9 @@ class ChoralFakeEngine implements AudioEngine {
   }
 
   @override
-  Future<void> seekToIndex(int i) async {}
+  Future<void> seekToIndex(int i) async => calls.add('seekToIndex:$i');
   @override
-  Future<void> next() async {}
+  Future<void> next() async => calls.add('next');
   @override
   Future<void> previous() async {}
   @override
@@ -76,7 +77,8 @@ class ChoralFakeEngine implements AudioEngine {
   @override
   Future<void> move(int from, int to) async {}
   @override
-  Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf}) async {}
+  Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf}) async =>
+      calls.add('insertAt:$index:${song.songid}');
   @override
   Future<void> setCrossfade(int seconds) async {}
   @override
@@ -287,5 +289,58 @@ void main() {
       m.dispose();
       songModel.dispose();
     });
+  });
+
+  group('aislamiento de la cola', () {
+    test('al terminar la pista con radio activa no se añade ni salta a otra canción', () async {
+      songModel.radioOverride = true;
+      var asked = 0;
+      songModel.radioSource = (last, exclude) {
+        asked++;
+        return RadioPick([Song(songid: 769, title: 'Bajo vox estudio - Cordero de Dios', url: 'u')], 'x');
+      };
+      final m = await started();
+      expect(songModel.practiceLock, isTrue);
+      engine.calls.clear();
+      engine.snaps.add(const EngineSnapshot(
+          completed: true, currentIndex: 0, position: Duration(minutes: 3), duration: Duration(minutes: 3)));
+      await tick();
+      await tick();
+      expect(asked, 0);
+      expect(songModel.songs.map((s) => s.songid), [785]);
+      expect(engine.calls.where((c) => c.startsWith('insertAt') || c.startsWith('seekToIndex') || c == 'next'), isEmpty);
+      await songModel.next();
+      expect(songModel.songs, hasLength(1));
+      m.dispose();
+      await tick();
+      expect(songModel.practiceLock, isFalse);
+    });
+
+    test('setPitch no toca la cola', () async {
+      final m = await started();
+      engine.calls.clear();
+      await m.setSemitones(1);
+      await m.setSemitones(2);
+      expect(engine.calls, ['pitch:1.0', 'pitch:2.0']);
+      expect(songModel.songs.map((s) => s.songid), [785]);
+      m.dispose();
+    });
+  });
+
+  test('con B al final, la pista «completada» vuelve a A y sigue sonando', () async {
+    final m = await started();
+    m.repeat = 3;
+    m.pauseBetween = Duration.zero;
+    m.setA(const Duration(seconds: 10));
+    m.setB(const Duration(minutes: 3));
+    engine.calls.clear();
+    engine.playing = false;
+    engine.snaps.add(const EngineSnapshot(
+        completed: true, currentIndex: 0, position: Duration(minutes: 3), duration: Duration(minutes: 3)));
+    await tick();
+    await tick();
+    await tick();
+    expect(engine.calls, containsAllInOrder(['seek:10', 'play']));
+    m.dispose();
   });
 }

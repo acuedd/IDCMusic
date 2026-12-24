@@ -85,6 +85,7 @@ class ChoralPracticeModel extends ChangeNotifier {
   /// Carga la voz inicial y empieza a sonar (si ya sonaba esa pista, sigue).
   Future<void> start() async {
     current = _initialTrack();
+    songModel.practiceLock = true;
     _sub = songModel.snapshots.listen(_onSnapshot);
     final playingSame = songModel.hasSongs && songModel.currentSongOrNull == current.song && songModel.isPlaying;
     if (!playingSame) {
@@ -171,7 +172,8 @@ class ChoralPracticeModel extends ChangeNotifier {
       _wrapping = false;
       return;
     }
-    if (_wrapping || !s.isPlaying) return;
+    // Una B en el final de la pista llega como «completada» (ya sin sonar).
+    if (_wrapping || (!s.isPlaying && !s.completed)) return;
     _wrapping = true;
     _passes++;
     if (_passes >= repeat) {
@@ -192,7 +194,7 @@ class ChoralPracticeModel extends ChangeNotifier {
         _resume();
       });
     } else {
-      songModel.seek(a);
+      songModel.seek(a).then((_) => _resume());
     }
   }
 
@@ -325,6 +327,7 @@ class ChoralPracticeModel extends ChangeNotifier {
     // En una microtarea: dispose puede correr mientras se desmonta la página
     // y SongModel notifica al cambiar la velocidad.
     Future.microtask(() {
+      songModel.practiceLock = false;
       if (restorePitch) songModel.engine.setPitch(0).catchError((_) {});
       if (songModel.speed != speed) songModel.setSpeed(speed);
     });
