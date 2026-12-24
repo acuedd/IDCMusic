@@ -1008,6 +1008,9 @@ class Song {
 
   // ignore: non_constant_identifier_names
   dynamic name_collection;
+
+  /// Id del álbum en el catálogo (`id_collection`); null en cachés viejas.
+  dynamic idCollection;
   dynamic sourcetype;
   List<Tag> tags;
 
@@ -1024,6 +1027,7 @@ class Song {
     this.annotation1,
     this.annotation2,
     this.name_collection,
+    this.idCollection,
     this.sourcetype,
     this.tags = const [],
   });
@@ -1041,6 +1045,7 @@ class Song {
         annotation1 = map["has_annotation1"]?.toString(),
         annotation2 = map["has_annotation2"]?.toString(),
         name_collection = map["name_collection"],
+        idCollection = map["id_collection"],
         sourcetype = map["sourcetype"],
         tags = (map["tags"] is List)
             ? (map["tags"] as List).whereType<Map>().map(Tag.fromJson).toList()
@@ -1059,6 +1064,7 @@ class Song {
         'has_annotation1': annotation1,
         'has_annotation2': annotation2,
         'name_collection': name_collection,
+        'id_collection': idCollection,
         'sourcetype': sourcetype,
       };
 

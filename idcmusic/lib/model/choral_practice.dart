@@ -1,0 +1,210 @@
+import 'package:church_of_christ/model/catalog.dart';
+import 'package:church_of_christ/model/song_model.dart';
+
+/// Familia de voz de una pista de ensayo, en el orden en que se muestran.
+enum VoiceGroup { soprano, contralto, tenor, baritono, bajo, melodia, otra }
+
+/// Una pista «vox estudio»: la grabación de una sola voz de un canto, con
+/// título `<Voz> vox estudio - <Canto>`. El título crudo de la canción no se
+/// toca: esto es solo una lectura de él.
+class ChoralTrack {
+  final Song song;
+
+  /// Voz normalizada («Melodía», «Barítono», «Tenor 1»…).
+  final String voice;
+
+  /// Lo que sigue al guion (puede traer erratas: el canto se une por álbum).
+  final String songTitle;
+  final VoiceGroup voiceGroup;
+
+  /// Número dentro del grupo («Tenor 2» → 2; sin número → 0).
+  final int voiceNumber;
+
+  const ChoralTrack._(this.song, this.voice, this.songTitle, this.voiceGroup, this.voiceNumber);
+
+  /// Clave para ordenar: Soprano → Contralto → Tenor → Barítono → Bajo →
+  /// Melodía → otra, y dentro del grupo por número.
+  int get voiceOrder => voiceGroup.index * 1000 + voiceNumber.clamp(0, 999);
+
+  /// `vox|voz estudio|studio` o `box estudio|studio`, sobre el texto sin
+  /// acentos ni mayúsculas.
+  static final _marker = RegExp(r'\b(?:vo[xz]|box)\s*(?:estudio|studio)\b');
+  static final _separator = RegExp(r'^\s*[-–—]\s*');
+  static final _collectionSuffix = RegExp(r'\s*[-–—]?\s*\b(?:vo[xz]|box)\s*(?:estudio|studio)\s*$', caseSensitive: false);
+
+  /// `null` si la canción no es una pista vox estudio.
+  static ChoralTrack? parse(Song song) {
+    final title = song.title ?? '';
+    if (title.isEmpty) return null;
+    final m = _marker.firstMatch(_fold(title));
+    if (m == null) return null;
+    final voice = _normalizeVoice(title.substring(0, m.start).replaceAll(RegExp(r'[\s\-–—]+$'), ''));
+    final rest = title.substring(m.end);
+    final sep = _separator.firstMatch(rest);
+    final songTitle = sep != null
+        ? rest.substring(sep.end).trim()
+        : stripCollectionSuffix('${song.name_collection ?? ''}');
+    final (group, number) = _classify(voice);
+    return ChoralTrack._(song, voice.isEmpty ? 'Voz' : voice, songTitle, group, number);
+  }
+
+  /// Nombre del álbum sin « - Vox estudio».
+  static String stripCollectionSuffix(String name) => name.replaceFirst(_collectionSuffix, '').trim();
+
+  /// Minúsculas y sin acentos, conservando la longitud (para usar los índices
+  /// de la coincidencia sobre el texto original).
+  static String _fold(String s) {
+    const from = 'áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ';
+    const to = 'aaaaaeeeeiiiiooooouuuuncaaaaaeeeeiiiiooooouuuunc';
+    final b = StringBuffer();
+    for (final unit in s.codeUnits) {
+      final ch = String.fromCharCode(unit);
+      final i = from.indexOf(ch);
+      if (i >= 0) {
+        b.write(to[i]);
+      } else {
+        final low = ch.toLowerCase();
+        b.write(low.length == 1 ? low : ch);
+      }
+    }
+    return b.toString();
+  }
+
+  static String _normalizeVoice(String raw) {
+    var v = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    v = v.replaceAllMapped(RegExp(r'\bmelod[ií]a\b', caseSensitive: false), (_) => 'Melodía');
+    v = v.replaceAllMapped(RegExp(r'\bbar[ií]tono\b', caseSensitive: false), (_) => 'Barítono');
+    if (v.isNotEmpty) v = v[0].toUpperCase() + v.substring(1);
+    return v;
+  }
+
+  static (VoiceGroup, int) _classify(String voice) {
+    final f = _fold(voice);
+    final group = f.startsWith('soprano')
+        ? VoiceGroup.soprano
+        : (f.startsWith('contralto') || f.startsWith('alto'))
+            ? VoiceGroup.contralto
+            : f.startsWith('tenor')
+                ? VoiceGroup.tenor
+                : f.startsWith('baritono')
+                    ? VoiceGroup.baritono
+                    : f.startsWith('bajo')
+                        ? VoiceGroup.bajo
+                        : f.startsWith('melod')
+                            ? VoiceGroup.melodia
+                            : VoiceGroup.otra;
+    final n = RegExp(r'\b(\d+)\b').firstMatch(f);
+    return (group, n == null ? 0 : int.parse(n.group(1)!));
+  }
+}
+
+/// Un canto con todas sus voces de ensayo.
+class ChoralSong {
+  /// `id_collection` si existe; si no, el álbum normalizado.
+  final String key;
+  final String title;
+  final String author;
+  final String? pic;
+
+  /// Ordenadas por [ChoralTrack.voiceOrder].
+  final List<ChoralTrack> tracks;
+
+  const ChoralSong({required this.key, required this.title, required this.author, this.pic, required this.tracks});
+
+  List<Song> get songs => [for (final t in tracks) t.song];
+
+  ChoralTrack? trackOf(Song song) {
+    for (final t in tracks) {
+      if (t.song == song) return t;
+    }
+    return null;
+  }
+
+  /// Primera voz del grupo dado («si canto Tenor, abre Tenor»).
+  ChoralTrack? trackForGroup(VoiceGroup group) {
+    for (final t in tracks) {
+      if (t.voiceGroup == group) return t;
+    }
+    return null;
+  }
+}
+
+class ChoralSongs {
+  ChoralSongs._();
+
+  static String keyOf(Song song, ChoralTrack track) {
+    final id = '${song.idCollection ?? ''}'.trim();
+    if (id.isNotEmpty && id != 'null') return id;
+    final album = Catalog.normalize(ChoralTrack.stripCollectionSuffix('${song.name_collection ?? ''}'));
+    if (album.isNotEmpty) return 'album:$album';
+    return 'song:${Catalog.normalize(track.songTitle)}';
+  }
+
+  /// Une las pistas vox estudio de [songs] por canto, ordenados por título.
+  static List<ChoralSong> group(List<Song> songs) {
+    final byKey = <String, List<ChoralTrack>>{};
+    for (final s in songs) {
+      final t = s.choralTrack;
+      if (t == null) continue;
+      byKey.putIfAbsent(keyOf(s, t), () => []).add(t);
+    }
+    final out = [for (final e in byKey.entries) _build(e.key, e.value)];
+    out.sort((a, b) => Catalog.normalize(a.title).compareTo(Catalog.normalize(b.title)));
+    return out;
+  }
+
+  /// El canto al que pertenece [song] dentro de [catalog], o null si no es
+  /// una pista vox estudio.
+  static ChoralSong? of(Song song, List<Song> catalog) {
+    final t = song.choralTrack;
+    if (t == null) return null;
+    final key = keyOf(song, t);
+    final same = [
+      for (final s in catalog)
+        if (s.choralTrack case final ChoralTrack x when keyOf(s, x) == key) x
+    ];
+    if (!same.any((x) => x.song == song)) same.add(t);
+    return _build(key, same);
+  }
+
+  static ChoralSong _build(String key, List<ChoralTrack> tracks) {
+    final sorted = List.of(tracks)
+      ..sort((a, b) {
+        final c = a.voiceOrder.compareTo(b.voiceOrder);
+        return c != 0 ? c : Catalog.normalize(a.voice).compareTo(Catalog.normalize(b.voice));
+      });
+    final first = sorted.first.song;
+    var title = ChoralTrack.stripCollectionSuffix('${first.name_collection ?? ''}');
+    if (title.isEmpty || title == 'null') {
+      final counts = <String, int>{};
+      for (final t in sorted) {
+        counts[t.songTitle] = (counts[t.songTitle] ?? 0) + 1;
+      }
+      title = counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+    }
+    if (title.isNotEmpty) title = title[0].toUpperCase() + title.substring(1);
+    return ChoralSong(
+      key: key,
+      title: title,
+      author: (first.author ?? '').trim(),
+      pic: first.pic,
+      tracks: sorted,
+    );
+  }
+}
+
+final _cache = Expando<Object>('choralTrack');
+const _none = Object();
+
+extension ChoralSongX on Song {
+  /// La lectura vox estudio de esta pista (se calcula una vez por objeto).
+  ChoralTrack? get choralTrack {
+    final cached = _cache[this];
+    if (cached != null) return identical(cached, _none) ? null : cached as ChoralTrack;
+    final t = ChoralTrack.parse(this);
+    _cache[this] = t ?? _none;
+    return t;
+  }
+
+  bool get isChoralPractice => choralTrack != null;
+}

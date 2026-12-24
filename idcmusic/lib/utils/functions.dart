@@ -295,6 +295,7 @@ List<Song>  convertResponseToListSong(dynamic data){
                   
       mySong["sourcetype"] = data[i]["sourcetype"];
       mySong["name_collection"] = data[i]["name_collection"];
+      mySong["id_collection"] = data[i]["id_collection"];
       mySong["ext"] = data[i]["ext"];
       mySong["tags"] = data[i]["tags"];
       mySong["enabledownload"] = data[i]["specialaccess"];
