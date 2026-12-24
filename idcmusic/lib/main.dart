@@ -1,41 +1,45 @@
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/changelog_model.dart';
+import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/history_model.dart';
+import 'package:church_of_christ/model/radio.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
+import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
-import 'package:church_of_christ/service/authenticate.dart';
-import 'package:church_of_christ/service/push_notificacions_service.dart';
+import 'package:church_of_christ/service/daily_notification_service.dart';
+import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:church_of_christ/player/audio/acaplayer_audio_handler.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
+import 'package:church_of_christ/player/car/app_car_source.dart';
+import 'package:church_of_christ/player/car/car_library.dart';
 import 'package:church_of_christ/utils/palette.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'dart:io';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:church_of_christ/service/playback_controls_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await StorageManager.init();
 
-  // Notificación y controles de pantalla de bloqueo. No se espera antes de
-  // runApp para no retrasar el arranque; SongModel espera a que termine antes
-  // de abrir la primera cola.
-  final audioReady = JustAudioBackground.init(
-    androidNotificationChannelId: 'gt.com.acuedd.idcmusic.channel.audio',
-    androidNotificationChannelName: 'Reproducción',
-    androidNotificationChannelDescription: 'Controles de la música en reproducción',
-    androidNotificationOngoing: true,
-    androidNotificationIcon: 'drawable/ic_stat_acaplayer',
-    notificationColor: AppPalette.accent,
-  );
+  // Sesión multimedia: notificación, controles de pantalla de bloqueo y
+  // Android Auto. No se espera antes de runApp para no retrasar el arranque;
+  // SongModel espera a que termine antes de abrir la primera cola.
+  final Future<void> audioReady = AcaplayerAudioHandler.init(notificationColor: AppPalette.accent);
   // Portada de respaldo para la notificación y la pantalla de bloqueo cuando
   // la canción no trae imagen: el logo de la app copiado a un archivo local.
   JustAudioEngine.fallbackArtUri = await _copyLogoForArtwork();
@@ -51,11 +55,11 @@ void main() async {
 
   await SystemChrome.setPreferredOrientations(
       [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
+  // Android 15+ obliga a dibujar de borde a borde (targetSdk 36). Se activa
+  // también en versiones anteriores para que la app se vea igual en todas:
+  // las pantallas ya respetan los insets con SafeArea.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   runApp(MyApp(audioReady: audioReady));
-
-  // Firebase (push) se inicializa después del primer frame; si no está
-  // configurado en esta build, simplemente no hay push.
-  PushNotificationProvider.initialize();
 }
 
 class MyApp extends StatefulWidget {
@@ -68,19 +72,68 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  /// Letras con copia en disco: la usan el reproductor y las descargas.
+  final _lyrics = LyricsRepository();
 
-  @override
-  void initState() {
-    super.initState();
-    PushNotificationProvider.mensajes.listen((argumento) {
-      navigatorKey.currentState?.pushNamed('/notifications', arguments: argumento);
-    });
-  }
+  final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   /// "Seguir escuchando": recupera la última cola en pausa. Primero se cargan
   /// las descargas para que las pistas guardadas suenen desde el archivo local.
   bool _restoreStarted = false;
+
+  /// La app ya no tiene cuenta: borra las claves que dejó el login con Google
+  /// en instalaciones anteriores.
+  Future<void> _clearLegacySession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      for (final k in const ['userloged', 'googleUID', 'tokenGenius', 'token_user']) {
+        await prefs.remove(k);
+      }
+    } catch (e) {
+      debugPrint('no se pudo limpiar la sesión anterior: $e');
+    }
+  }
+
+  /// Android 13+ exige el permiso POST_NOTIFICATIONS. Android puro muestra los
+  /// controles de reproducción aunque se deniegue, pero One UI (Samsung) los
+  /// oculta si la app tiene las notificaciones bloqueadas. Se pide mientras el
+  /// sistema lo permita (Android deja de mostrar el diálogo tras dos negativas);
+  /// cuando ya no se puede pedir, Ajustes y el aviso al reproducir llevan al
+  /// ajuste del sistema.
+  Future<void> _requestNotificationPermission() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final status = await Permission.notification.status;
+      if (status.isGranted || status.isPermanentlyDenied) return;
+      await Permission.notification.request();
+    } catch (e) {
+      debugPrint('no se pudo pedir el permiso de notificaciones: $e');
+    }
+  }
+
+  final _controls = PlaybackControlsService();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  bool _hiddenControlsWarned = false;
+
+  /// Al empezar a sonar la primera canción con los controles ocultos (One UI
+  /// los esconde si la app o la categoría están bloqueadas), avisa una vez por
+  /// sesión con acceso directo al ajuste que los activa.
+  Future<void> _warnIfControlsHidden() async {
+    if (_hiddenControlsWarned || !_controls.isSupported) return;
+    final status = await _controls.status();
+    if (!status.controlsHidden) return;
+    _hiddenControlsWarned = true;
+    _messengerKey.currentState?.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 8),
+      content: const Text('Los controles de reproducción están ocultos: activa las notificaciones de Acaplayer'),
+      action: SnackBarAction(
+        label: 'Activar',
+        onPressed: () => status.channelBlocked
+            ? _controls.openChannelSettings()
+            : _controls.openNotificationSettings(),
+      ),
+    ));
+  }
 
   void _restoreSession(BuildContext context) {
     if (_restoreStarted) return;
@@ -88,12 +141,38 @@ class _MyAppState extends State<MyApp> {
     final songModel = context.read<SongModel>();
     final downloads = context.read<DownloadModel>();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _clearLegacySession();
+      await _requestNotificationPermission();
+      songModel.songStarted.listen((_) => _warnIfControlsHidden());
       try {
         await downloads.load();
       } catch (e) {
         debugPrint('descargas no disponibles al restaurar: $e');
       }
       await songModel.restoreLastSession(localPathOf: downloads.localPathFor);
+    });
+    _wireCar(context, songModel, downloads);
+  }
+
+  /// Da al coche la biblioteca de la app y la forma de arrancar una lista:
+  /// la cola se arma en `SongModel` igual que al tocar una lista en pantalla.
+  void _wireCar(BuildContext context, SongModel songModel, DownloadModel downloads) {
+    final source = AppCarSource(
+      favorites: context.read<FavoriteModel>(),
+      playlists: context.read<PlaylistsModel>(),
+      history: context.read<HistoryModel>(),
+      downloads: downloads,
+      local: context.read<LocalSongsModel>(),
+      home: context.read<HomeModel>(),
+    );
+    widget.audioReady.then((_) {
+      final handler = AcaplayerAudioHandler.instance;
+      if (handler == null) return;
+      handler.library = CarLibrary(source);
+      handler.onPlaySongs = (songs, index) {
+        songModel.setQueue(songs, localPathOf: downloads.localPathFor);
+        songModel.open(startIndex: index);
+      };
     });
   }
 
@@ -103,13 +182,47 @@ class _MyAppState extends State<MyApp> {
       providers: [
         ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
         ChangeNotifierProvider<FavoriteModel>(create: (_) => FavoriteModel()),
-        ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
+        Provider<LyricsRepository>.value(value: _lyrics),
+        ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel(lyrics: _lyrics)),
         ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel()..load()),
         ChangeNotifierProvider<PlaylistsModel>(create: (_) => PlaylistsModel()..load()),
         ChangeNotifierProvider<HomeModel>(create: (_) => HomeModel()),
-        ChangeNotifierProvider<SongModel>(create: (_) => SongModel(ready: widget.audioReady)),
+        ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()..load()),
+        ChangeNotifierProvider<SongNotesModel>(create: (_) => SongNotesModel()..load()),
+        // Cada canción que empieza a sonar queda en el historial local. La
+        // suscripción vive lo mismo que el SongModel (se cierra en su dispose).
+        ChangeNotifierProvider<SongModel>(create: (context) {
+          final history = context.read<HistoryModel>();
+          final home = context.read<HomeModel>();
+          final model = SongModel(ready: widget.audioReady);
+          model.songStarted.listen(history.record);
+          model.songListened.listen((e) => history.addListened(e.$1, e.$2));
+          // Radio local: al terminar la cola sigue con canciones parecidas.
+          model.radioSource = (last, exclude) => radioFor(last, home.catalog,
+              history: history.recent.take(30).map((s) => '${s.songid}'), exclude: exclude);
+          return model;
+        }),
+        // Mensaje del día (Inicio y notificación diaria local). La canción
+        // sugerida sale del catálogo ya cargado.
+        ChangeNotifierProvider<DailyMessageModel>(create: (context) {
+          final home = context.read<HomeModel>();
+          final model = DailyMessageModel(notifier: LocalDailyNotifier(), songs: () => home.catalog.songs);
+          model.load().then((_) => model.initNotifications());
+          return model;
+        }),
         ChangeNotifierProvider<ChangelogModel>(create: (_) => ChangelogModel()),
-        ChangeNotifierProvider<Authentication>(create: (_) => Authentication.instance()),
+        // «Invítame un café»: escucha las compras desde el arranque para no
+        // perder una que Google Play confirme tarde.
+        ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel()..load()),
+        // Enlaces compartidos (https://acaplayer.info/s/<id>): se escuchan desde
+        // el arranque y la pestaña principal los atiende cuando está lista.
+        Provider<DeepLinkHandler>(
+          create: (_) => DeepLinkHandler()..start(),
+          dispose: (_, h) => h.dispose(),
+        ),
+        // Estado de los controles de reproducción y acceso a los ajustes del
+        // sistema que los activan (Ajustes › Reproducción).
+        Provider<PlaybackControlsService>.value(value: _controls),
       ],
       child: Consumer<ThemeModel>(
         builder: (context, themeModel, child) {
@@ -117,12 +230,18 @@ class _MyAppState extends State<MyApp> {
           return RefreshConfiguration(
             hideFooterWhenNotFull: true,
             child: MaterialApp(
+              title: 'Acaplayer',
               navigatorKey: navigatorKey,
+              scaffoldMessengerKey: _messengerKey,
               debugShowCheckedModeBanner: false,
               theme: themeModel.themeData(),
               darkTheme: themeModel.themeData(platformDarkMode: true),
               onGenerateRoute: RouteIDC.generateRoute,
               initialRoute: RouteName.splash,
+              builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+                value: systemUiOverlayStyleFor(Theme.of(context).brightness),
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           );
         },
@@ -143,4 +262,20 @@ Future<Uri?> _copyLogoForArtwork() async {
     debugPrint('portada de respaldo no disponible: $e');
     return null;
   }
+}
+
+/// Barras de estado y navegación transparentes sobre el contenido (edge-to-edge),
+/// con iconos claros en tema oscuro y oscuros en tema claro. En Android manda
+/// `statusBarIconBrightness`; `statusBarBrightness` solo aplica en iOS.
+SystemUiOverlayStyle systemUiOverlayStyleFor(Brightness brightness) {
+  final icons = brightness == Brightness.dark ? Brightness.light : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: icons,
+    statusBarBrightness: brightness,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: icons,
+    systemNavigationBarContrastEnforced: false,
+  );
 }

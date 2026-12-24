@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
+import 'package:church_of_christ/player/audio/equalizer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Motor falso: registra llamadas y permite emitir instantáneas y errores.
@@ -43,9 +44,18 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> setSpeed(double s) async => calls.add('speed:$s');
   @override
+  Future<void> setPitch(double s) async => calls.add('pitch:$s');
+  @override
   Future<void> removeAt(int i) async => calls.add('removeAt:$i');
   @override
   Future<void> move(int from, int to) async => calls.add('move:$from:$to');
+  @override
+  Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf}) async =>
+      calls.add('insertAt:$index:${song.songid}');
+  @override
+  Future<void> setCrossfade(int seconds) async => calls.add('crossfade:$seconds');
+  @override
+  EqualizerController? get equalizer => null;
   @override
   Future<void> dispose() async {
     await snaps.close();
@@ -76,6 +86,34 @@ void main() {
     expect(engine.calls, ['setQueue:3:1', 'play']);
     expect(model.currentSongIndex, 1);
     expect(model.isBuffering, isTrue);
+  });
+
+  test('tocar otra canción mientras suena una abre la elegida, aunque el motor siga avisando de la anterior', () async {
+    model.setQueue(songs);
+    await model.open(startIndex: 0);
+    await tick();
+    engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 0, position: Duration(seconds: 5)));
+    await tick();
+    expect(model.currentSongIndex, 0);
+
+    // La lista llama a setSongs + setCurrentIndex y el reproductor abre un
+    // frame después; entre medias el motor sigue emitiendo la pista 0.
+    model.setQueue(songs);
+    model.setCurrentIndex(2);
+    engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 0, position: Duration(seconds: 6)));
+    await tick();
+    expect(model.currentSongIndex, 2, reason: 'la instantánea vieja no debe pisar la elección');
+
+    await model.open();
+    await tick();
+    expect(engine.calls.last, 'play');
+    expect(engine.calls[engine.calls.length - 2], 'setQueue:3:2');
+    expect(model.currentSongIndex, 2);
+
+    // Ya abierta: el motor vuelve a mandar y se le hace caso.
+    engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 2, position: Duration(seconds: 1)));
+    await tick();
+    expect(model.currentSongIndex, 2);
   });
 
   test('open con cola vacía no hace nada', () async {

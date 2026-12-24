@@ -3,10 +3,10 @@ import 'package:church_of_christ/ui/page/after_fist_layout.dart';
 import 'package:church_of_christ/ui/page/album_full_page.dart';
 import 'package:church_of_christ/ui/page/artist_full_page.dart';
 import 'package:church_of_christ/ui/page/changelog.dart';
-import 'package:church_of_christ/ui/page/notification_screen.dart';
 import 'package:church_of_christ/ui/page/songs_all_page.dart';
 import 'package:church_of_christ/ui/page/splash_page.dart';
 import 'package:church_of_christ/ui/page/tab/tab_navigator.dart';
+import 'package:church_of_christ/ui/page/thanks_page.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:flutter/material.dart';
 
@@ -17,6 +17,7 @@ class RouteName{
   static const String settings = '/settings';
   static const String about = '/about';
   static const String changelog = '/changelog';
+  static const String thanks = '/thanks';
   static const String allCollections = "allCollections";
   static const String allSongs = "allSongs";
   static const String afterFistLayout = "afterFist";
@@ -26,7 +27,6 @@ class RouteName{
 //return MaterialPageRoute(builder: (_) => MainScreen());
 class RouteIDC {
   static Route<dynamic> generateRoute(RouteSettings settings) {
-    final args = settings.arguments;
     switch (settings.name) {
       case RouteName.tab:
         return NoAnimRouteBuilder(Tabnavigator());
@@ -36,6 +36,8 @@ class RouteIDC {
         return SlideLeftRouteBuilder(AboutScreen());
       case RouteName.changelog: 
         return SlideLeftRouteBuilder(ChangelogList());
+      case RouteName.thanks:
+        return SlideBottomRouteBuilder(ThanksPage(cups: settings.arguments is int ? settings.arguments as int : 1));
       case RouteName.allCollections: 
         return SlideBottomRouteBuilder(AlbumGridCarousel());
       case RouteName.allArtists: 
@@ -44,11 +46,6 @@ class RouteIDC {
         return SlideBottomRouteBuilder(SongsAllCarousel());
       case RouteName.afterFistLayout: 
         return NoAnimRouteBuilder(AfterFist());
-      case '/notifications':
-        if (args is String) {
-          return MaterialPageRoute(builder: (_) => NotificationScreen(argumento: args));
-        }
-        return _errorRoute();
       default:
         return _errorRoute();
     }

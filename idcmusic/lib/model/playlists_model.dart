@@ -114,6 +114,30 @@ class PlaylistsModel with ChangeNotifier {
     return name.length > maxNameLength ? name.substring(0, maxNameLength) : name;
   }
 
+  /// [name] sin chocar con [taken]: agrega " (2)", " (3)"… recortando la base
+  /// para no pasar de [maxNameLength]. Compara sin distinguir mayúsculas.
+  static String uniqueName(String name, Iterable<String> taken) {
+    final used = taken.map((n) => n.trim().toLowerCase()).toSet();
+    if (!used.contains(name.trim().toLowerCase())) return name;
+    for (var i = 2;; i++) {
+      final suffix = ' ($i)';
+      final room = maxNameLength - suffix.length;
+      final base = name.length > room ? name.substring(0, room).trimRight() : name;
+      final candidate = '$base$suffix';
+      if (!used.contains(candidate.toLowerCase())) return candidate;
+    }
+  }
+
+  /// Crea una lista con un nombre libre (ver [uniqueName]).
+  Future<Playlist?> createUnique(String rawName, {List<Song> songs = const []}) {
+    final name = normalizeName(rawName);
+    if (name == null) return Future.value(null);
+    return create(uniqueName(name, _playlists.map((p) => p.name)), songs: songs);
+  }
+
+  /// Reemplaza todas las listas (restaurar un respaldo).
+  Future<void> replaceAll(List<Playlist> next) => _save(List<Playlist>.from(next));
+
   /// Crea una lista y la devuelve; null si el nombre está vacío.
   Future<Playlist?> create(String rawName, {List<Song> songs = const []}) async {
     final name = normalizeName(rawName);

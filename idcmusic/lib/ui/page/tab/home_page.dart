@@ -3,36 +3,44 @@ import 'dart:io';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/catalog_cache.dart';
 import 'package:church_of_christ/model/collections_model.dart';
+import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
 import 'package:church_of_christ/service/base_repository.dart';
 import 'package:church_of_christ/ui/page/album_page.dart';
 import 'package:church_of_christ/ui/page/artist_detail_page.dart';
+import 'package:church_of_christ/ui/page/feature_tour_page.dart';
 import 'package:church_of_christ/ui/page/library/library_page.dart';
 import 'package:church_of_christ/ui/page/search_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/page/welcome_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/daily_message_card.dart';
 import 'package:church_of_christ/ui/widgets/skeleton.dart';
 import 'package:church_of_christ/ui/widgets/dialog_presentation.dart';
+import 'package:church_of_christ/ui/widgets/home_sections.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/recently_songs.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
+import 'package:church_of_christ/ui/widgets/support_reminder.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/utils/app_version.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
 import 'package:in_app_review/in_app_review.dart';
+import 'package:in_app_update/in_app_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Inicio: todo se deriva del catálogo cargado por [HomeModel], sin pedir
-/// nada extra al backend. Secciones: accesos rápidos, mixes diarios, temas,
+/// nada extra al backend. Secciones: accesos rápidos, tus más escuchadas (historial local), temas,
 /// novedades, artistas, descubre hoy y lo más reciente.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -52,42 +60,73 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<HomeModel>().ensureLoaded();
+      // Cuenta el día de uso para el recordatorio de apoyo (ver SupportModel).
+      if (mounted) context.read<SupportModel?>()?.recordUsage();
+    });
+    // Guía de novedades, una vez por versión. Con retraso para no pisar el
+    // aviso inicial ni el permiso de notificaciones del arranque.
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) FeatureTourPage.showIfPending(context);
     });
     Future.delayed(Duration.zero, _checkVersion);
   }
 
+  /// Aviso de actualización. En Android la fuente es Play (in-app updates):
+  /// solo avisa si Play tiene una versión más nueva instalable. Si la app no
+  /// viene de Play (APK suelto, emulador), se consulta el backend y se avisa
+  /// solo cuando informa una versión mayor que la instalada. Una respuesta
+  /// "versión desconocida" del backend ya no se interpreta como "actualiza".
   Future<void> _checkVersion() async {
     final packageInfo = await PackageInfo.fromPlatform();
     final version = packageInfo.version;
     final packageName = packageInfo.packageName;
     final appName = packageInfo.appName;
     final os = Platform.operatingSystem;
-    final prefs = await SharedPreferences.getInstance();
-    // Primera vez que arranca la app.
-    if (prefs.getBool('register_seen') == null) prefs.setBool('register_seen', false);
-    if (prefs.getString('register_date') == null) {
-      prefs.setString('register_date', DateTime.now().toIso8601String());
+
+    void askUpdate(Future<void> Function() update) {
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (context) => PresentationDialog.goStore(context, update, "Actualizar", appName, false),
+      );
     }
 
-    BaseRepository.getLastVersionApp(os, packageName, version: version).then((value) {
-      if (!mounted) return;
-      void askUpdate() => showDialog(
-            context: context,
-            builder: (context) => PresentationDialog.goStore(
-                context, () => InAppReview.instance.openStoreListing(appStoreId: Url.appStoreID), "Actualizar", appName, false),
-          );
-      if (value["valido"] != null && value["valido"] == 1) {
-        if (version != value["version"]) {
-          final datecheck = DateTime.parse(prefs.getString('register_date') ?? DateTime.now().toIso8601String());
-          if (DateTime.now().difference(datecheck).inDays >= 7) askUpdate();
+    Future<void> openStore() => InAppReview.instance.openStoreListing(appStoreId: Url.appStoreID);
+
+    if (Platform.isAndroid) {
+      try {
+        final info = await InAppUpdate.checkForUpdate();
+        if (!mounted) return;
+        if (info.updateAvailability == UpdateAvailability.updateAvailable) {
+          askUpdate(() async {
+            try {
+              if (info.immediateUpdateAllowed) {
+                await InAppUpdate.performImmediateUpdate();
+              } else {
+                await openStore();
+              }
+            } catch (e) {
+              debugPrint('in-app update: $e');
+              await openStore();
+            }
+          });
         }
-      } else {
-        askUpdate();
+        return; // Play respondió: es la fuente de verdad.
+      } catch (e) {
+        debugPrint('in-app update no disponible (¿instalación fuera de Play?): $e');
       }
-    }).catchError((Object e) {
+    }
+
+    try {
+      final value = await BaseRepository.getLastVersionApp(os, packageName, version: version);
+      if (!mounted) return;
+      if (value["valido"] == 1 && AppVersion.isNewer('${value["version"]}', version)) {
+        askUpdate(openStore);
+      }
+    } catch (e) {
       // Sin red no hay comprobación de versión; no es un error para el usuario.
       debugPrint('versionApp no disponible: $e');
-    });
+    }
   }
 
   @override
@@ -177,9 +216,24 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
   Widget _body(BuildContext context, HomeModel home) {
     if (home.busy && !home.hasData) return const HomeSkeleton();
     if (home.error && !home.hasData) {
-      return ViewStateErrorWidget(error: home.viewStateError!, onPressed: home.initData);
+      // Sin catálogo no hay Inicio, pero la biblioteca local sí funciona.
+      return ViewStateErrorWidget(
+        error: home.viewStateError!,
+        onPressed: home.initData,
+        secondary: TextButton.icon(
+          onPressed: () => LibraryPage.open(context),
+          icon: const Icon(Icons.library_music_outlined, size: 18),
+          label: const Text('Ir a mi biblioteca'),
+        ),
+      );
     }
     final catalog = home.catalog;
+    // Con el catálogo listo, la notificación diaria ya puede nombrar la canción.
+    if (catalog.songs.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<DailyMessageModel?>()?.scheduleOnceWithCatalog();
+      });
+    }
     final discover = catalog.discover(n: 8);
     final novedades = catalog.novedades;
     final artists = catalog.topArtists(8);
@@ -196,10 +250,13 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
         padding: const EdgeInsets.only(bottom: 16),
         children: <Widget>[
           if (home.offline) _OfflineBanner(home: home),
+          const DailyMessageCard(),
+          if (!Platform.isIOS && SupportReminder.due(context)) const SupportReminder(),
           const SizedBox(height: 8),
           _QuickAccess(catalog: catalog),
+          const MostPlayedSection(),
           if (themes.isNotEmpty) ...[
-            _SectionTitle(title: 'Temas'),
+            HomeSectionTitle(title: 'Temas'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Wrap(
@@ -216,7 +273,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
             ),
           ],
           if (novedades.isNotEmpty) ...[
-            _SectionTitle(title: 'Novedades', action: 'Ver todo', onAction: () => LibraryPage.open(context, initialTab: 0)),
+            HomeSectionTitle(title: 'Novedades', action: 'Ver todo', onAction: () => LibraryPage.open(context, initialTab: 0)),
             SizedBox(
               height: 196,
               child: ListView.builder(
@@ -228,7 +285,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
             ),
           ],
           if (artists.isNotEmpty) ...[
-            _SectionTitle(title: 'Artistas', action: 'Ver todo', onAction: () => LibraryPage.open(context, initialTab: 1)),
+            HomeSectionTitle(title: 'Artistas', action: 'Ver todo', onAction: () => LibraryPage.open(context, initialTab: 1)),
             SizedBox(
               height: 140,
               child: ListView.builder(
@@ -240,7 +297,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
             ),
           ],
           if (discover.isNotEmpty) ...[
-            _SectionTitle(title: 'Descubre hoy', subtitle: 'cambia cada día'),
+            HomeSectionTitle(title: 'Descubre hoy', subtitle: 'cambia cada día'),
             for (var i = 0; i < discover.length; i++) SongItem(song: discover[i], songs: discover, index: i),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
@@ -286,41 +343,6 @@ class _OfflineBanner extends StatelessWidget {
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  final String title;
-  final String? subtitle;
-  final String? action;
-  final VoidCallback? onAction;
-  const _SectionTitle({required this.title, this.subtitle, this.action, this.onAction});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          if (subtitle != null) ...[
-            const SizedBox(width: 10),
-            Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(subtitle!, style: GetTextStyle.S(context))),
-          ],
-          const Spacer(),
-          if (action != null)
-            InkWell(
-              onTap: onAction,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(action!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppPalette.accentOnOf(context))),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Aleatorio sobre todo el catálogo, Favoritas y Mis listas con sus conteos.
 class _QuickAccess extends StatelessWidget {
   final Catalog catalog;
   const _QuickAccess({required this.catalog});
@@ -329,15 +351,16 @@ class _QuickAccess extends StatelessWidget {
   Widget build(BuildContext context) {
     final downloads = context.watch<DownloadModel>().downloadSong;
     final recent = context.watch<HomeModel>().songsRecently;
+    final history = context.watch<HistoryModel>();
     final n = catalog.songs.length;
     String plural(int k, String one, String many) => '$k ${k == 1 ? one : many}';
     // Solo atajos que no están ya en la barra inferior: Favoritas y Listas
-    // tienen su pestaña; estos tres son acciones o rincones de Biblioteca.
+    // tienen su pestaña; estos son acciones, rincones de Biblioteca y el historial local.
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         children: [
-          _QuickCard(
+          QuickCard(
             icon: Icons.shuffle,
             title: 'Aleatorio',
             subtitle: plural(n, 'canción', 'canciones'),
@@ -345,7 +368,7 @@ class _QuickAccess extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           if (!Platform.isIOS) ...[
-            _QuickCard(
+            QuickCard(
               icon: Icons.cloud_done_outlined,
               title: 'Descargadas',
               subtitle: downloads.isEmpty ? 'Sin conexión' : plural(downloads.length, 'canción', 'canciones'),
@@ -353,50 +376,21 @@ class _QuickAccess extends StatelessWidget {
             ),
             const SizedBox(width: 10),
           ],
-          _QuickCard(
-            icon: Icons.history,
-            title: 'Recientes',
+          // Lo último que publicó el servidor (no lo que escuchaste: eso es
+          // "Recientes", del historial local).
+          QuickCard(
+            icon: Icons.fiber_new_outlined,
+            title: 'Nuevas',
             subtitle: recent.isEmpty ? 'Aún nada' : plural(recent.length, 'canción', 'canciones'),
             onTap: recent.isEmpty
                 ? null
-                : () => SongListPage.open(context, title: 'Recientes', subtitle: 'Lo último que escuchaste', songs: List<Song>.from(recent)),
+                : () => SongListPage.open(context, title: 'Nuevas', subtitle: 'Lo último que se publicó', songs: List<Song>.from(recent)),
           ),
+          if (!history.isEmpty) ...[
+            const SizedBox(width: 10),
+            const HistoryQuickCard(),
+          ],
         ],
-      ),
-    );
-  }
-}
-
-class _QuickCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
-  const _QuickCard({required this.icon, required this.title, required this.subtitle, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = AppPalette.accentOnOf(context);
-    return Expanded(
-      child: Material(
-        color: AppPalette.surface2Of(context),
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: accent, size: 22),
-                const SizedBox(height: 6),
-                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(subtitle, style: TextStyle(fontSize: 11, color: AppPalette.mutedOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

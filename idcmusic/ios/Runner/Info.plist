@@ -24,10 +24,12 @@
 		<array>
 			<dict>
 				<key>CFBundleTypeRole</key>
-				<string>Editor</string>
+				<string>Viewer</string>
+				<key>CFBundleURLName</key>
+				<string>gt.com.acuedd.idcmusic</string>
 				<key>CFBundleURLSchemes</key>
 				<array>
-					<string>com.googleusercontent.apps.108403745549-fkcpbk3kb3d1dus8i4ds4g9rh2hp4mia</string>
+					<string>acaplayer</string>
 				</array>
 			</dict>
 		</array>
@@ -52,7 +54,6 @@
 		<array>
 			<string>audio</string>
 			<string>fetch</string>
-			<string>remote-notification</string>
 		</array>
 		<key>UILaunchStoryboardName</key>
 		<string>LaunchScreen</string>

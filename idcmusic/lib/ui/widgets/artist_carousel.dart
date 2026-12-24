@@ -1,5 +1,6 @@
 
 
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
@@ -28,7 +29,7 @@ class _ArtistCarouselState extends State<ArtistCarousel>{
       },
       model: AuthorsListModel(input: widget.input),
       builder: (context, model, child){
-        List<Song> mylist = convertResponseToListSong(model.list["resources"] ?? []);
+        List<Song> mylist = withoutChoral(convertResponseToListSong(model.list["resources"] ?? []));
         return mylist.length == 0
         ? Column(
               mainAxisAlignment: MainAxisAlignment.center,

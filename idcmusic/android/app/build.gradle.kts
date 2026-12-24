@@ -7,20 +7,18 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Firebase (push y login con Google) solo se configura si el archivo de
-// Google Services está presente; así el proyecto compila sin él.
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-} else {
-    logger.warn("android/app/google-services.json no encontrado: Firebase no se inicializará en esta build")
-}
-
 android {
     namespace = "gt.com.acuedd.idcmusic"
-    compileSdk = flutter.compileSdkVersion
+    // Compilación contra API 37: la exigen flutter_local_notifications 23 y
+    // androidx.core 1.19 (AAR metadata). No cambia el comportamiento: lo fija
+    // targetSdk, que sigue en 36 (lo que Play exige desde agosto 2026).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications (mensaje del día) usa APIs de java.time
+        // que en Android < 8 se resuelven con desugaring.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -30,8 +28,8 @@ android {
         applicationId = "gt.com.acuedd.idcmusic"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        minSdk = 24
+        targetSdk = 36
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
@@ -77,4 +75,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Ajustes de notificaciones y estado de los controles de reproducción (MainActivity).
+    implementation("androidx.core:core-ktx:1.15.0")
+    // Requerido por flutter_local_notifications (notificación del mensaje del día).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

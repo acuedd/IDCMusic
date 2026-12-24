@@ -109,7 +109,11 @@ void main() {
     expect(engine.calls, ['speed:1.5']);
     expect(StorageManager.sharedPreferences.getDouble(SongModel.kPlaybackSpeed), 1.5);
 
-    await model.setSpeed(2.0); // no permitida
+    await model.setSpeed(3.0); // fuera de rango: se recorta a 2.0
+    expect(model.speed, 2.0);
+    await model.setSpeed(0.2); // se recorta a 0.5
+    expect(model.speed, 0.5);
+    await model.setSpeed(1.4999999); // se redondea a dos decimales
     expect(model.speed, 1.5);
     model.dispose();
 
@@ -119,6 +123,32 @@ void main() {
     model2.setQueue(songs);
     await model2.open();
     expect(engine2.calls, ['setQueue:3:0', 'speed:1.5', 'play']);
+    model2.dispose();
+  });
+
+  test('una velocidad guardada fina (0.85) se restaura', () async {
+    await StorageManager.sharedPreferences.setDouble(SongModel.kPlaybackSpeed, 0.85);
+    final model = SongModel(engine: SessionEngine());
+    expect(model.speed, 0.85);
+    model.dispose();
+  });
+
+  test('el fundido se persiste y se aplica al motor al arrancar', () async {
+    final engine = SessionEngine();
+    final model = SongModel(engine: engine);
+    expect(model.crossfadeSeconds, 0);
+    expect(engine.calls, isEmpty);
+    await model.setCrossfade(4);
+    await model.setCrossfade(5); // no es una opción
+    expect(model.crossfadeSeconds, 4);
+    expect(engine.calls, ['crossfade:4']);
+    model.dispose();
+
+    final engine2 = SessionEngine();
+    final model2 = SongModel(engine: engine2);
+    await tick();
+    expect(model2.crossfadeSeconds, 4);
+    expect(engine2.calls, ['crossfade:4']);
     model2.dispose();
   });
 }

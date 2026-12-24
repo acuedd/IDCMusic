@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  audio_service resuelve sus iconos por nombre
+  (Resources.getIdentifier) desde Dart, así que el reductor de recursos
+  (isShrinkResources) no ve la referencia y los borra del release. Sin ellos
+  AudioService lanza "You must specify an icon resource id to build a
+  CustomAction" en cada setState y nunca publica la notificación ni activa la
+  sesión multimedia: no hay controles en pantalla de bloqueo, panel ni Now Bar.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/audio_service_*,@drawable/ic_stat_acaplayer" />

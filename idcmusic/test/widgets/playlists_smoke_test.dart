@@ -3,12 +3,15 @@ import 'dart:io';
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
+import 'package:church_of_christ/model/history_model.dart';
+import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/ui/page/playlists/playlist_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:flutter/material.dart';
+import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,6 +39,9 @@ void main() {
           ChangeNotifierProvider<SongModel>.value(value: songModel),
           ChangeNotifierProvider<FavoriteModel>(create: (_) => FavoriteModel()),
           ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
+          ChangeNotifierProvider<HomeModel>(create: (_) => HomeModel()),
+          ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()),
+          ChangeNotifierProvider<SongNotesModel>(create: (_) => SongNotesModel()),
         ],
         child: MaterialApp(home: child),
       );

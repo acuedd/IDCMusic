@@ -1,6 +1,7 @@
 import 'package:church_of_christ/model/artist_model.dart';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/catalog_cache.dart';
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/view_state_model.dart';
@@ -112,9 +113,22 @@ class HomeModel extends ViewStateRefreshListModel {
     final collections = CollectionModel.fromJson(collectionsJson).collections;
     final authors = AuthorModel.fromJson(authorsJson).authors;
     final songs = songsOf(songsJson);
-    _songsRecently = songsOf(recentlyJson);
+    _markChoral(songsJson, songs);
+    // «Nuevas» tampoco muestra las pistas Vox Estudio.
+    _songsRecently = songsOf(recentlyJson).where((s) => !s.isChoralPractice).toList();
     _catalog = Catalog(collections: collections, authors: authors, songs: songs);
     return songs.isEmpty && collections.isEmpty ? {} : songsJson;
+  }
+
+  /// Guarda la clasificación Vox Estudio en la respuesta cruda (`choral`),
+  /// que es lo que va a `catalog_cache.json`: la próxima carga no reparsea.
+  static void _markChoral(Map<dynamic, dynamic> songsJson, List<Song> songs) {
+    final raw = songsJson['resources'];
+    if (raw is! List || raw.length != songs.length) return;
+    for (var i = 0; i < raw.length; i++) {
+      final item = raw[i];
+      if (item is Map && item['choral'] is! bool) item['choral'] = songs[i].isChoralPractice;
+    }
   }
 
   static Map<dynamic, dynamic> _asMap(dynamic v) => v is Map ? v : <dynamic, dynamic>{};

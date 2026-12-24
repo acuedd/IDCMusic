@@ -1,4 +1,5 @@
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/player/audio/equalizer.dart';
 
 enum RepeatMode { off, all, one }
 
@@ -61,11 +62,26 @@ abstract class AudioEngine {
   /// Velocidad de reproducción (1.0 = normal).
   Future<void> setSpeed(double speed);
 
+  /// Transpone el tono en [semitones] (0 = original) sin cambiar el tempo.
+  /// Lanza [UnsupportedError] si la plataforma no lo permite.
+  Future<void> setPitch(double semitones);
+
   /// Quita de la cola cargada la pista en [index] (sin recargar la cola).
   Future<void> removeAt(int index);
 
   /// Mueve la pista [from] a la posición [to] dentro de la cola cargada.
   Future<void> move(int from, int to);
+
+  /// Inserta [song] en [index] de la cola cargada (al final si [index] es
+  /// igual al tamaño), sin recargar la cola ni cortar lo que suena.
+  Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf});
+
+  /// Fundido entre pistas en segundos (0 = apagado). La cola ya suena sin
+  /// silencios entre pistas; el fundido solo suaviza el cambio.
+  Future<void> setCrossfade(int seconds);
+
+  /// Ecualizador del dispositivo, o null si la plataforma no lo ofrece.
+  EqualizerController? get equalizer;
 
   Future<void> dispose();
 }

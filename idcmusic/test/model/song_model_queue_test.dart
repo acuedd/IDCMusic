@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
+import 'package:church_of_christ/player/audio/equalizer.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,9 +39,18 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> setSpeed(double s) async => calls.add('speed:$s');
   @override
+  Future<void> setPitch(double s) async => calls.add('pitch:$s');
+  @override
   Future<void> removeAt(int i) async => calls.add('removeAt:$i');
   @override
   Future<void> move(int from, int to) async => calls.add('move:$from:$to');
+  @override
+  Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf}) async =>
+      calls.add('insertAt:$index:${song.songid}');
+  @override
+  Future<void> setCrossfade(int seconds) async => calls.add('crossfade:$seconds');
+  @override
+  EqualizerController? get equalizer => null;
   @override
   Future<void> dispose() async {
     await snaps.close();
@@ -62,6 +72,57 @@ void main() {
   });
 
   List<int> ids() => model.songs.map((s) => s.songid as int).toList();
+
+  group('insertInQueue', () {
+    test('insertar después de la actual no mueve el índice y avisa al motor', () async {
+      model.setCurrentIndex(1);
+      await model.insertInQueue(2, Song(songid: 9, title: 'S9', url: 'http://x/9.mp3'));
+      expect(ids(), [0, 1, 9, 2, 3]);
+      expect(model.currentSongIndex, 1);
+      expect(engine.calls, ['insertAt:2:9']);
+    });
+
+    test('insertar antes de la actual corre el índice para que siga sonando la misma', () async {
+      model.setCurrentIndex(2);
+      await model.insertInQueue(0, Song(songid: 9, title: 'S9', url: 'http://x/9.mp3'));
+      expect(ids(), [9, 0, 1, 2, 3]);
+      expect(model.currentSongIndex, 3);
+      expect(model.currentSong.songid, 2);
+    });
+
+    test('deshacer un borrado deja la cola como estaba', () async {
+      model.setCurrentIndex(1);
+      final removed = model.songs[3];
+      await model.removeFromQueue(3);
+      await model.insertInQueue(3, removed);
+      expect(ids(), [0, 1, 2, 3]);
+      expect(model.currentSongIndex, 1);
+    });
+
+    test('un índice fuera de rango se recorta al final', () async {
+      await model.insertInQueue(99, Song(songid: 9, title: 'S9', url: 'http://x/9.mp3'));
+      expect(ids(), [0, 1, 2, 3, 9]);
+      expect(engine.calls, ['insertAt:4:9']);
+    });
+
+    test('con la cola vacía se convierte en la cola', () async {
+      model.setQueue([]);
+      await model.insertInQueue(0, songs[2]);
+      expect(ids(), [2]);
+      expect(engine.calls, isEmpty); // setQueue no abre el motor
+    });
+  });
+
+  group('dismissQueue', () {
+    test('detiene el motor, vacía la cola y el mini reproductor desaparece', () async {
+      model.setCurrentIndex(2);
+      await model.dismissQueue();
+      expect(model.hasSongs, isFalse);
+      expect(model.currentSongOrNull, isNull);
+      expect(model.hasRestoredSession, isFalse);
+      expect(engine.calls, ['stop']);
+    });
+  });
 
   group('removeFromQueue', () {
     test('quitar una pista posterior no toca el índice actual y avisa al motor', () async {

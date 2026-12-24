@@ -2,11 +2,14 @@
 
 import 'dart:io';
 
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
+import 'package:church_of_christ/ui/page/choral_songs_page.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
-import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
+import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
+import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -21,12 +24,17 @@ class SongItem extends StatelessWidget{
   final List<Song> songs;
   final bool notShowImage;
 
-  const SongItem({super.key, required this.song, required this.songs, this.index = 0, this.notShowImage = false });
+  /// Línea extra bajo el artista (p. ej. el fragmento de letra que coincide).
+  final String? subtitle;
+
+  const SongItem({super.key, required this.song, required this.songs, this.index = 0, this.notShowImage = false, this.subtitle});
 
   Widget _buildSongItem(BuildContext context){
     FavoriteModel favoriteModel = Provider.of<FavoriteModel>(context);
     DownloadModel downloadModel = Provider.of<DownloadModel>(context);
     int showIndex = index+1;
+    // Pistas vox estudio: «Voz · Canto» en vez del título crudo (que no cambia).
+    final choral = song.choralTrack;
     
     return Padding( 
       padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 20.0),
@@ -36,7 +44,7 @@ class SongItem extends StatelessWidget{
         children: <Widget>[          
           Expanded(
             child: InkWell( 
-              onLongPress: () => AddToPlaylistSheet.show(context, song),
+              onLongPress: () => SongActionsSheet.show(context, song, songs: songs, index: index),
               onTap: (){
                 if(null != song.url){
                   SongModel songModel = Provider.of<SongModel>(context, listen: false);
@@ -89,18 +97,32 @@ class SongItem extends StatelessWidget{
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text( 
-                            song.title ?? '', 
+                            choral != null ? '${choral.voice} · ${choral.songTitle}' : song.title ?? '', 
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                           ), 
                           SizedBox(height: 3.0,),
-                          Text( 
-                            song.author ?? '', 
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context)),
-                          )
+                          Row(children: [
+                            if (choral != null) ...[const ChoralBadge(), const SizedBox(width: 6)],
+                            Flexible(
+                              child: Text(
+                                song.author ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context)),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            SongRatingStars(song: song),
+                          ]),
+                          if (subtitle != null)
+                            Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: AppPalette.mutedOf(context)),
+                            ),
                         ],
                       ),
                     ),  
@@ -110,6 +132,7 @@ class SongItem extends StatelessWidget{
           ),
                  
           IconButton(
+            tooltip: favoriteModel.isCollect(song) ? 'Quitar de favoritas' : 'Agregar a favoritas',
             onPressed: () => favoriteModel.collect(song),
             icon: song.url == null
                   ? Icon(
@@ -139,6 +162,7 @@ class SongItem extends StatelessWidget{
             )
           else if(!Platform.isIOS)
             IconButton(
+              tooltip: downloadModel.isDownload(song) ? 'Descargada' : 'Descargar',
               onPressed: () async{
                 await downloadWithFeedback(context, downloadModel, song);
               }, 

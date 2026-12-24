@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Mensaje del día: reprograma la notificación diaria tras reiniciar el teléfono.
+         Sin alarmas exactas (inexactAllowWhileIdle): no hace falta SCHEDULE_EXACT_ALARM. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     
     <application
         android:name="${applicationName}"
@@ -39,12 +42,30 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
                 <category  android:name="android.intent.category.LEANBACK_LAUNCHER"/>
             </intent-filter>
+            <!-- Los enlaces los gestiona app_links; sin esto Flutter usaría la
+                 ruta del enlace (/s/<id>) como ruta inicial del Navigator. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+            <!-- Deep share: https://acaplayer.info/s/<id> (verificado con
+                 /.well-known/assetlinks.json en el dominio) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="acaplayer.info" android:pathPrefix="/s/" />
+            </intent-filter>
+            <!-- Respaldo: acaplayer://s/<id> -->
             <intent-filter>
-              <action android:name="FLUTTER_NOTIFICATION_CLICK" />
-              <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>            
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="acaplayer" android:host="s" />
+            </intent-filter>
         </activity>
-        <!-- just_audio_background / audio_service -->
+        <!-- Android Auto: la app se ofrece como reproductor de medios. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!-- audio_service: sesión multimedia, notificación y árbol para Android Auto -->
         <service android:name="com.ryanheise.audioservice.AudioService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="true">
@@ -63,6 +84,16 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- flutter_local_notifications: notificación diaria del mensaje del día. -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
     </application>
     <queries>
         <intent>

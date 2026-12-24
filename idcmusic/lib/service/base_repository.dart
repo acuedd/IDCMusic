@@ -1,7 +1,6 @@
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class BaseRepository {
   
@@ -12,17 +11,7 @@ class BaseRepository {
   }) async {
     final conn = Connection();
 
-    SharedPreferences prefsApi = await SharedPreferences.getInstance();
-    final token = prefsApi.getString('token_user');
-    final userid = prefsApi.getString("userloged");
-
     final params = <String, dynamic>{};
-    if(token != null && token.isNotEmpty){
-      params["t"] = token;
-    }
-    if(userid != null && userid.toString().isNotEmpty){
-      params["allowhidden"] = userid;
-    }
     if(nameAuthor != null && nameAuthor.toString().isNotEmpty){
       params["nameAuthor"] = nameAuthor;
     }
@@ -63,17 +52,8 @@ class BaseRepository {
     String? nameAuthor, String? randomSort, String? limitTo, String? limitFrom,
   }) async {
     final conn = Connection();
-    SharedPreferences prefsApi = await SharedPreferences.getInstance();
-    final token = prefsApi.getString("token_user");
-    final userid = prefsApi.getString("userloged");
 
     final params = <String, dynamic>{};
-    if(token != null && token.isNotEmpty){
-      params["t"] = token;
-    }
-    if(userid != null && userid.toString().isNotEmpty){
-      params["allowhidden"] = userid;
-    }    
     if(nameAuthor != null && nameAuthor.toString().isNotEmpty){
       params["nameCollection"] = nameAuthor;
     }
@@ -95,17 +75,8 @@ class BaseRepository {
     String? randomSort, String? limitTo, String? limitFrom,
   }) async {
     final conn = Connection();
-    SharedPreferences prefsApi = await SharedPreferences.getInstance();
-    final token = prefsApi.getString("token_user");
-    final userid = prefsApi.getString("userloged");
 
     final params = <String, dynamic>{};
-    if(token != null && token.isNotEmpty){
-      params["t"] = token;
-    }
-    if(userid != null && userid.toString().isNotEmpty){
-      params["allowhidden"] = userid;
-    }
 
     if(nameAuthor != null && nameAuthor.toString().isNotEmpty){
       params["nameAuthor"] = nameAuthor;
@@ -133,30 +104,6 @@ class BaseRepository {
     return _asMap(await conn.connect("collections", params));
   }  
 
-  static Future<Map<dynamic, dynamic>> fetchChangelog() async{
-    final conn = Connection();
-    final response = await conn.fetchData(Url.changelog);
-    return {"valido": 1, "data": response};
-  }
-
-  static Future<Map<dynamic, dynamic>> registerUser({
-    String? username, String? email, String? firstname, String? lastname, String? phone, String? token,
-  }) async {
-  
-    final conn = Connection();
-
-    final params = <String, dynamic>{};
-    params["username"] = username;
-    params["email"] = email;
-    params["firstname"] = firstname;
-    params["lastname"] = lastname;    
-    if (phone != null) params["iPhone"] = phone;
-    if (token != null) params["activation_token"] = token;
-    params["passwd"] = token;
-
-    return _asMap(await conn.connect("registerUser", params));
-  }
-
   static Future<Map<dynamic, dynamic>> getLastVersionApp(String os, String appname, {String? version}) async {
     final conn = Connection();
     final params = <String, dynamic>{};
@@ -169,43 +116,11 @@ class BaseRepository {
     return _asMap(await conn.connect("versionApp", params));
   }
 
-  static Future<Map<dynamic, dynamic>> login({
-    String? username, String? password, String? appversion, String? appname, String? os, String? deviceId,
-  }) async {
-    final conn = Connection();
-    final params = <String, dynamic>{};
-    params["username"] = username;
-    params["password"] = password;
-    params["appversion"] = appversion;
-    params["appname"] = appname;
-    params["OS"] = os;
-    params["dispositivo_id"] = deviceId;
-
-    return _asMap(await conn.connect("login", params));
-  }
-
-  static Future<Map<dynamic, dynamic>> loginWidthUid({
-    String? userid, String? appversion, String? appname, String? os, String? deviceId,
-  }) async {
-    final conn = Connection();
-    final params = <String, dynamic>{};
-    params["userid"] = userid;
-    params["appversion"] = appversion;
-    params["appname"] = appname;
-    params["OS"] = os;
-    params["dispositivo_id"] = deviceId;
-
-    return _asMap(await conn.connect("login_uid", params));
-  }
-
   static Future<Map<dynamic, dynamic>> checkUpDateFavoriteList({
-    String? date, String? time, String? token,
+    String? date, String? time,
   }) async {
     final conn = Connection();
     final params = <String, dynamic>{};
-    if(token != null && token.isNotEmpty){
-      params["t"] = token;
-    }
     params["dateToCheck"] = date;
     params["timeToCheck"] = time;  
 
@@ -216,7 +131,7 @@ class BaseRepository {
   /// Pendiente de backend: todavía no existe la operación para guardar la
   /// lista de favoritas, así que solo se arma el cuerpo y se devuelve vacío.
   static Future<Map<dynamic, dynamic>> saveFavoriteList({
-    String? token, List<Song> songs = const [],
+    List<Song> songs = const [],
   }) async {
     final data = songs.map((s) => s.toJson()).toList();
     debugPrint('saveFavoriteList: ${data.length} canciones (sin operación en el backend)');
@@ -224,13 +139,10 @@ class BaseRepository {
   }
 
   static Future<Map<dynamic, dynamic>> fetchAnnotations({
-    String? idResource, String? token,
+    String? idResource,
   }) async {
     final conn = Connection();
     final params = <String, dynamic>{};
-    if(token != null && token.isNotEmpty){
-      params["t"] = token;      
-    }
     params["id-resource"] = idResource;
 
     return _asMap(await conn.connect("getAnnotations", params));

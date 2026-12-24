@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/view_state_list_model.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -58,14 +59,38 @@ class DownloadListModel extends ViewStateListModel<Song> {
 class DownloadModel with ChangeNotifier {
   /// [connectivityProbe] dice si hay wifi/ethernet ahora; por defecto
   /// consulta `connectivity_plus`. Los tests inyectan uno propio.
-  DownloadModel({Future<bool> Function()? connectivityProbe})
-      : _connectivityProbe = connectivityProbe ?? _onWifiOrEthernet {
+  ///
+  /// [lyrics]: si se da, al terminar cada descarga se guarda también la letra
+  /// para verla sin conexión, y se borra al quitar la descarga.
+  DownloadModel({Future<bool> Function()? connectivityProbe, LyricsRepository? lyrics})
+      : _connectivityProbe = connectivityProbe ?? _onWifiOrEthernet,
+        _lyrics = lyrics {
     _directoryPath = StorageManager.sharedPreferences.getString(kDirectoryPath) ??
         StorageManager.documentsDirectory.path;
     _wifiOnly = StorageManager.sharedPreferences.getBool(kDownloadWifiOnly) ?? true;
   }
 
   final Future<bool> Function() _connectivityProbe;
+  final LyricsRepository? _lyrics;
+
+  /// Letras pidiéndose en segundo plano tras una descarga.
+  final Set<Future<void>> _lyricsTasks = {};
+
+  /// Espera a que terminen las letras pedidas en segundo plano (tests).
+  @visibleForTesting
+  Future<void> lyricsSettled() => Future.wait(List.of(_lyricsTasks));
+
+  /// Guarda la letra sin esperar: no debe frenar ni hacer fallar la descarga.
+  void _prefetchLyrics(String songId) {
+    final lyrics = _lyrics;
+    if (lyrics == null) return;
+    late final Future<void> task;
+    task = lyrics.prefetch(songId).whenComplete(() => _lyricsTasks.remove(task));
+    _lyricsTasks.add(task);
+  }
+
+  /// Borra todas las letras guardadas (al borrar todas las descargas).
+  Future<void> clearLyrics() async => _lyrics?.cache.clear();
 
   /// Solo descargar con wifi (o ethernet). Activado por defecto para no
   /// gastar datos móviles.
@@ -155,9 +180,12 @@ class DownloadModel with ChangeNotifier {
           notifyListeners();
         });
       }
-      if (await file.exists() && !isDownload(s)) {
-        _downloadSong.add(s);
-        await saveData();
+      if (await file.exists()) {
+        if (!isDownload(s)) {
+          _downloadSong.add(s);
+          await saveData();
+        }
+        _prefetchLyrics(key);
       }
     } catch (e) {
       debugPrint('DownloadModel: fallo al descargar $key: $e');
@@ -243,6 +271,7 @@ class DownloadModel with ChangeNotifier {
     for (final s in songs) {
       final file = File(_fileFor(s));
       if (await file.exists()) await file.delete();
+      await _lyrics?.cache.remove('${s.songid}');
     }
     _downloadSong.removeWhere((d) => ids.contains('${d.songid}'));
     await saveData();
@@ -269,6 +298,7 @@ class DownloadModel with ChangeNotifier {
   Future<void> removeFile(Song s) async {
     final file = File(_fileFor(s));
     if (await file.exists()) await file.delete();
+    await _lyrics?.cache.remove('${s.songid}');
     _downloadSong.removeWhere((d) => '${d.songid}' == '${s.songid}');
     await saveData();
     notifyListeners();

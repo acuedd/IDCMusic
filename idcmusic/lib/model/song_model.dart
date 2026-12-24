@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/equalizer_model.dart';
+import 'package:church_of_christ/model/radio.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/provider/view_state_refresh_list_model.dart';
@@ -68,7 +71,33 @@ class SongModel with ChangeNotifier {
     _subs.add(this.engine.snapshots.listen(_onSnapshot));
     _subs.add(this.engine.errors.listen(_onEngineFailed));
     final saved = _prefs?.getDouble(kPlaybackSpeed);
-    if (saved != null && speeds.contains(saved)) _speed = saved;
+    if (saved != null && saved >= minSpeed && saved <= maxSpeed) _speed = _roundSpeed(saved);
+    _crossfadeSeconds = _prefs?.getInt(kCrossfadeSeconds) ?? 0;
+    if (!crossfadeOptions.contains(_crossfadeSeconds)) _crossfadeSeconds = 0;
+    if (_crossfadeSeconds > 0) _guard(() => this.engine.setCrossfade(_crossfadeSeconds));
+    final eq = this.engine.equalizer;
+    if (eq != null) equalizer = EqualizerModel(eq, _prefs);
+  }
+
+  /// Ecualizador (solo Android); null si el motor no lo ofrece.
+  EqualizerModel? equalizer;
+
+  // ---- fundido entre canciones --------------------------------------------
+
+  static const String kCrossfadeSeconds = 'kCrossfadeSeconds';
+
+  /// Opciones del ajuste "Fundido entre canciones" (0 = apagado).
+  static const List<int> crossfadeOptions = [0, 2, 4, 6];
+
+  int _crossfadeSeconds = 0;
+  int get crossfadeSeconds => _crossfadeSeconds;
+
+  Future<void> setCrossfade(int seconds) async {
+    if (!crossfadeOptions.contains(seconds) || seconds == _crossfadeSeconds) return;
+    _crossfadeSeconds = seconds;
+    _prefs?.setInt(kCrossfadeSeconds, seconds);
+    notifyListeners();
+    await _guard(() => engine.setCrossfade(seconds));
   }
 
   // ---- auriculares ---------------------------------------------------------
@@ -149,10 +178,14 @@ class SongModel with ChangeNotifier {
       final items = await StorageManager.readList(kLastQueue);
       final songs = items.map(Song.fromJsonMap).toList();
       if (songs.isEmpty || hasSongs || _disposed) return;
+      // Una sesión de práctica coral no se retoma en el reproductor normal.
+      if (songs.any((s) => s.isChoralPractice)) return;
       final index = (prefs.getInt(kLastQueueIndex) ?? 0).clamp(0, songs.length - 1);
       final ms = prefs.getInt(kLastQueuePosition) ?? 0;
       setQueue(songs, localPathOf: localPathOf);
       _currentSongIndex = index;
+      // No es una elección del usuario: `_restoredPending` ya protege el índice.
+      _pendingIndex = null;
       _pendingSeek = ms > 0 ? Duration(milliseconds: ms) : null;
       _position = _pendingSeek ?? Duration.zero;
       final durMs = prefs.getInt(kLastQueueDuration) ?? 0;
@@ -167,14 +200,25 @@ class SongModel with ChangeNotifier {
 
   // ---- velocidad ----------------------------------------------------------
 
-  /// Velocidades que ofrece el reproductor.
-  static const List<double> speeds = [0.75, 1.0, 1.25, 1.5];
+  /// Rango y paso de la velocidad de reproducción.
+  static const double minSpeed = 0.5;
+  static const double maxSpeed = 2.0;
+  static const double speedStep = 0.05;
+
+  /// Accesos rápidos de la hoja de velocidad.
+  static const List<double> speedPresets = [0.75, 1.0, 1.25, 1.5];
+
+  static double _roundSpeed(double v) => (v.clamp(minSpeed, maxSpeed) * 100).round() / 100;
 
   double _speed = 1.0;
   double get speed => _speed;
 
-  Future<void> setSpeed(double speed) async {
-    if (!speeds.contains(speed) || speed == _speed) return;
+  /// Acepta cualquier valor del rango [minSpeed]–[maxSpeed] (se recorta y se
+  /// redondea a dos decimales).
+  Future<void> setSpeed(double value) async {
+    if (value.isNaN) return;
+    final speed = _roundSpeed(value);
+    if (speed == _speed) return;
     _speed = speed;
     _prefs?.setDouble(kPlaybackSpeed, speed);
     notifyListeners();
@@ -189,6 +233,111 @@ class SongModel with ChangeNotifier {
   /// del estado: quien los escuche puede mostrar un snackbar.
   final _notices = StreamController<String>.broadcast();
   Stream<String> get notices => _notices.stream;
+
+  /// Avisa cada vez que una canción empieza de verdad a sonar: al abrir una
+  /// cola o al pasar a otra pista. Pausar y reanudar, o volver al inicio de la
+  /// misma pista, no cuentan. Lo usa el historial de escucha.
+  final _songStarted = StreamController<Song>.broadcast();
+  Stream<Song> get songStarted => _songStarted.stream;
+
+  // ---- tiempo escuchado ---------------------------------------------------
+
+  /// Cuánto sonó de verdad cada canción (sin pausas ni saltos con la barra);
+  /// se emite al pasar a otra o al terminar la cola.
+  final _songListened = StreamController<(Song, Duration)>.broadcast();
+  Stream<(Song, Duration)> get songListened => _songListened.stream;
+  Song? _listenSong;
+  Duration _listenAcc = Duration.zero;
+  Duration? _listenLast;
+
+  void _flushListened() {
+    final song = _listenSong;
+    if (song != null && _listenAcc >= const Duration(seconds: 1) && !_songListened.isClosed) {
+      _songListened.add((song, _listenAcc));
+    }
+    _listenSong = null;
+    _listenAcc = Duration.zero;
+    _listenLast = null;
+  }
+
+  void _trackListened(Duration position) {
+    final song = _listenSong;
+    if (song == null || _currentSongIndex >= _songs.length) return;
+    if (_idOf(_songs[_currentSongIndex]) != _idOf(song)) return;
+    final last = _listenLast;
+    if (last != null) {
+      final d = position - last;
+      // Más de 5 s de golpe es un salto con la barra, no escucha.
+      if (d > Duration.zero && d < const Duration(seconds: 5)) _listenAcc += d;
+    }
+    _listenLast = position;
+  }
+
+  // ---- radio --------------------------------------------------------------
+
+  static const String kRadioEnabled = 'kRadioEnabled';
+
+  /// "Seguir con canciones parecidas al terminar la cola" (apagado por defecto).
+  bool get radioEnabled => _prefs?.getBool(kRadioEnabled) ?? false;
+
+  void setRadioEnabled(bool value) {
+    _prefs?.setBool(kRadioEnabled, value);
+    notifyListeners();
+  }
+
+  /// Quién propone las canciones de la radio (main.dart lo conecta con el
+  /// catálogo y el historial). Recibe la última pista y lo que hay que evitar.
+  RadioPick Function(Song last, Set<String> exclude)? radioSource;
+
+  /// Solo para tests: fuerza la radio sin leer preferencias.
+  @visibleForTesting
+  bool? radioOverride;
+
+  /// Ya sonó en esta sesión de la app (la radio no lo repite).
+  final Set<String> _sessionPlayed = {};
+  bool _radioFilling = false;
+  bool _radioNoticeShown = false;
+
+  // ---- modo práctica coral -----------------------------------------------
+
+  /// Activo mientras el modo práctica coral tiene la cola: al terminar la
+  /// pista no hay radio, ni salto automático tras un fallo, ni «siguiente».
+  bool _practiceLock = false;
+  bool get practiceLock => _practiceLock;
+  set practiceLock(bool value) {
+    if (_practiceLock == value) return;
+    _practiceLock = value;
+    notifyListeners();
+  }
+
+  Future<void> _fillRadio() async {
+    final source = radioSource;
+    if (_practiceLock || _radioFilling || !(radioOverride ?? radioEnabled) || source == null || _songs.isEmpty) return;
+    _radioFilling = true;
+    try {
+      final last = _songs[_currentSongIndex.clamp(0, _songs.length - 1)];
+      final pick = source(last, {..._sessionPlayed, ..._songs.map(_idOf)});
+      if (pick.songs.isEmpty) return;
+      final start = _songs.length;
+      _songs.addAll(pick.songs);
+      _saveQueue();
+      notifyListeners();
+      for (var i = 0; i < pick.songs.length; i++) {
+        final song = pick.songs[i];
+        await _guard(() => engine.insertAt(start + i, song, localPathOf: _localPathOf));
+      }
+      if (!_radioNoticeShown) {
+        _radioNoticeShown = true;
+        _notices.add('Radio: ${pick.reason}');
+      }
+      await playAt(start);
+    } finally {
+      _radioFilling = false;
+    }
+  }
+
+  /// Apertura y pista que ya se anunciaron en [songStarted].
+  String? _startedKey;
 
   // ---- estado del motor ---------------------------------------------------
 
@@ -244,6 +393,12 @@ class SongModel with ChangeNotifier {
   bool get hasSongs => _songs.isNotEmpty;
 
   int _currentSongIndex = 0;
+
+  /// Pista que el usuario eligió y que todavía no se ha abierto en el motor.
+  /// Mientras exista, las instantáneas del motor (que siguen describiendo la
+  /// pista anterior) no pueden pisar el índice: si lo hicieran, `open()`
+  /// volvería a reproducir la canción que ya sonaba.
+  int? _pendingIndex;
   int get currentSongIndex => _currentSongIndex;
   int get songNumber => _currentSongIndex + 1;
   Song get currentSong => _songs[_currentSongIndex];
@@ -266,7 +421,7 @@ class SongModel with ChangeNotifier {
   /// Hay una pista siguiente reproducible (o cualquier otra con aleatorio /
   /// repetir todo).
   bool get canGoNext {
-    if (!hasSongs) return false;
+    if (!hasSongs || practiceLock) return false;
     if (_isShuffle || _repeat == RepeatMode.all) return _hasOtherPlayable;
     return _playableIndices.any((i) => i > _currentSongIndex);
   }
@@ -282,6 +437,7 @@ class SongModel with ChangeNotifier {
 
   void setCurrentIndex(int index) {
     _currentSongIndex = index;
+    _pendingIndex = index;
     _saveIndex();
     notifyListeners();
   }
@@ -296,7 +452,11 @@ class SongModel with ChangeNotifier {
   /// Fija la cola sin abrirla. Si es la misma cola, se conservan las pistas
   /// marcadas como fallidas; si cambia, se olvidan.
   void setQueue(List<Song> songs, {LocalPathResolver? localPathOf}) {
-    if (!_sameQueue(_songs, songs)) _failedIds.clear();
+    if (!_sameQueue(_songs, songs)) {
+      _failedIds.clear();
+      // El motor aún tiene la cola anterior: su índice ya no describe esta.
+      _pendingIndex = _currentSongIndex;
+    }
     _songs = List.of(songs);
     _localPathOf = localPathOf ?? _localPathOf;
     if (_currentSongIndex >= _songs.length) _currentSongIndex = 0;
@@ -307,9 +467,56 @@ class SongModel with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Añade al final de la cola. Si la cola ya suena, el motor también las
+  /// recibe para que "siguiente" llegue a ellas sin recargar nada.
   void addSongs(List<Song> songs, BuildContext context) {
+    if (songs.isEmpty) return;
+    final downloads = Provider.of<DownloadModel>(context, listen: false);
+    _localPathOf ??= downloads.localPathFor;
+    if (_songs.isEmpty) {
+      setQueue(songs, localPathOf: downloads.localPathFor);
+      return;
+    }
+    final start = _songs.length;
     _songs.addAll(songs);
     _saveQueue();
+    notifyListeners();
+    if (_restoredPending) return; // el motor aún no tiene la cola
+    for (var i = 0; i < songs.length; i++) {
+      final at = start + i;
+      final song = songs[i];
+      _guard(() => engine.insertAt(at, song, localPathOf: _localPathOf));
+    }
+  }
+
+  /// Inserta [song] en [index] (p. ej. "reproducir a continuación" o deshacer
+  /// un borrado de la cola). La pista actual sigue sonando.
+  Future<void> insertInQueue(int index, Song song) async {
+    final at = index.clamp(0, _songs.length);
+    if (_songs.isEmpty) {
+      setQueue([song]);
+      return;
+    }
+    _songs.insert(at, song);
+    if (at <= _currentSongIndex) _currentSongIndex++;
+    _saveQueue();
+    _saveIndex();
+    notifyListeners();
+    if (_restoredPending) return; // el motor aún no tiene la cola
+    await _guard(() => engine.insertAt(at, song, localPathOf: _localPathOf));
+  }
+
+  /// Detiene la reproducción y vacía la cola (gesto de cerrar el mini
+  /// reproductor). La sesión guardada también se olvida.
+  Future<void> dismissQueue() async {
+    await stop();
+    _songs = [];
+    _currentSongIndex = 0;
+    _failedIds.clear();
+    _restoredPending = false;
+    _pendingSeek = null;
+    _saveQueue();
+    _saveIndex();
     notifyListeners();
   }
 
@@ -461,13 +668,14 @@ class SongModel with ChangeNotifier {
     });
   }
 
-  Future<void> _openAt(int index) async {
+  Future<void> _openAt(int index, {Duration? position, bool autoplay = true}) async {
     if (_songs.isEmpty) return;
     _generation++;
     final gen = _generation;
     _currentSongIndex = index.clamp(0, _songs.length - 1);
+    _pendingIndex = _currentSongIndex;
     // Primera apertura de una sesión restaurada: retoma donde se quedó.
-    final initial = _restoredPending ? _pendingSeek : null;
+    final initial = position ?? (_restoredPending ? _pendingSeek : null);
     _restoredPending = false;
     _pendingSeek = null;
     _saveIndex();
@@ -482,12 +690,21 @@ class SongModel with ChangeNotifier {
       await engine.setQueue(_songs,
           startIndex: _currentSongIndex, localPathOf: _localPathOf, initialPosition: initial);
       if (gen != _generation) return; // llegó otra apertura mientras tanto
+      _pendingIndex = null; // desde aquí el motor ya describe esta pista
       if (_speed != 1.0) await _guard(() => engine.setSpeed(_speed));
       if (gen != _generation) return;
+      if (!autoplay) {
+        // Cargada y en pausa (p. ej. cambiar de voz en el modo práctica).
+        _cancelLoadTimer();
+        _isBuffering = false;
+        notifyListeners();
+        return;
+      }
       _startPlayback();
     } catch (_) {
       // El motor ya emitió el error por su stream; aquí solo garantizamos
       // que el estado no quede "cargando".
+      if (gen == _generation) _pendingIndex = null;
       if (gen == _generation && _isBuffering && !_handlingFailure) {
         _onEngineFailed('no se pudo cargar');
       }
@@ -496,11 +713,14 @@ class SongModel with ChangeNotifier {
 
   /// Abre la cola en [startIndex] (o el índice actual) y reproduce. Si el
   /// usuario pide explícitamente una pista que había fallado, se reintenta.
-  Future<void> open({int? startIndex}) async {
+  ///
+  /// Con [position] la pista arranca en ese punto; con `autoplay: false`
+  /// queda cargada y en pausa.
+  Future<void> open({int? startIndex, Duration? position, bool autoplay = true}) async {
     if (_songs.isEmpty) return;
-    final index = (startIndex ?? _currentSongIndex).clamp(0, _songs.length - 1);
+    final index = (startIndex ?? _pendingIndex ?? _currentSongIndex).clamp(0, _songs.length - 1);
     _failedIds.remove(_idOf(_songs[index]));
-    await _openAt(index);
+    await _openAt(index, position: position, autoplay: autoplay);
   }
 
   Future<void> retry() => open();
@@ -509,7 +729,8 @@ class SongModel with ChangeNotifier {
     // Con una sesión restaurada sin abrir, el motor está vacío: lo que mande
     // no describe la cola que se muestra.
     if (_songs.isEmpty || _restoredPending) return;
-    final index = s.currentIndex ?? _currentSongIndex;
+    // Con una elección pendiente, el índice del motor es el de la pista vieja.
+    final index = _pendingIndex != null ? _currentSongIndex : (s.currentIndex ?? _currentSongIndex);
     final stillLoading = s.isBuffering && s.position == Duration.zero;
     if (stillLoading) {
       _armLoadTimer(index);
@@ -538,9 +759,29 @@ class SongModel with ChangeNotifier {
     _repeat = s.repeat;
     // Si la pista avanza, el error anterior ya no aplica.
     if (s.isPlaying && s.position > Duration.zero) _error = null;
+    _trackListened(_position);
     if (indexChanged) _saveIndex();
     _savePosition(force: indexChanged || stopped);
+    if (s.isPlaying && _currentSongIndex < _songs.length) {
+      // Por canción y no por índice: reordenar la cola mueve el índice de la
+      // que suena sin que empiece de nuevo.
+      final song = _songs[_currentSongIndex];
+      final key = '$_generation:${_idOf(song)}';
+      if (key != _startedKey) {
+        _flushListened();
+        _startedKey = key;
+        _listenSong = song;
+        _listenLast = s.position;
+        _sessionPlayed.add(_idOf(song));
+        _songStarted.add(song);
+      }
+    }
     if (changed || crossed3s) notifyListeners();
+    if (s.completed) {
+      _flushListened();
+      // La cola terminó de verdad (con repetir, el motor no completa).
+      if (_repeat == RepeatMode.off) _fillRadio();
+    }
   }
 
   Future<void> _onEngineFailed(String message) async {
@@ -558,7 +799,7 @@ class SongModel with ChangeNotifier {
       return;
     }
     _failedIds.add(_idOf(cur));
-    final next = _nextPlayable(_currentSongIndex);
+    final next = _practiceLock ? null : _nextPlayable(_currentSongIndex);
     final title = (cur.title ?? '').isEmpty ? 'esta pista' : cur.title!;
 
     _isPlaying = false;
@@ -615,6 +856,22 @@ class SongModel with ChangeNotifier {
     _savePosition(force: true);
   }
 
+  /// Paso de los botones de retroceder/avanzar.
+  static const Duration skipStep = Duration(seconds: 10);
+
+  /// Retrocede [skipStep] sin bajar de 0.
+  Future<void> skipBack() => seek(_clampPosition(_position - skipStep));
+
+  /// Avanza [skipStep] sin pasar de la duración de la pista.
+  Future<void> skipForward() => seek(_clampPosition(_position + skipStep));
+
+  Duration _clampPosition(Duration p) {
+    if (p < Duration.zero) return Duration.zero;
+    final d = _duration;
+    if (d != null && p > d) return d;
+    return p;
+  }
+
   Future<void> seek(Duration position) async {
     if (_restoredPending) {
       // Aún no hay nada cargado: se recuerda para la primera apertura.
@@ -650,9 +907,11 @@ class SongModel with ChangeNotifier {
       return;
     }
     _currentSongIndex = index;
+    _pendingIndex = index;
     notifyListeners();
     await _guard(() async {
       await engine.seekToIndex(index);
+      _pendingIndex = null;
       _startPlayback();
     });
   }
@@ -661,7 +920,7 @@ class SongModel with ChangeNotifier {
   void playNowIndex() => playAt(_currentSongIndex);
 
   Future<void> next() async {
-    if (!canGoNext) return;
+    if (_practiceLock || !canGoNext) return;
     if (_restoredPending) {
       final n = _nextPlayable(_currentSongIndex);
       if (n != null) return playAt(n);
@@ -742,12 +1001,15 @@ class SongModel with ChangeNotifier {
 
   @override
   void dispose() {
+    equalizer?.dispose();
     _savePosition(force: true);
     _disposed = true;
     _cancelLoadTimer();
     _sleepTicker?.cancel();
     sleepRemaining.dispose();
     _notices.close();
+    _songStarted.close();
+    _songListened.close();
     for (final s in _subs) {
       s.cancel();
     }
@@ -771,6 +1033,13 @@ class Song {
 
   // ignore: non_constant_identifier_names
   dynamic name_collection;
+
+  /// Id del álbum en el catálogo (`id_collection`); null en cachés viejas.
+  dynamic idCollection;
+
+  /// Clasificación Vox Estudio guardada (`choral` en la caché); null si la
+  /// pista viene de una caché vieja o del API y hay que leer el título.
+  bool? choralHint;
   dynamic sourcetype;
   List<Tag> tags;
 
@@ -787,6 +1056,8 @@ class Song {
     this.annotation1,
     this.annotation2,
     this.name_collection,
+    this.idCollection,
+    this.choralHint,
     this.sourcetype,
     this.tags = const [],
   });
@@ -804,6 +1075,8 @@ class Song {
         annotation1 = map["has_annotation1"]?.toString(),
         annotation2 = map["has_annotation2"]?.toString(),
         name_collection = map["name_collection"],
+        idCollection = map["id_collection"],
+        choralHint = map["choral"] is bool ? map["choral"] as bool : null,
         sourcetype = map["sourcetype"],
         tags = (map["tags"] is List)
             ? (map["tags"] as List).whereType<Map>().map(Tag.fromJson).toList()
@@ -822,6 +1095,8 @@ class Song {
         'has_annotation1': annotation1,
         'has_annotation2': annotation2,
         'name_collection': name_collection,
+        'id_collection': idCollection,
+        'choral': isChoralPractice,
         'sourcetype': sourcetype,
       };
 

@@ -6,6 +6,8 @@ import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
+import 'package:church_of_christ/model/playlists_model.dart';
+import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:share_plus/share_plus.dart';
 import "dart:math";
 import 'dart:io';
@@ -79,12 +81,34 @@ class Utils {
     return "https://idcrom.homelandplanet.com/var/configuration/theme/geniusAdminLTE/images/9792b824b81b23c8aa886df403278593c31ff90741e71e3403a38e42b56a3704.png";
   }
 
+  /// Comparte la canción con su enlace directo; quien tenga la app la abre
+  /// en el reproductor y quien no, llega a la tienda desde la web.
   static Future<void> share(Song s) async {
-    String finalUrl = (Platform.isIOS)?Url.appStore: Url.playStore;
+    final store = (Platform.isIOS) ? Url.appStore : Url.playStore;
+    final link = DeepLinks.shareUri(s);
+    final text = link == null
+        ? 'Escucha *${s.title}* de ${s.author} en ${Url.appName}\n$store'
+        : 'Escucha *${s.title}* de ${s.author} en ${Url.appName}\n$link\n\n¿No tienes la app? $store';
 
-    await SharePlus.instance.share(ShareParams(
-        subject: 'Acaplayer',
-        text: 'Escucha hoy *${s.title}* de ${s.author} solo en ${Url.appName}\n$finalUrl'));
+    await SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
+  }
+
+  /// Comparte un texto ya armado (p. ej. el mensaje del día con su canción).
+  static Future<void> shareText(String text) =>
+      SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
+
+  /// Comparte una lista con su enlace; quien tenga la app la importa con un
+  /// toque. Devuelve false si la lista no se puede compartir por enlace
+  /// (vacía o con más de [DeepLinks.maxPlaylistIds] canciones).
+  static Future<bool> sharePlaylist(Playlist p) async {
+    final link = DeepLinks.playlistShareUri(p);
+    if (link == null) return false;
+    final store = (Platform.isIOS) ? Url.appStore : Url.playStore;
+    final n = p.songs.length;
+    final text = 'Escucha mi lista *${p.name}* ($n ${n == 1 ? 'canción' : 'canciones'}) '
+        'en ${Url.appName}\n$link\n\n¿No tienes la app? $store';
+    await SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
+    return true;
   }
 
   static List shuffle(List items) {
@@ -271,6 +295,8 @@ List<Song>  convertResponseToListSong(dynamic data){
                   
       mySong["sourcetype"] = data[i]["sourcetype"];
       mySong["name_collection"] = data[i]["name_collection"];
+      mySong["id_collection"] = data[i]["id_collection"];
+      mySong["choral"] = data[i]["choral"];
       mySong["ext"] = data[i]["ext"];
       mySong["tags"] = data[i]["tags"];
       mySong["enabledownload"] = data[i]["specialaccess"];
@@ -757,10 +783,6 @@ List<Song>  convertResponseToListSong(dynamic data){
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData sync_icon = IconData(59098,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
-  static const IconData login = IconData(58967,
-      fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
-  static const IconData logout = IconData(58970,
-      fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData reload1 = IconData(58902,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData message1 = IconData(59051,
@@ -790,8 +812,6 @@ List<Song>  convertResponseToListSong(dynamic data){
   static const IconData warning = IconData(59799,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData table = IconData(59800,
-      fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
-  static const IconData profile = IconData(59801,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");
   static const IconData dashboard = IconData(59802,
       fontFamily: "AntDesign", fontPackage: "flutter_vector_icons");

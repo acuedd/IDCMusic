@@ -37,7 +37,8 @@ class CoverArt extends StatelessWidget {
 
   /// Iniciales de hasta dos palabras ("Himnos Vol. 1" → "HV").
   static String initials(String text) {
-    final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final words =
+        text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return '♪';
     final letters = words.take(2).map((w) => w[0].toUpperCase()).join();
     return letters;
@@ -50,7 +51,9 @@ class CoverArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = circle ? BorderRadius.circular(size / 2) : BorderRadius.circular(radius);
+    final shape = circle
+        ? BorderRadius.circular(size / 2)
+        : BorderRadius.circular(radius);
     final url = imageUrl ?? '';
     Widget child;
     if (url.isNotEmpty) {
@@ -61,7 +64,10 @@ class CoverArt extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+          gradient: LinearGradient(
+              colors: colors,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight),
         ),
         alignment: Alignment.center,
         child: Text(
@@ -75,6 +81,14 @@ class CoverArt extends StatelessWidget {
         ),
       );
     }
-    return ClipRRect(borderRadius: shape, child: SizedBox(width: size, height: size, child: child));
+    return Semantics(
+      image: true,
+      label: 'Portada de $label',
+      child: ExcludeSemantics(
+        child: ClipRRect(
+            borderRadius: shape,
+            child: SizedBox(width: size, height: size, child: child)),
+      ),
+    );
   }
 }

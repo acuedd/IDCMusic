@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:church_of_christ/model/artist_model.dart';
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 
@@ -26,17 +27,41 @@ class ArtistStats {
 /// Catálogo completo en memoria y todo lo que la UI deriva de él, sin pedir
 /// nada más al backend: novedades, artistas con conteos, temas, "descubre hoy".
 class Catalog {
+  /// Álbumes navegables: sin los que solo traen pistas Vox Estudio.
   final List<Collection> collections;
   final List<Author> authors;
+
+  /// Canciones normales: lo que se navega, busca, mezcla y usa la radio.
+  /// Las pistas Vox Estudio quedan fuera (ver [choralSongs]).
   final List<Song> songs;
+
+  /// Pistas Vox Estudio: solo se llega a ellas por «Práctica coral».
+  final List<Song> choralSongs;
+
+  /// Todo el catálogo, para buscar por id (enlaces, listas compartidas).
+  final List<Song> allSongs;
 
   /// Nombre del autor de las canciones sin `fullname`.
   static const unknownArtist = 'Sin autor';
 
   Catalog({List<Collection>? collections, List<Author>? authors, List<Song>? songs})
-      : collections = collections ?? const [],
+      : allSongs = songs ?? const [],
         authors = authors ?? const [],
-        songs = songs ?? const [];
+        songs = (songs ?? const <Song>[]).where((s) => !s.isChoralPractice).toList(),
+        choralSongs = (songs ?? const <Song>[]).where((s) => s.isChoralPractice).toList(),
+        collections = _navigable(collections ?? const [], songs ?? const []);
+
+  /// Quita los álbumes con pistas y todas corales (los «… - Vox estudio»).
+  static List<Collection> _navigable(List<Collection> collections, List<Song> songs) {
+    final normal = <String>{}, choral = <String>{};
+    for (final s in songs) {
+      (s.isChoralPractice ? choral : normal).add(_key(s.name_collection));
+    }
+    return collections.where((c) {
+      final k = _key(c.name_collection);
+      return normal.contains(k) || !choral.contains(k);
+    }).toList();
+  }
 
   static Catalog get empty => Catalog();
 
