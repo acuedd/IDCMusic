@@ -57,7 +57,13 @@ class CoverArt extends StatelessWidget {
     final url = imageUrl ?? '';
     Widget child;
     if (url.isNotEmpty) {
-      child = Utils.image(url, width: size, height: size, fit: BoxFit.cover);
+      final px = (size * MediaQuery.devicePixelRatioOf(context)).round();
+      child = Utils.image(url,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          cacheWidth: px,
+          cacheHeight: px);
     } else {
       final colors = colorsFor(seed, label);
       child = Container(

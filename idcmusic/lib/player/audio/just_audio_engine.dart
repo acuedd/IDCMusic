@@ -212,8 +212,15 @@ class JustAudioEngine implements AudioEngine {
   @override
   Stream<String> get errors => _errors.stream;
 
+  /// Una sola instancia para todos: quien se suscribe tarde recibe al momento
+  /// la última instantánea en vez de empezar sin datos.
   @override
-  Stream<EngineSnapshot> get snapshots => Rx.combineLatest6<PlayerState, int?, Duration,
+  late final Stream<EngineSnapshot> snapshots = share(_buildSnapshots());
+
+  /// Comparte [source] entre varios oyentes y repite el último valor a los nuevos.
+  static Stream<EngineSnapshot> share(Stream<EngineSnapshot> source) => source.shareValue();
+
+  Stream<EngineSnapshot> _buildSnapshots() => Rx.combineLatest6<PlayerState, int?, Duration,
           Duration?, Duration, SequenceState?, EngineSnapshot>(
         _player.playerStateStream,
         _player.currentIndexStream,

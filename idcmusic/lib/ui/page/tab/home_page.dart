@@ -146,7 +146,8 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final songModel = context.watch<SongModel>();
+    // Solo interesa si hay cola: el mini reproductor ya escucha el resto.
+    final hasSongs = context.select<SongModel, bool>((m) => m.hasSongs);
     final home = context.watch<HomeModel>();
 
     return Scaffold(
@@ -159,7 +160,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
           ]),
         ),
       ),
-      bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
+      bottomNavigationBar: hasSongs ? BottomAppBar(child: PlayerWidget(context.read<SongModel>())) : null,
     );
   }
 
