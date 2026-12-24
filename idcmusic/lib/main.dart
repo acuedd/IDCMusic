@@ -212,6 +212,7 @@ class _MyAppState extends State<MyApp> {
           return RefreshConfiguration(
             hideFooterWhenNotFull: true,
             child: MaterialApp(
+              title: 'Acaplayer',
               navigatorKey: navigatorKey,
               scaffoldMessengerKey: _messengerKey,
               debugShowCheckedModeBanner: false,

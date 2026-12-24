@@ -1,6 +1,10 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [3.8.1] - 23 de diciembre de 2026
+* Reproductor renovado: la portada llena la pantalla y sobre ella van el título, el botón de favorita, la barra de progreso y los controles. Debajo asoma el borde de la tarjeta de letra (o la de notas) para que se vea que hay más al bajar; arrastrar la portada hacia arriba baja hasta ahí y hacia abajo cierra el reproductor. Deslizar a los lados cambia de canción y el doble toque marca favorita, como antes.
+* El nombre visible de la app es «Acaplayer» también en la lista de apps recientes de Android.
+
 ## [3.8.0] - 23 de diciembre de 2026
 * «Mis notas» a la vista en el reproductor: un icono de notas en la fila de acciones (junto a compartir) y una tarjeta debajo de los controles, encima de la letra, que sin notas invita a crearlas y con notas muestra las estrellas, el tono, la voz y el apunte. Una pista «Letra y notas ⌄» indica que se puede bajar y lleva hasta ahí.
 * Guía de novedades: al abrir la app tras actualizar, un recorrido explica cada función nueva y los pasos para llegar a ella (con «Abrir ahora» donde aplica). Se puede volver a ver en General › Acerca de › «Guía de novedades».

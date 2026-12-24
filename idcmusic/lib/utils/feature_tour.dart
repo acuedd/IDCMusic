@@ -55,7 +55,7 @@ const List<TourStop> kFeatureTour = [
         'Las estrellas se ven en las listas y todo entra en el respaldo.',
     steps: [
       'Abre una canción en el reproductor y toca el icono de notas, el último de la fila junto a compartir.',
-      'O baja un poco: debajo de los controles está la tarjeta «Mis notas», encima de la letra.',
+      'O arrastra la portada hacia arriba: debajo de los controles están las tarjetas de letra y «Mis notas».',
       'O mantén pulsada una canción en cualquier lista y elige «Mis notas».',
       'Elige las estrellas, escribe el tono y marca Soprano, Contralto, Tenor o Bajo.',
       'Se guarda al cerrar la hoja.',

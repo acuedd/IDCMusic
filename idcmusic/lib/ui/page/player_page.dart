@@ -5,6 +5,7 @@ import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
@@ -14,7 +15,6 @@ import 'package:church_of_christ/ui/page/equalizer_page.dart';
 import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
 import 'package:church_of_christ/ui/widgets/speed_sheet.dart';
 import 'package:church_of_christ/ui/widgets/song_list_carrousel.dart';
-import 'package:church_of_christ/utils/anims/player_anim.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/haptics.dart';
@@ -34,84 +34,82 @@ class PlayPage extends StatefulWidget {
   State<PlayPage> createState() => _PlayPageState();
 }
 
+/// Reproductor inmersivo: la portada llena la pantalla y, sobre un degradado
+/// en la parte baja, van el título, la barra de progreso y los controles.
+/// Debajo asoma el borde de la primera tarjeta (letra o notas) para que se
+/// vea que hay más al bajar.
 class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
-  /// Desplazamiento del reproductor: debajo de los controles hay más (notas y
-  /// letra), y una pista «Letra y notas» lo señala hasta que el usuario baja.
+  /// Alto de tarjeta que asoma bajo la portada.
+  static const double _peek = 84;
+
+  /// La portada nunca se encoge por debajo de esto: en pantallas bajas el
+  /// bloque de controles necesita sitio.
+  static const double _minHero = 560;
+
   final _scroll = ScrollController();
-  final _belowKey = GlobalKey();
-  bool _scrolled = false;
-
-  void _onScroll() {
-    final down = _scroll.offset > 40;
-    if (down != _scrolled) setState(() => _scrolled = down);
-  }
-
-  void _scrollToBelow() {
-    final ctx = _belowKey.currentContext;
-    if (ctx == null) return;
-    Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 350), curve: Curves.easeOut, alignment: 0.05);
-  }
-
-  late final AnimationController controllerPlayer;
-  late final Animation<double> animationPlayer;
-  final _commonTween = Tween<double>(begin: 0.0, end: 1.0);
   Future<Map<dynamic, dynamic>>? _annotations;
   String? _annotationsFor;
 
-  // Arrastrar hacia abajo desde la cabecera o la portada cierra el reproductor:
-  // la pantalla sigue al dedo y, si no se suelta lo bastante lejos, vuelve.
+  // Arrastrar hacia abajo desde la portada cierra el reproductor: la pantalla
+  // sigue al dedo y, si no se suelta lo bastante lejos, vuelve. Arrastrar
+  // hacia arriba desplaza hasta las tarjetas.
   static const double _closeDistance = 120;
   static const double _closeVelocity = 700;
   static const double _swipeVelocity = 250;
   double _dragY = 0;
   late final AnimationController _settle;
+  Tween<double> _settleTween = Tween<double>(begin: 0, end: 0);
   bool _heart = false;
   Timer? _heartTimer;
 
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(_onScroll);
     _settle = AnimationController(vsync: this, duration: const Duration(milliseconds: 220))
       ..addListener(() => setState(() => _dragY = _settleTween.evaluate(_settle)));
-    controllerPlayer =
-        AnimationController(duration: const Duration(milliseconds: 15000), vsync: this);
-    animationPlayer = CurvedAnimation(parent: controllerPlayer, curve: Curves.linear);
-    animationPlayer.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        controllerPlayer.repeat();
-      } else if (status == AnimationStatus.dismissed) {
-        controllerPlayer.forward();
-      }
-    });
   }
-
-  Tween<double> _settleTween = Tween<double>(begin: 0, end: 0);
 
   @override
   void dispose() {
     _heartTimer?.cancel();
-    _scroll.removeListener(_onScroll);
     _scroll.dispose();
     _settle.dispose();
-    controllerPlayer.dispose();
     super.dispose();
   }
 
+  bool get _atTop => !_scroll.hasClients || _scroll.offset <= 0;
+
   void _onDragUpdate(DragUpdateDetails d) {
     if (_settle.isAnimating) _settle.stop();
-    setState(() => _dragY = (_dragY + d.delta.dy).clamp(0.0, double.infinity));
+    final dy = d.delta.dy;
+    if (_dragY > 0 || (dy > 0 && _atTop)) {
+      setState(() => _dragY = (_dragY + dy).clamp(0.0, double.infinity));
+      return;
+    }
+    if (_scroll.hasClients) {
+      final max = _scroll.position.maxScrollExtent;
+      _scroll.jumpTo((_scroll.offset - dy).clamp(0.0, max));
+    }
   }
 
   void _onDragEnd(DragEndDetails d) {
     final vy = d.velocity.pixelsPerSecond.dy;
-    if (_dragY > _closeDistance || vy > _closeVelocity) {
-      Haptics.light();
-      Navigator.of(context).maybePop();
+    if (_dragY > 0) {
+      if (_dragY > _closeDistance || vy > _closeVelocity) {
+        Haptics.light();
+        Navigator.of(context).maybePop();
+        return;
+      }
+      _settleTween = Tween<double>(begin: _dragY, end: 0);
+      _settle.forward(from: 0);
       return;
     }
-    _settleTween = Tween<double>(begin: _dragY, end: 0);
-    _settle.forward(from: 0);
+    if (!_scroll.hasClients) return;
+    // Un impulso decide hacia dónde asentarse: arriba del todo o en las tarjetas.
+    final max = _scroll.position.maxScrollExtent;
+    final target = vy < -_swipeVelocity || (vy.abs() <= _swipeVelocity && _scroll.offset > _peek) ? max : 0.0;
+    _scroll.animateTo(target.clamp(0.0, max),
+        duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
   }
 
   /// Deslizar sobre la portada: izquierda = siguiente, derecha = anterior.
@@ -160,6 +158,16 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
     }
   }
 
+  /// Tema oscuro para lo que va sobre la portada, con el acento elegido por
+  /// el usuario; sin `ThemeModel` (tests) basta el oscuro por defecto.
+  ThemeData _overlayTheme(BuildContext context) {
+    try {
+      return context.read<ThemeModel>().themeData(platformDarkMode: true);
+    } on ProviderNotFoundException {
+      return ThemeData.dark(useMaterial3: Theme.of(context).useMaterial3);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final songModel = Provider.of<SongModel>(context);
@@ -176,131 +184,308 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
         ),
       );
     }
-    controllerPlayer.stop(canceled: false);
-    final accent = Theme.of(context).colorScheme.secondary;
 
-    // Ajuste de espacios según la altura de pantalla.
-    final screenHeight = MediaQuery.of(context).size.height;
-    double screenAspectRatio = 0;
-    if (screenHeight > 800) {
-      screenAspectRatio = 0.03;
-    } else if (screenHeight >= 600) {
-      screenAspectRatio = 0.02;
-    } else {
-      screenAspectRatio = 0.01;
-    }
-
-    final muted = AppPalette.mutedOf(context);
+    final media = MediaQuery.of(context);
+    final heroHeight = (media.size.height - _peek).clamp(_minHero, double.infinity).toDouble();
     final isFav = favouriteModel.isCollect(song);
+
     return Transform.translate(
       offset: Offset(0, _dragY),
       child: Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
+        body: SingleChildScrollView(
           controller: _scroll,
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: <Widget>[
+              // Solo el arrastre vertical va aquí: un reconocedor de doble toque
+              // sobre los botones retrasaría cada pulsación 300 ms.
               GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onVerticalDragUpdate: _onDragUpdate,
                 onVerticalDragEnd: _onDragEnd,
-                onHorizontalDragEnd: (d) => _onCoverSwipe(songModel, d),
-                onDoubleTap: () => _onCoverDoubleTap(favouriteModel, song),
-                child: Column(children: [
-                  AppBarCarrousel(title: "", iconBottom: true, trailing: const _PlayerMenu()),
-                  SizedBox(height: screenHeight * screenAspectRatio),
-                  Stack(alignment: Alignment.center, children: [
-                    RotatePlayer(animation: _commonTween.animate(controllerPlayer)),
-                    IgnorePointer(
-                      child: AnimatedOpacity(
-                        opacity: _heart ? 1 : 0,
-                        duration: const Duration(milliseconds: 180),
-                        child: AnimatedScale(
-                          scale: _heart ? 1 : 0.6,
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutBack,
-                          child: Icon(isFav ? Icons.favorite : Icons.heart_broken,
-                              size: 96, color: Colors.white.withAlpha(230), shadows: const [Shadow(blurRadius: 24, color: Colors.black54)]),
+                child: SizedBox(
+                  height: heroHeight,
+                  child: Theme(
+                    data: _overlayTheme(context),
+                    child: Builder(
+                      builder: (context) => _Hero(
+                        song: song,
+                        heart: _heart,
+                        isFav: isFav,
+                        topPadding: media.padding.top,
+                        onSwipe: (d) => _onCoverSwipe(songModel, d),
+                        onDoubleTap: () => _onCoverDoubleTap(favouriteModel, song),
+                        child: _Overlay(
+                          song: song,
+                          songModel: songModel,
+                          downloadModel: downloadModel,
+                          favouriteModel: favouriteModel,
+                          nowPlay: widget.nowPlay,
                         ),
                       ),
                     ),
-                  ]),
-                ]),
-              ),
-              SizedBox(height: screenHeight * screenAspectRatio),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: <Widget>[
-                  Theme(
-                    data: Theme.of(context).copyWith(canvasColor: Colors.transparent),
-                    child: const ModalTrigger(),
                   ),
-                  IconButton(
-                    tooltip: isFav ? 'Quitar de favoritas' : 'Agregar a favoritas',
-                    onPressed: () {
-                      Haptics.light();
-                      favouriteModel.collect(song);
-                    },
-                    icon: isFav
-                        ? Icon(Icons.favorite, size: 25.0, color: accent)
-                        : Icon(Icons.favorite_border, size: 25.0, color: muted),
-                  ),
-                  if (LocalSongsModel.isLocal(song))
-                    IconButton(
-                      tooltip: 'Archivo local',
-                      onPressed: null,
-                      icon: Icon(Icons.sd_storage_outlined, size: 25.0, color: muted),
-                    )
-                  else if (!Platform.isIOS)
-                    IconButton(
-                      tooltip: downloadModel.isDownload(song) ? 'Descargada' : 'Descargar',
-                      onPressed: () => downloadWithFeedback(context, downloadModel, song),
-                      icon: downloadModel.isDownloading(song)
-                          ? const SizedBox(
-                              width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : downloadModel.isDownload(song)
-                              ? Icon(Icons.cloud_done, size: 25.0, color: AppPalette.successOf(context))
-                              : Icon(Icons.cloud_download, size: 25.0, color: muted),
-                    ),
-                  IconButton(
-                    tooltip: 'Agregar a lista',
-                    onPressed: () => AddToPlaylistSheet.show(context, song),
-                    icon: Icon(Icons.playlist_add, size: 25.0, color: muted),
-                  ),
-                  IconButton(
-                    tooltip: 'Compartir',
-                    onPressed: () => Utils.share(song),
-                    icon: Icon(Icons.share_rounded, size: 25.0, color: muted),
-                  ),
-                  _NotesAction(song: song),
-                ],
-              ),
-              SizedBox(height: screenHeight * 0.02),
-              Text(song.author ?? '', style: TextStyle(color: muted, fontSize: 15.0)),
-              SizedBox(height: screenHeight * 0.01),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: MarqueeWidget(
-                  direction: Axis.horizontal,
-                  child: Text(song.title ?? '', style: GetTextStyle.L(context)),
                 ),
               ),
-              Text('${song.name_collection ?? ''}', style: GetTextStyle.M(context)),
-              Player(
-                songData: songModel,
-                downloadData: downloadModel,
-                nowPlay: widget.nowPlay,
+              // Lo que asoma bajo la portada: letra (si la hay) y notas.
+              Padding(
+                padding: EdgeInsets.only(top: 8, bottom: media.padding.bottom + 16),
+                child: Column(children: [
+                  LyricsCard(song: song, future: _annotationsOf(song)),
+                  SongNotesCard(song: song),
+                ]),
               ),
-              _ScrollHint(visible: !_scrolled, onTap: _scrollToBelow),
-              KeyedSubtree(key: _belowKey, child: SongNotesCard(song: song)),
-              LyricsCard(song: song, future: _annotationsOf(song)),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Portada a sangre con degradados (arriba para la cabecera, abajo para el
+/// bloque de controles) y el corazón fugaz del doble toque.
+class _Hero extends StatelessWidget {
+  final Song song;
+  final bool heart;
+  final bool isFav;
+  final double topPadding;
+  final GestureDragEndCallback onSwipe;
+  final VoidCallback onDoubleTap;
+  final Widget child;
+  const _Hero({
+    required this.song,
+    required this.heart,
+    required this.isFav,
+    required this.topPadding,
+    required this.onSwipe,
+    required this.onDoubleTap,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Gestos de la portada (deslizar = cambiar de canción, doble toque =
+        // favorita): solo en la imagen, no sobre los controles.
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragEnd: onSwipe,
+          onDoubleTap: onDoubleTap,
+          child: Semantics(
+            image: true,
+            label: 'Portada de ${song.title ?? 'la canción'}',
+            hint: 'Desliza para cambiar de canción, toca dos veces para favorita, arrastra hacia abajo para cerrar',
+            child: ExcludeSemantics(
+              child: Hero(
+                tag: 'now-playing-cover',
+                child: Utils.image(song.pic, fit: BoxFit.cover, width: double.infinity, height: double.infinity),
+              ),
+            ),
+          ),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xB3000000), Color(0x00000000), Color(0x66000000), Color(0xF017151A), AppPalette.bg],
+              stops: [0.0, 0.22, 0.40, 0.70, 1.0],
+            ),
+          ),
+        ),
+        Center(
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: heart ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: AnimatedScale(
+                scale: heart ? 1 : 0.6,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutBack,
+                child: Icon(isFav ? Icons.favorite : Icons.heart_broken,
+                    size: 96, color: Colors.white.withAlpha(230), shadows: const [Shadow(blurRadius: 24, color: Colors.black54)]),
+              ),
+            ),
+          ),
+        ),
+        Padding(padding: EdgeInsets.only(top: topPadding), child: child),
+      ],
+    );
+  }
+}
+
+/// Lo que va sobre la portada: cabecera, y abajo título, favorita, progreso,
+/// controles y acciones.
+class _Overlay extends StatelessWidget {
+  final Song song;
+  final SongModel songModel;
+  final DownloadModel downloadModel;
+  final FavoriteModel favouriteModel;
+  final bool nowPlay;
+  const _Overlay({
+    required this.song,
+    required this.songModel,
+    required this.downloadModel,
+    required this.favouriteModel,
+    required this.nowPlay,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isFav = favouriteModel.isCollect(song);
+    final accent = Theme.of(context).colorScheme.secondary;
+    final album = '${song.name_collection ?? ''}'.trim();
+    return Column(
+      children: [
+        _TopBar(label: album.isEmpty ? 'Reproduciendo' : album),
+        const Spacer(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 16, 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    MarqueeWidget(
+                      direction: Axis.horizontal,
+                      child: Text(song.title ?? '',
+                          style: const TextStyle(
+                              fontSize: 24, fontWeight: FontWeight.w800, fontFamily: 'Lato', color: Colors.white, height: 1.15)),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      song.author ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, color: Colors.white.withAlpha(190), fontFamily: 'Lato'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              _FavoriteButton(
+                isFav: isFav,
+                accent: accent,
+                onTap: () {
+                  Haptics.light();
+                  favouriteModel.collect(song);
+                },
+              ),
+            ],
+          ),
+        ),
+        Player(songData: songModel, downloadData: downloadModel, nowPlay: nowPlay, compact: true),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: <Widget>[
+              Theme(
+                data: Theme.of(context).copyWith(canvasColor: Colors.transparent),
+                child: const ModalTrigger(),
+              ),
+              if (LocalSongsModel.isLocal(song))
+                IconButton(
+                  tooltip: 'Archivo local',
+                  onPressed: null,
+                  icon: Icon(Icons.sd_storage_outlined, size: 25.0, color: AppPalette.mutedOf(context)),
+                )
+              else if (!Platform.isIOS)
+                IconButton(
+                  tooltip: downloadModel.isDownload(song) ? 'Descargada' : 'Descargar',
+                  onPressed: () => downloadWithFeedback(context, downloadModel, song),
+                  icon: downloadModel.isDownloading(song)
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : downloadModel.isDownload(song)
+                          ? Icon(Icons.cloud_done, size: 25.0, color: AppPalette.successOf(context))
+                          : Icon(Icons.cloud_download_outlined, size: 25.0, color: AppPalette.mutedOf(context)),
+                ),
+              IconButton(
+                tooltip: 'Agregar a lista',
+                onPressed: () => AddToPlaylistSheet.show(context, song),
+                icon: Icon(Icons.playlist_add, size: 25.0, color: AppPalette.mutedOf(context)),
+              ),
+              IconButton(
+                tooltip: 'Compartir',
+                onPressed: () => Utils.share(song),
+                icon: Icon(Icons.share_rounded, size: 25.0, color: AppPalette.mutedOf(context)),
+              ),
+              _NotesAction(song: song),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Cabecera sobre la portada: cerrar, nombre del álbum y menú.
+class _TopBar extends StatelessWidget {
+  final String label;
+  const _TopBar({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Cerrar',
+            iconSize: 34,
+            color: Colors.white,
+            icon: const Icon(Icons.keyboard_arrow_down_rounded),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          Expanded(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: Colors.white.withAlpha(215)),
+            ),
+          ),
+          const _PlayerMenu(onImage: true),
+        ],
+      ),
+    );
+  }
+}
+
+/// Botón grande de favorita junto al título: relleno con el acento cuando ya
+/// lo es, solo contorno cuando no.
+class _FavoriteButton extends StatelessWidget {
+  final bool isFav;
+  final Color accent;
+  final VoidCallback onTap;
+  const _FavoriteButton({required this.isFav, required this.accent, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: isFav ? 'Quitar de favoritas' : 'Agregar a favoritas',
+      child: Tooltip(
+        message: isFav ? 'Quitar de favoritas' : 'Agregar a favoritas',
+        child: Material(
+          color: isFav ? accent : Colors.white.withAlpha(36),
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(isFav ? Icons.favorite : Icons.favorite_border, size: 24, color: Colors.white),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -322,23 +507,27 @@ class ModalTrigger extends StatelessWidget {
 /// Controles de la barra superior del reproductor: temporizador (reloj) y
 /// menú "⋮" con la velocidad y el ecualizador.
 class _PlayerMenu extends StatelessWidget {
-  const _PlayerMenu();
+  /// Sobre la portada los iconos van en blanco; en la pantalla vacía, en gris.
+  final bool onImage;
+  const _PlayerMenu({this.onImage = false});
 
   @override
   Widget build(BuildContext context) {
-    return const Row(mainAxisSize: MainAxisSize.min, children: [_SleepTimerButton(), _SpeedMenu()]);
+    final color = onImage ? Colors.white : AppPalette.mutedOf(context);
+    return Row(mainAxisSize: MainAxisSize.min, children: [_SleepTimerButton(color: color), _SpeedMenu(color: color)]);
   }
 }
 
 /// Botón de reloj: abre la hoja del temporizador; mientras corre muestra el
 /// tiempo restante en el color de acento.
 class _SleepTimerButton extends StatelessWidget {
-  const _SleepTimerButton();
+  final Color color;
+  const _SleepTimerButton({required this.color});
 
   @override
   Widget build(BuildContext context) {
     final songModel = context.read<SongModel>();
-    final muted = AppPalette.mutedOf(context);
+    final muted = color;
     final accent = AppPalette.accentOnOf(context);
     return ValueListenableBuilder<Duration?>(
       valueListenable: songModel.sleepRemaining,
@@ -368,7 +557,8 @@ class _SleepTimerButton extends StatelessWidget {
 
 /// Menú "⋮": velocidad de reproducción y ecualizador.
 class _SpeedMenu extends StatelessWidget {
-  const _SpeedMenu();
+  final Color color;
+  const _SpeedMenu({required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -376,7 +566,7 @@ class _SpeedMenu extends StatelessWidget {
     final muted = AppPalette.mutedOf(context);
     return PopupMenuButton<String>(
       tooltip: 'Más opciones',
-      icon: Icon(Icons.more_vert, color: muted),
+      icon: Icon(Icons.more_vert, color: color),
       onSelected: (v) {
         if (v == 'speed') SpeedSheet.show(context);
         if (v == 'eq') EqualizerPage.open(context);
@@ -423,34 +613,6 @@ class _NotesAction extends StatelessWidget {
         smallSize: 7,
         backgroundColor: accent,
         child: Icon(Icons.edit_note_rounded, size: 27.0, color: has ? accent : muted),
-      ),
-    );
-  }
-}
-
-/// Pista de que debajo de los controles hay más: «Letra y notas ⌄». Se oculta
-/// al bajar y, al tocarla, baja hasta la tarjeta de notas.
-class _ScrollHint extends StatelessWidget {
-  final bool visible;
-  final VoidCallback onTap;
-  const _ScrollHint({required this.visible, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = AppPalette.mutedOf(context);
-    return AnimatedOpacity(
-      opacity: visible ? 1 : 0,
-      duration: const Duration(milliseconds: 200),
-      child: IgnorePointer(
-        ignoring: !visible,
-        child: Center(
-          child: TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: muted, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6)),
-            onPressed: onTap,
-            icon: const Text('Letra y notas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
-            label: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
-          ),
-        ),
       ),
     );
   }
