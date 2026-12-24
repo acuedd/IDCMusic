@@ -101,4 +101,16 @@ void main() {
     expect(find.widgetWithText(ChoiceChip, 'A–Z'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, 'Por artista'), findsOneWidget);
   });
+
+  testWidgets('Álbumes con texto a 1.3× no desborda las tarjetas', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final collections = List.generate(
+        12, (i) => Collection(id: i, name_collection: 'Álbum $i', release_date: '2020-01-01', fullname: 'Coro'));
+    final songs =
+        List.generate(12, (i) => Song(songid: i, title: 'Canción $i', author: 'Coro', name_collection: 'Álbum $i'));
+    await show(tester, AlbumsTab(catalog: Catalog(collections: collections, songs: songs)));
+    expect(find.byType(CoverArt), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }

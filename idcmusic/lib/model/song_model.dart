@@ -404,6 +404,10 @@ class SongModel with ChangeNotifier {
   List<Song> _songs = [];
   LocalPathResolver? _localPathOf;
 
+  /// Se llama cuando falla una pista que se abría desde una descarga (p. ej.
+  /// el archivo se borró fuera de la app), para que las descargas se revisen.
+  void Function()? onLocalSourceFailed;
+
   List<Song> get songs => _songs;
   int get length => _songs.length;
   bool get hasSongs => _songs.isNotEmpty;
@@ -851,6 +855,7 @@ class SongModel with ChangeNotifier {
       return;
     }
     _failedIds.add(_idOf(cur));
+    if (_localPathOf?.call(cur) != null) onLocalSourceFailed?.call();
     final next = _practiceLock ? null : _nextPlayable(_currentSongIndex);
     final title = (cur.title ?? '').isEmpty ? 'esta pista' : cur.title!;
 

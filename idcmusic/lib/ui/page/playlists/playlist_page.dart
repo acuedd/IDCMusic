@@ -125,7 +125,10 @@ class PlaylistPage extends StatelessWidget {
               : SizedBox(
                   height: 140,
                   width: 140,
-                  child: Utils.image(playlist.coverImage, fit: BoxFit.cover)),
+                  child: Utils.image(playlist.coverImage,
+                      fit: BoxFit.cover,
+                      cacheWidth: (140 * MediaQuery.devicePixelRatioOf(context)).round(),
+                      cacheHeight: (140 * MediaQuery.devicePixelRatioOf(context)).round())),
         ),
       ),
       const SizedBox(height: 12),
@@ -151,7 +154,7 @@ class PlaylistPage extends StatelessWidget {
             OutlinedButton.icon(
               style: style,
               onPressed: () =>
-                  _play(context, List<Song>.from(songs)..shuffle()),
+                  _play(context, SongModel.sampleForShuffle(songs)),
               icon: const Icon(Icons.shuffle),
               label: const Text('Aleatorio'),
             ),
