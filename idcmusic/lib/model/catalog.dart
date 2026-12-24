@@ -58,11 +58,12 @@ class Catalog {
 
   factory Catalog({List<Collection>? collections, List<Author>? authors, List<Song>? songs}) {
     final all = songs ?? const <Song>[];
+    _cleanNames(collections, authors);
     final normal = <Song>[], choral = <Song>[];
     final byKey = <String, List<Song>>{};
     final normalKeys = <String>{}, choralKeys = <String>{};
     for (final s in all) {
-      final k = _key(s.name_collection);
+      final k = _key(cleanName(s.name_collection?.toString()));
       if (s.isChoralPractice) {
         choral.add(s);
         choralKeys.add(k);
@@ -90,6 +91,20 @@ class Catalog {
       songsByKey: {for (final e in byKey.entries) e.key: List.unmodifiable(e.value)},
       collectionKey: collectionKey,
     );
+  }
+
+  /// Deja limpios, en el sitio, los nombres que vienen de la API: así la UI
+  /// muestra los mismos objetos que se indexan y las búsquedas por identidad
+  /// siguen funcionando.
+  static void _cleanNames(List<Collection>? collections, List<Author>? authors) {
+    for (final c in collections ?? const <Collection>[]) {
+      c.name_collection = cleanName(c.name_collection);
+      c.fullname = cleanName(c.fullname);
+    }
+    for (final a in authors ?? const <Author>[]) {
+      final name = a.fullname;
+      if (name is String) a.fullname = cleanName(name);
+    }
   }
 
   Catalog._({
@@ -126,7 +141,7 @@ class Catalog {
   static String normalize(String s) => normalizeName(s);
 
   static String artistOf(Song s) {
-    final a = (s.author ?? '').trim();
+    final a = cleanName(s.author) ?? '';
     return a.isEmpty ? unknownArtist : a;
   }
 
@@ -226,13 +241,20 @@ class Catalog {
 
   Map<String, ArtistStats> _buildArtists() {
     final byKey = <String, List<Song>>{};
-    final names = <String, String>{};
+    // Por clave, cuántas canciones usan cada forma del nombre; el mapa guarda
+    // el orden de aparición, así un empate lo gana la primera vista.
+    final variants = <String, Map<String, int>>{};
     for (final s in songs) {
       final name = artistOf(s);
       final k = _key(name);
       byKey.putIfAbsent(k, () => []).add(s);
-      names.putIfAbsent(k, () => name);
+      final count = variants.putIfAbsent(k, () => {});
+      count[name] = (count[name] ?? 0) + 1;
     }
+    final names = <String, String>{
+      for (final e in variants.entries)
+        e.key: e.value.entries.reduce((best, v) => v.value > best.value ? v : best).key,
+    };
     for (final a in authors) {
       final name = '${a.fullname ?? ''}'.trim();
       if (name.isEmpty) continue;
