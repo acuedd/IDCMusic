@@ -165,7 +165,7 @@ class JustAudioEngine implements AudioEngine {
     _fadePos = position;
     final duration = _player.duration;
     if (inFadeOutZone(position, duration, _fadeSeconds)) _wasFadingOut = true;
-    if (_fadingIn && position.inSeconds >= _fadeSeconds) _fadingIn = false;
+    if (_fadingIn && position >= fadeInFor(_fadeSeconds)) _fadingIn = false;
     _fadeLevel = fadeVolumeFor(position, duration, _fadeSeconds, fadingIn: _fadingIn);
     _applyVolume();
   }
