@@ -26,6 +26,10 @@ class ArtistStats {
 
 /// Catálogo completo en memoria y todo lo que la UI deriva de él, sin pedir
 /// nada más al backend: novedades, artistas con conteos, temas, "descubre hoy".
+///
+/// No cambia tras construirse, así que lo derivado se calcula una vez, al
+/// pedirlo, y se devuelve siempre la misma lista (no modificable: quien quiera
+/// reordenarla debe copiarla).
 class Catalog {
   /// Álbumes navegables: sin los que solo traen pistas Vox Estudio.
   final List<Collection> collections;
@@ -44,24 +48,59 @@ class Catalog {
   /// Nombre del autor de las canciones sin `fullname`.
   static const unknownArtist = 'Sin autor';
 
-  Catalog({List<Collection>? collections, List<Author>? authors, List<Song>? songs})
-      : allSongs = songs ?? const [],
-        authors = authors ?? const [],
-        songs = (songs ?? const <Song>[]).where((s) => !s.isChoralPractice).toList(),
-        choralSongs = (songs ?? const <Song>[]).where((s) => s.isChoralPractice).toList(),
-        collections = _navigable(collections ?? const [], songs ?? const []);
+  /// Canciones normales por nombre de colección normalizado; las que no tienen
+  /// colección no se indexan.
+  final Map<String, List<Song>> _songsByKey;
 
-  /// Quita los álbumes con pistas y todas corales (los «… - Vox estudio»).
-  static List<Collection> _navigable(List<Collection> collections, List<Song> songs) {
-    final normal = <String>{}, choral = <String>{};
-    for (final s in songs) {
-      (s.isChoralPractice ? choral : normal).add(_key(s.name_collection));
+  /// Nombre normalizado de cada una de las [collections].
+  final Map<Collection, String> _collectionKey;
+
+  factory Catalog({List<Collection>? collections, List<Author>? authors, List<Song>? songs}) {
+    final all = songs ?? const <Song>[];
+    final normal = <Song>[], choral = <Song>[];
+    final byKey = <String, List<Song>>{};
+    final normalKeys = <String>{}, choralKeys = <String>{};
+    for (final s in all) {
+      final k = _key(s.name_collection);
+      if (s.isChoralPractice) {
+        choral.add(s);
+        choralKeys.add(k);
+        continue;
+      }
+      normal.add(s);
+      normalKeys.add(k);
+      if (k.isNotEmpty) byKey.putIfAbsent(k, () => []).add(s);
     }
-    return collections.where((c) {
+    // Fuera los álbumes con pistas y todas corales (los «… - Vox estudio»).
+    final navigable = <Collection>[];
+    final collectionKey = Map<Collection, String>.identity();
+    for (final c in collections ?? const <Collection>[]) {
       final k = _key(c.name_collection);
-      return normal.contains(k) || !choral.contains(k);
-    }).toList();
+      if (!normalKeys.contains(k) && choralKeys.contains(k)) continue;
+      navigable.add(c);
+      collectionKey[c] = k;
+    }
+    return Catalog._(
+      allSongs: all,
+      authors: authors ?? const [],
+      songs: normal,
+      choralSongs: choral,
+      collections: navigable,
+      songsByKey: {for (final e in byKey.entries) e.key: List.unmodifiable(e.value)},
+      collectionKey: collectionKey,
+    );
   }
+
+  Catalog._({
+    required this.allSongs,
+    required this.authors,
+    required this.songs,
+    required this.choralSongs,
+    required this.collections,
+    required Map<String, List<Song>> songsByKey,
+    required Map<Collection, String> collectionKey,
+  })  : _songsByKey = songsByKey,
+        _collectionKey = collectionKey;
 
   static Catalog get empty => Catalog();
 
@@ -92,10 +131,10 @@ class Catalog {
   // ---- colecciones --------------------------------------------------------
 
   List<Song> songsOfCollection(Collection c) {
-    final k = _key(c.name_collection);
-    if (k.isEmpty) return const [];
-    return songs.where((s) => _key(s.name_collection) == k).toList();
+    return _songsByKey[_keyOf(c)] ?? const [];
   }
+
+  String _keyOf(Collection c) => _collectionKey[c] ?? _key(c.name_collection);
 
   int? yearOf(Collection c) {
     final d = c.release_date ?? '';
@@ -106,15 +145,12 @@ class Catalog {
   DateTime? dateOf(Collection c) => DateTime.tryParse(c.release_date ?? '');
 
   /// Álbumes con canciones, del más reciente al más antiguo; sin fecha al final.
-  List<Collection> get novedades {
-    final withSongs = collections.where((c) => songsOfCollection(c).isNotEmpty).toList();
-    withSongs.sort(_byDateDesc);
-    return withSongs;
-  }
+  late final List<Collection> novedades =
+      List.unmodifiable(collections.where((c) => songsOfCollection(c).isNotEmpty).toList()..sort(_byDateDesc));
 
   /// Álbumes sin canciones (van al final, atenuados).
-  List<Collection> get emptyCollections =>
-      collections.where((c) => songsOfCollection(c).isEmpty).toList();
+  late final List<Collection> emptyCollections =
+      List.unmodifiable(collections.where((c) => songsOfCollection(c).isEmpty));
 
   int _byDateDesc(Collection a, Collection b) {
     final da = dateOf(a), db = dateOf(b);
@@ -125,9 +161,14 @@ class Catalog {
     return c != 0 ? c : _byName(a, b);
   }
 
-  int _byName(Collection a, Collection b) => _key(a.name_collection).compareTo(_key(b.name_collection));
+  int _byName(Collection a, Collection b) => _keyOf(a).compareTo(_keyOf(b));
 
-  List<Collection> collectionsSorted(CollectionSort sort) {
+  final Map<CollectionSort, List<Collection>> _collectionsSorted = {};
+
+  List<Collection> collectionsSorted(CollectionSort sort) =>
+      _collectionsSorted[sort] ??= List.unmodifiable(_sortCollections(sort));
+
+  List<Collection> _sortCollections(CollectionSort sort) {
     final list = List<Collection>.from(collections);
     switch (sort) {
       case CollectionSort.recent:
@@ -177,12 +218,11 @@ class Catalog {
 
   // ---- artistas -----------------------------------------------------------
 
-  Map<String, ArtistStats>? _artistCache;
-
   /// Artistas derivados de las canciones (por `fullname`), con autores conocidos
   /// enlazados cuando el nombre coincide.
-  Map<String, ArtistStats> get _artists {
-    if (_artistCache != null) return _artistCache!;
+  late final Map<String, ArtistStats> _artists = _buildArtists();
+
+  Map<String, ArtistStats> _buildArtists() {
     final byKey = <String, List<Song>>{};
     final names = <String, String>{};
     for (final s in songs) {
@@ -198,49 +238,62 @@ class Catalog {
       byKey.putIfAbsent(k, () => []);
       names.putIfAbsent(k, () => name);
     }
+    final authorByKey = <String, Author>{};
+    for (final a in authors) {
+      authorByKey.putIfAbsent(_key(a.fullname), () => a);
+    }
+    // Colecciones con canciones: de quién son y qué artistas suenan en ellas.
+    final ownerKey = Map<Collection, String>.identity();
+    final singers = <String, Set<String>>{};
+    for (final c in novedades) {
+      ownerKey[c] = _key(c.fullname);
+      singers.putIfAbsent(_keyOf(c), () => {for (final s in songsOfCollection(c)) _key(artistOf(s))});
+    }
     final result = <String, ArtistStats>{};
     for (final k in byKey.keys) {
-      final name = names[k]!;
-      Author? author;
-      for (final a in authors) {
-        if (_key(a.fullname) == k) {
-          author = a;
-          break;
-        }
-      }
-      final own = collections.where((c) => _key(c.fullname) == k && songsOfCollection(c).isNotEmpty).toList();
-      final ownKeys = own.map((c) => _key(c.name_collection)).toSet();
-      final appears = <Collection>[];
-      for (final c in collections) {
-        if (ownKeys.contains(_key(c.name_collection))) continue;
-        if (songsOfCollection(c).any((s) => _key(artistOf(s)) == k)) appears.add(c);
-      }
-      result[k] = ArtistStats(name: name, author: author, songs: byKey[k]!, albums: own, appearsIn: appears);
+      final own = collections.where((c) => ownerKey[c] == k).toList();
+      final ownKeys = own.map(_keyOf).toSet();
+      final appears = collections
+          .where((c) => !ownKeys.contains(_keyOf(c)) && (singers[_keyOf(c)]?.contains(k) ?? false))
+          .toList();
+      result[k] = ArtistStats(
+        name: names[k]!,
+        author: authorByKey[k],
+        songs: byKey[k]!,
+        albums: own,
+        appearsIn: appears,
+      );
     }
-    return _artistCache = result;
+    return result;
   }
 
-  List<ArtistStats> get artists => _artists.values.toList();
+  late final List<ArtistStats> artists = List.unmodifiable(_artists.values);
 
   /// Artistas con al menos una canción (los autores del backend sin material
   /// no se listan en Biblioteca).
-  List<ArtistStats> get artistsWithSongs => artists.where((a) => a.songs.isNotEmpty).toList();
+  late final List<ArtistStats> artistsWithSongs =
+      List.unmodifiable(artists.where((a) => a.songs.isNotEmpty));
 
   ArtistStats? artistNamed(String name) => _artists[_key(name)];
 
   /// Los [n] artistas con más canciones (sin "Sin autor" si hay otros).
-  List<ArtistStats> topArtists([int n = 8]) {
-    final list = artists.where((a) => a.songs.isNotEmpty).toList()
-      ..sort((a, b) {
-        final c = b.songs.length.compareTo(a.songs.length);
-        return c != 0 ? c : _key(a.name).compareTo(_key(b.name));
-      });
-    final named = list.where((a) => a.name != unknownArtist).toList();
-    return (named.isEmpty ? list : named).take(n).toList();
+  List<ArtistStats> topArtists([int n = 8]) => _topArtists[n] ??= List.unmodifiable(_pickTopArtists(n));
+
+  final Map<int, List<ArtistStats>> _topArtists = {};
+
+  Iterable<ArtistStats> _pickTopArtists(int n) {
+    final list = artistsSorted(ArtistSort.mostSongs);
+    final named = list.where((a) => a.name != unknownArtist);
+    return (named.isEmpty ? list : named).take(n);
   }
 
-  List<ArtistStats> artistsSorted(ArtistSort sort) {
-    final list = artistsWithSongs;
+  final Map<ArtistSort, List<ArtistStats>> _artistsSorted = {};
+
+  List<ArtistStats> artistsSorted(ArtistSort sort) =>
+      _artistsSorted[sort] ??= List.unmodifiable(_sortArtists(sort));
+
+  List<ArtistStats> _sortArtists(ArtistSort sort) {
+    final list = List.of(artistsWithSongs);
     switch (sort) {
       case ArtistSort.alpha:
         list.sort((a, b) {
@@ -268,7 +321,14 @@ class Catalog {
   // ---- temas --------------------------------------------------------------
 
   /// Tags más usados, hasta [n].
-  List<String> themes([int n = 8]) {
+  List<String> themes([int n = 8]) => _themes[n] ??= List.unmodifiable(_rankedThemes.take(n));
+
+  final Map<int, List<String>> _themes = {};
+
+  /// Todos los tags, del más al menos usado.
+  late final List<String> _rankedThemes = _rankThemes();
+
+  List<String> _rankThemes() {
     final count = <String, int>{};
     final names = <String, String>{};
     for (final s in songs) {
@@ -285,7 +345,7 @@ class Catalog {
         final c = count[b]!.compareTo(count[a]!);
         return c != 0 ? c : a.compareTo(b);
       });
-    return keys.take(n).map((k) => names[k]!).toList();
+    return [for (final k in keys) names[k]!];
   }
 
   List<Song> songsWithTag(String tag) {
@@ -312,10 +372,12 @@ class Catalog {
 
   /// [n] canciones elegidas con una mezcla determinista por fecha.
   List<Song> discover({int n = 8, DateTime? day, int salt = 0}) {
-    final list = List<Song>.from(songs);
-    list.shuffle(Random(seedFor(day ?? DateTime.now()) + salt));
-    return list.take(n).toList();
+    final seed = seedFor(day ?? DateTime.now());
+    return _discover['$seed:$n:$salt'] ??=
+        List.unmodifiable((List.of(songs)..shuffle(Random(seed + salt))).take(n));
   }
+
+  final Map<String, List<Song>> _discover = {};
 
   /// Tres mixes diarios (Principiante / Maestro / Leyenda), estables en el día.
   List<List<Song>> dailyMixes({DateTime? day, int size = 25}) =>
