@@ -1,12 +1,13 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## Sin publicar
+## [4.2.0] - 24 de diciembre de 2026
+El widget de inicio estrena marca, portada y una mascota animada que se elige desde Ajustes.
 
 ### Inicio
+* El widget de la pantalla de inicio se rediseñó con la marca de la app: logotipo «AcaPlayer», emblema como marca de agua, portada real del canto en curso o de la canción del día, y notas que se animan mientras suena la música. Los controles de anterior, reproducir/pausar y siguiente se ven siempre sobre un botón naranja; si no hay nada sonando, reproducir arranca la canción del día.
 * Mascota del widget: en Ajustes › Widget de inicio se elige quién acompaña los cantos en la pantalla de inicio (una voz con los audífonos del emblema, el emblema que se enciende con la música, un coro a capela, una al azar por canto, o ninguna), con vista previa animada; el widget anima la mascota mientras suena y la deja fija en pausa, y la portada pasa a una miniatura junto a «Ahora suena».
 * «Agregar a la pantalla de inicio» en el mismo grupo de Ajustes pide a Android anclar el widget sin pasar por el selector del sistema (Android 8 o superior).
-* El widget de la pantalla de inicio se rediseñó con la marca de la app: logotipo «AcaPlayer», emblema como marca de agua, portada real del canto en curso o de la canción del día, y notas que se animan mientras suena la música. Los controles de anterior, reproducir/pausar y siguiente se ven siempre sobre un botón naranja; si no hay nada sonando, reproducir arranca la canción del día.
 
 ### Corregido
 * El widget ya no se veía todo negro o todo blanco: ahora guarda una copia local de la portada para mostrarla sin red.
