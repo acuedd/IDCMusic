@@ -27,10 +27,11 @@ class SongListPage extends StatefulWidget {
     Navigator.of(context).push(SlideLeftRouteBuilder(SongListPage(title: title, songs: songs, subtitle: subtitle)));
   }
 
-  /// Arma la cola en el [SongModel] y abre el reproductor.
+  /// Arma la cola en el [SongModel] y abre el reproductor. Con [shuffle] suena
+  /// una muestra de como mucho [SongModel.maxShuffleQueue] canciones.
   static void play(BuildContext context, List<Song> queue, {int index = 0, bool shuffle = false}) {
     if (queue.isEmpty) return;
-    final list = shuffle ? (List<Song>.from(queue)..shuffle()) : queue;
+    final list = shuffle ? SongModel.sampleForShuffle(queue) : queue;
     final songModel = context.read<SongModel>();
     songModel.setSongs(list, context);
     songModel.setCurrentIndex(shuffle ? 0 : index);

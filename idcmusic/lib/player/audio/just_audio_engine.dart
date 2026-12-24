@@ -74,7 +74,7 @@ class JustAudioEngine implements AudioEngine {
     // un 404 en la siguiente pista de la cola); sin esto el reproductor se
     // queda "sonando" en una pista que nunca va a cargar.
     _errorSub = _player.errorStream.listen((PlayerException e) {
-      _lastStreamError = describe(e);
+      _lastStreamError = describe(e, local: _failedSourceIsLocal(e.index));
       _errors.add(_lastStreamError!);
     });
   }
@@ -185,8 +185,24 @@ class JustAudioEngine implements AudioEngine {
     assert(() { print('audio_session no disponible: $e'); return true; }());
   }
 
-  /// Mensaje corto y entendible a partir del error del motor.
-  static String describe(Object e) {
+  /// ¿La pista [index] de la cola (o la actual) se abría desde un archivo del teléfono?
+  bool _failedSourceIsLocal(int? index) {
+    try {
+      final seq = _player.sequence;
+      final i = index ?? _player.currentIndex;
+      return i != null && i >= 0 && i < seq.length && isLocalSource(seq[i]);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Las descargas se abren con [AudioSource.file], que usa una URI `file://`.
+  static bool isLocalSource(AudioSource? source) =>
+      source is UriAudioSource && source.uri.scheme == 'file';
+
+  /// Mensaje corto y entendible a partir del error del motor. Con [local] el
+  /// error viene de una pista descargada, no del servidor.
+  static String describe(Object e, {bool local = false}) {
     if (e is PlayerInterruptedException) return 'reproducción interrumpida';
     final text = e.toString();
     final http = RegExp(r'Response code:\s*(\d{3})').firstMatch(text);
@@ -198,7 +214,9 @@ class JustAudioEngine implements AudioEngine {
     }
     final t = text.toLowerCase();
     // ExoPlayer no expone el código HTTP en el mensaje: un 404/403 llega como "Source error".
-    if (t.contains('source error')) return 'el archivo no está disponible en el servidor';
+    if (t.contains('source error')) {
+      return local ? 'el archivo descargado ya no está en el teléfono' : 'el archivo no está disponible en el servidor';
+    }
     if (t.contains('unable to resolve host') || t.contains('unknownhost') || t.contains('unreachable')) {
       return 'sin conexión con el servidor';
     }
@@ -212,8 +230,15 @@ class JustAudioEngine implements AudioEngine {
   @override
   Stream<String> get errors => _errors.stream;
 
+  /// Una sola instancia para todos: quien se suscribe tarde recibe al momento
+  /// la última instantánea en vez de empezar sin datos.
   @override
-  Stream<EngineSnapshot> get snapshots => Rx.combineLatest6<PlayerState, int?, Duration,
+  late final Stream<EngineSnapshot> snapshots = share(_buildSnapshots());
+
+  /// Comparte [source] entre varios oyentes y repite el último valor a los nuevos.
+  static Stream<EngineSnapshot> share(Stream<EngineSnapshot> source) => source.shareValue();
+
+  Stream<EngineSnapshot> _buildSnapshots() => Rx.combineLatest6<PlayerState, int?, Duration,
           Duration?, Duration, SequenceState?, EngineSnapshot>(
         _player.playerStateStream,
         _player.currentIndexStream,

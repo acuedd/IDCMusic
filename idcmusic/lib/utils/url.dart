@@ -90,6 +90,10 @@ class Connection {
 
   static const Duration timeout = Duration(seconds: 45);
 
+  /// Registra URL, parámetros y respuesta de cada petición. En release queda
+  /// apagado y ni siquiera se convierte la respuesta a texto.
+  static bool verboseLogs = kDebugMode;
+
   /// Cliente inyectable (en tests, un Dio con adaptador falso).
   final Dio? _client;
   Connection({Dio? dio}) : _client = dio;
@@ -113,8 +117,10 @@ class Connection {
       ...params.map((k, v) => MapEntry(k.toString(), v)),
     };
 
-    debugPrint("URL --> ${Url.getURL()}/webservice.php");
-    debugPrint('---api-params----->$allParams');
+    if (verboseLogs) {
+      debugPrint("URL --> ${Url.getURL()}/webservice.php");
+      debugPrint('---api-params----->$allParams');
+    }
     final Response<dynamic> response;
     if (boolIsJson) {
       response = await _dio().post('${Url.getURL()}/webservice.php',
@@ -123,13 +129,13 @@ class Connection {
     } else {
       response = await _dio().post('${Url.getURL()}/webservice.php', queryParameters: allParams);
     }
-    debugPrint('---api-response----->$response');
+    if (verboseLogs) debugPrint('---api-response----->$response');
     return _decode(response.data);
   }
 
   /// Descarga un recurso (texto) de una URL cualquiera.
   Future<dynamic> fetchData(String url, {Map<String, dynamic>? parameters}) async {
-    debugPrint("URL --> $url");
+    if (verboseLogs) debugPrint("URL --> $url");
     final response = await _dio().get(url, queryParameters: parameters);
     return response.data;
   }

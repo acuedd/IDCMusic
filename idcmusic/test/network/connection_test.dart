@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:church_of_christ/utils/url.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 
 /// Adaptador HTTP falso: captura la petición y responde lo que se le indique.
@@ -61,5 +62,34 @@ void main() {
       () => withAdapter(adapter).connect("songs", {}),
       throwsA(isA<DioException>().having((e) => e.response?.statusCode, 'status', 500)),
     );
+  });
+
+  group('logs de tráfico', () {
+    late List<String> lines;
+
+    setUp(() {
+      lines = [];
+      final previousPrint = debugPrint;
+      final previousVerbose = Connection.verboseLogs;
+      debugPrint = (message, {wrapWidth}) => lines.add(message ?? '');
+      addTearDown(() {
+        debugPrint = previousPrint;
+        Connection.verboseLogs = previousVerbose;
+      });
+    });
+
+    test('TC-005: sin verboseLogs no se registra nada', () async {
+      Connection.verboseLogs = false;
+      final connection = withAdapter(FakeAdapter(jsonEncode({"valido": 1})));
+      await connection.connect('songs', {"idCollection": "9"});
+      await connection.fetchData('https://x/letra.txt');
+      expect(lines, isEmpty);
+    });
+
+    test('TC-006: con verboseLogs se registra la URL', () async {
+      Connection.verboseLogs = true;
+      await withAdapter(FakeAdapter(jsonEncode({"valido": 1}))).connect('songs', {"idCollection": "9"});
+      expect(lines, contains(contains('webservice.php')));
+    });
   });
 }

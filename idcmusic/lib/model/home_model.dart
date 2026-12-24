@@ -4,10 +4,10 @@ import 'package:church_of_christ/model/catalog_cache.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/song_parsing.dart';
 import 'package:church_of_christ/provider/view_state_model.dart';
 import 'package:church_of_christ/provider/view_state_refresh_list_model.dart';
 import 'package:church_of_christ/service/base_repository.dart';
-import 'package:church_of_christ/utils/functions.dart';
 
 /// Trae las cuatro respuestas crudas del catálogo, en este orden:
 /// colecciones, autores, canciones y recientes.
@@ -68,7 +68,7 @@ class HomeModel extends ViewStateRefreshListModel {
     _started = true;
     final cached = await _cache.read();
     if (cached != null) {
-      final data = _apply(cached.collections, cached.authors, cached.songs, cached.recently);
+      final data = await _apply(cached.collections, cached.authors, cached.songs, cached.recently);
       if (hasData) {
         _fromCache = true;
         _cachedAt = cached.savedAt;
@@ -86,7 +86,7 @@ class HomeModel extends ViewStateRefreshListModel {
     final result = await _fetch();
     Map<dynamic, dynamic> at(int i) => i < result.length ? _asMap(result[i]) : <dynamic, dynamic>{};
     final collections = at(0), authors = at(1), songs = at(2), recently = at(3);
-    final data = _apply(collections, authors, songs, recently);
+    final data = await _apply(collections, authors, songs, recently);
 
     // Llegó de la red: ya no es copia ni estamos sin conexión.
     _fromCache = false;
@@ -101,24 +101,33 @@ class HomeModel extends ViewStateRefreshListModel {
 
   /// Construye el [Catalog] desde las respuestas crudas; devuelve el mapa que
   /// espera ViewStateListModel (vacío si no hay nada, para marcar "vacío").
-  Map<dynamic, dynamic> _apply(
+  Future<Map<dynamic, dynamic>> _apply(
     Map<dynamic, dynamic> collectionsJson,
     Map<dynamic, dynamic> authorsJson,
     Map<dynamic, dynamic> songsJson,
     Map<dynamic, dynamic> recentlyJson,
-  ) {
-    List<Song> songsOf(Map<dynamic, dynamic> m) =>
-        m.containsKey("resources") ? convertResponseToListSong(m["resources"] ?? []) : [];
-
+  ) async {
+    // Desde aquí no hay más esperas: el catálogo y las recientes cambian a la vez.
+    final (songs, recently) = await _parseSongs(_resourcesOf(songsJson), _resourcesOf(recentlyJson));
     final collections = CollectionModel.fromJson(collectionsJson).collections;
     final authors = AuthorModel.fromJson(authorsJson).authors;
-    final songs = songsOf(songsJson);
     _markChoral(songsJson, songs);
     // «Nuevas» tampoco muestra las pistas Vox Estudio.
-    _songsRecently = songsOf(recentlyJson).where((s) => !s.isChoralPractice).toList();
+    _songsRecently = recently.where((s) => !s.isChoralPractice).toList();
     _catalog = Catalog(collections: collections, authors: authors, songs: songs);
     return songs.isEmpty && collections.isEmpty ? {} : songsJson;
   }
+
+  /// Las canciones crudas de una respuesta; vacío si no trae. Lanza si no es
+  /// una lista, para que una respuesta ilegible no vacíe el catálogo.
+  static List<dynamic> _resourcesOf(Map<dynamic, dynamic> json) {
+    final dynamic raw = json['resources'];
+    return raw == null || raw.isEmpty ? const [] : raw as List;
+  }
+
+  // Estático: el cierre que cruza al isolate no debe capturar el modelo.
+  static Future<(List<Song>, List<Song>)> _parseSongs(List<dynamic> songs, List<dynamic> recently) =>
+      offMain(() => (parseCatalogSongs(songs), parseCatalogSongs(recently)));
 
   /// Guarda la clasificación Vox Estudio en la respuesta cruda (`choral`),
   /// que es lo que va a `catalog_cache.json`: la próxima carga no reparsea.

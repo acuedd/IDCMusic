@@ -23,23 +23,34 @@ class FavoriteModel with ChangeNotifier {
   List<Song> get favoriteSong => _favoriteSong;
   bool _loaded = false;
 
+  /// `songid` de las favoritas, siempre a la par de la lista: hace que
+  /// [isCollect] no la recorra en cada fila.
+  final Set<String> _ids = {};
+  void _rebuildIds() => _ids
+    ..clear()
+    ..addAll(_favoriteSong.map((s) => '${s.songid}'));
+
   Future<void> load() async {
     if (_loaded) return;
     final items = await StorageManager.readList(kFavoriteList);
     _favoriteSong = items.map(Song.fromJsonMap).toList();
+    _rebuildIds();
     _loaded = true;
     notifyListeners();
   }
 
   void setFavorites(List<Song> favoriteSong) {
     _favoriteSong = favoriteSong;
+    _rebuildIds();
     notifyListeners();
   }
 
   void collect(Song song) {
-    if (isCollect(song)) {
-      _favoriteSong.removeWhere((s) => '${s.songid}' == '${song.songid}');
+    final key = '${song.songid}';
+    if (_ids.remove(key)) {
+      _favoriteSong.removeWhere((s) => '${s.songid}' == key);
     } else {
+      _ids.add(key);
       _favoriteSong.add(song);
     }
     saveData();
@@ -49,6 +60,5 @@ class FavoriteModel with ChangeNotifier {
   Future<void> saveData() =>
       StorageManager.writeList(kFavoriteList, _favoriteSong.map((s) => s.toJson()).toList());
 
-  bool isCollect(Song newSong) =>
-      _favoriteSong.any((s) => '${s.songid}' == '${newSong.songid}');
+  bool isCollect(Song newSong) => _ids.contains('${newSong.songid}');
 }

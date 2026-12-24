@@ -11,7 +11,6 @@ import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
-import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:flutter/material.dart';
@@ -29,9 +28,16 @@ class SongItem extends StatelessWidget{
 
   const SongItem({super.key, required this.song, required this.songs, this.index = 0, this.notShowImage = false, this.subtitle});
 
+  /// Avisa de cada build de una fila, para probar qué se redibuja.
+  @visibleForTesting
+  static void Function(Song song)? debugOnBuild;
+
   Widget _buildSongItem(BuildContext context){
-    FavoriteModel favoriteModel = Provider.of<FavoriteModel>(context);
-    DownloadModel downloadModel = Provider.of<DownloadModel>(context);
+    // Solo el estado de esta canción: un cambio en otra no redibuja la fila.
+    final isFav = context.select<FavoriteModel, bool>((m) => m.isCollect(song));
+    final isDownloaded = context.select<DownloadModel, bool>((m) => m.isDownload(song));
+    final downloading = context.select<DownloadModel, bool>((m) => m.isDownloading(song));
+    final progress = context.select<DownloadModel, double?>((m) => m.progressOf(song));
     int showIndex = index+1;
     // Pistas vox estudio: «Voz · Canto» en vez del título crudo (que no cambia).
     final choral = song.choralTrack;
@@ -132,15 +138,15 @@ class SongItem extends StatelessWidget{
           ),
                  
           IconButton(
-            tooltip: favoriteModel.isCollect(song) ? 'Quitar de favoritas' : 'Agregar a favoritas',
-            onPressed: () => favoriteModel.collect(song),
+            tooltip: isFav ? 'Quitar de favoritas' : 'Agregar a favoritas',
+            onPressed: () => context.read<FavoriteModel>().collect(song),
             icon: song.url == null
                   ? Icon(
                       Icons.favorite_border,
                       color: Colors.grey,
                       size: 20.0,
                     )
-                  : favoriteModel.isCollect(song)
+                  : isFav
                       ? Icon(
                           Icons.favorite,
                           color: Theme.of(context).colorScheme.secondary,
@@ -162,22 +168,22 @@ class SongItem extends StatelessWidget{
             )
           else if(!Platform.isIOS)
             IconButton(
-              tooltip: downloadModel.isDownload(song) ? 'Descargada' : 'Descargar',
+              tooltip: isDownloaded ? 'Descargada' : 'Descargar',
               onPressed: () async{
-                await downloadWithFeedback(context, downloadModel, song);
+                await downloadWithFeedback(context, context.read<DownloadModel>(), song);
               }, 
-              icon: downloadModel.isDownloading(song)
+              icon: downloading
                 ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.2,
-                      value: downloadModel.progressOf(song),
+                      value: progress,
                       color: Theme.of(context).colorScheme.secondary,
                       backgroundColor: Theme.of(context).colorScheme.secondary.withAlpha(60),
                     ),
                   )
-                : downloadModel.isDownload(song)
+                : isDownloaded
                     ? Icon(
                         Icons.cloud_done,
                         color: AppPalette.successOf(context),
@@ -195,6 +201,7 @@ class SongItem extends StatelessWidget{
 
   @override
   Widget build(BuildContext context) {
+    debugOnBuild?.call(song);
     return _buildSongItem(context);
   }
 }

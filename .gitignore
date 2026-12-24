@@ -1,4 +1,8 @@
-# nybo runtime telemetry — high-frequency append-only log, not source
-.nybo/events.jsonl
-.nybo/state/*
-!.nybo/state/SHIPPED.md
+# nybo: configuración local del agente, no se versiona
+.nybo/
+.claude/
+/CLAUDE.md
+/AGENTS.md
+
+# Documentación de trabajo (brand, modernización, specs antiguas): local, no se versiona
+docs/

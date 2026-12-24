@@ -29,7 +29,9 @@ class Utils {
         .withValues(alpha: 1.0);
   }
 
-  static image(String? src, {height, width, fit, justprovide}) {
+  /// Con [cacheWidth] (px físicos) la imagen remota se decodifica a ese tamaño
+  /// en vez de a resolución completa, sin deformarla si no es cuadrada.
+  static image(String? src, {height, width, fit, justprovide, int? cacheWidth, int? cacheHeight}) {
     try{
       if(src != null && src != '') {
         if (src.startsWith('http')) {
@@ -37,7 +39,12 @@ class Utils {
             return CachedNetworkImageProvider(src);
           }
           else{
-            return Image(image: CachedNetworkImageProvider(src),
+            final ImageProvider provider = CachedNetworkImageProvider(src);
+            return Image(
+              image: cacheWidth == null
+                  ? provider
+                  : ResizeImage(provider,
+                      width: cacheWidth, height: cacheHeight, policy: ResizeImagePolicy.fit),
               height: height,
               width: width,
               fit: fit,
