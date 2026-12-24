@@ -322,13 +322,15 @@ class ChoralPracticeModel extends ChangeNotifier {
     _sub?.cancel();
     _pauseTimer?.cancel();
     _countTimer?.cancel();
-    final restorePitch = _semitones != 0 && pitchAvailable;
+    // Se vuelve al tono que el usuario tiene en el reproductor (0 si no lo cambió).
+    final userPitch = songModel.pitch;
+    final restorePitch = _semitones != userPitch && pitchAvailable;
     final speed = _previousSpeed;
     // En una microtarea: dispose puede correr mientras se desmonta la página
     // y SongModel notifica al cambiar la velocidad.
     Future.microtask(() {
       songModel.practiceLock = false;
-      if (restorePitch) songModel.engine.setPitch(0).catchError((_) {});
+      if (restorePitch) songModel.engine.setPitch(userPitch.toDouble()).catchError((_) {});
       if (songModel.speed != speed) songModel.setSpeed(speed);
     });
     super.dispose();

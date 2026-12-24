@@ -73,6 +73,8 @@ class SongModel with ChangeNotifier {
     _subs.add(this.engine.errors.listen(_onEngineFailed));
     final saved = _prefs?.getDouble(kPlaybackSpeed);
     if (saved != null && saved >= minSpeed && saved <= maxSpeed) _speed = _roundSpeed(saved);
+    final savedPitch = _prefs?.getInt(kPlaybackPitch);
+    if (savedPitch != null && savedPitch >= minPitch && savedPitch <= maxPitch) _pitch = savedPitch;
     _crossfadeSeconds = _prefs?.getInt(kCrossfadeSeconds) ?? 0;
     if (!crossfadeOptions.contains(_crossfadeSeconds)) _crossfadeSeconds = 0;
     if (_crossfadeSeconds > 0) _guard(() => this.engine.setCrossfade(_crossfadeSeconds));
@@ -123,6 +125,7 @@ class SongModel with ChangeNotifier {
   static const String kLastQueuePosition = 'kLastQueuePositionMs';
   static const String kLastQueueDuration = 'kLastQueueDurationMs';
   static const String kPlaybackSpeed = 'kPlaybackSpeed';
+  static const String kPlaybackPitch = 'kPlaybackPitch';
 
   /// Cada cuánto se guarda, como mucho, la posición mientras suena.
   static const Duration positionSaveEvery = Duration(seconds: 5);
@@ -238,6 +241,44 @@ class SongModel with ChangeNotifier {
     _prefs?.setDouble(kPlaybackSpeed, speed);
     notifyListeners();
     await _guard(() => engine.setSpeed(speed));
+  }
+
+  // ---- tono ----------------------------------------------------------------
+
+  static const int minPitch = -6;
+  static const int maxPitch = 6;
+
+  int _pitch = 0;
+
+  /// Tono en semitonos respecto al original; no cambia la velocidad.
+  int get pitch => _pitch;
+
+  /// `false` si el motor no sabe cambiar el tono en este dispositivo.
+  bool pitchAvailable = true;
+
+  Future<void> setPitch(int value) async {
+    if (!pitchAvailable) return;
+    final v = value.clamp(minPitch, maxPitch);
+    if (v == _pitch) return;
+    _pitch = v;
+    _prefs?.setInt(kPlaybackPitch, v);
+    notifyListeners();
+    await _applyPitch(v);
+  }
+
+  /// Manda el tono al motor. Un motor sin soporte apaga el control y deja el
+  /// tono original, sin propagar el error.
+  Future<void> _applyPitch(int semitones) async {
+    try {
+      await engine.setPitch(semitones.toDouble());
+    } on UnsupportedError {
+      pitchAvailable = false;
+      _pitch = 0;
+      if (!_disposed) notifyListeners();
+    } catch (_) {
+      _error = 'No se pudo completar la acción';
+      if (!_disposed) notifyListeners();
+    }
   }
 
   final AudioEngine engine;
@@ -728,6 +769,7 @@ class SongModel with ChangeNotifier {
     final gen = _generation;
     _currentSongIndex = index.clamp(0, _songs.length - 1);
     _pendingIndex = _currentSongIndex;
+    _resetLoop(); // abrir una pista quita el tramo de la anterior
     // Primera apertura de una sesión restaurada: retoma donde se quedó.
     final initial = position ?? (_restoredPending ? _pendingSeek : null);
     _restoredPending = false;
@@ -746,6 +788,8 @@ class SongModel with ChangeNotifier {
       if (gen != _generation) return; // llegó otra apertura mientras tanto
       _pendingIndex = null; // desde aquí el motor ya describe esta pista
       if (_speed != 1.0) await _guard(() => engine.setSpeed(_speed));
+      if (gen != _generation) return;
+      if (_pitch != 0 && pitchAvailable) await _applyPitch(_pitch);
       if (gen != _generation) return;
       if (!autoplay) {
         // Cargada y en pausa (p. ej. cambiar de voz en el modo práctica).
@@ -804,6 +848,7 @@ class SongModel with ChangeNotifier {
 
     final indexChanged = index != _currentSongIndex;
     final stopped = _isPlaying && !s.isPlaying;
+    _checkLoop(index, s.position);
     if (index < _songs.length) _currentSongIndex = index;
     _isPlaying = s.isPlaying;
     _isBuffering = s.isBuffering;
@@ -885,6 +930,73 @@ class SongModel with ChangeNotifier {
     }
   }
 
+  // ---- tramo A–B -----------------------------------------------------------
+
+  /// Largo mínimo del tramo: B debe ir al menos esto después de A.
+  static const Duration minLoopLength = Duration(seconds: 1);
+
+  Duration? _loopA;
+  Duration? _loopB;
+  int? _loopIndex;
+  /// Ya se pidió el salto a A y aún llegan instantáneas viejas pasadas de B.
+  bool _loopSeeking = false;
+
+  Duration? get loopA => _loopA;
+  Duration? get loopB => _loopB;
+  bool get loopActive => _loopA != null && _loopB != null;
+
+  /// Marca A en la posición actual; un B que ya no quede después se descarta.
+  void markLoopA() {
+    _loopA = _position;
+    _loopIndex = _currentSongIndex;
+    _loopSeeking = false;
+    final b = _loopB;
+    if (b != null && b < _position + minLoopLength) _loopB = null;
+    notifyListeners();
+  }
+
+  /// Marca B en la posición actual. Devuelve `false` (sin cambios) si no hay A
+  /// o B quedaría a menos de [minLoopLength] de A.
+  bool markLoopB() {
+    final a = _loopA;
+    if (a == null || _position < a + minLoopLength) return false;
+    _loopB = _position;
+    _loopSeeking = false;
+    notifyListeners();
+    return true;
+  }
+
+  void clearLoop() {
+    if (_loopA == null && _loopB == null) return;
+    _resetLoop();
+    notifyListeners();
+  }
+
+  void _resetLoop() {
+    _loopA = null;
+    _loopB = null;
+    _loopIndex = null;
+    _loopSeeking = false;
+  }
+
+  /// Se evalúa en cada instantánea del motor (sin timer propio, PLAYER-04):
+  /// otra pista quita el tramo; llegar a B vuelve a A.
+  void _checkLoop(int index, Duration position) {
+    if (_loopA == null) return;
+    if (index != _loopIndex) {
+      _resetLoop();
+      return;
+    }
+    final b = _loopB;
+    if (b == null) return;
+    if (position < b) {
+      _loopSeeking = false;
+    } else if (!_loopSeeking) {
+      _loopSeeking = true;
+      seek(_loopA!);
+    }
+  }
+
   // ---- control -----------------------------------------------------------
 
   Future<void> _guard(Future<void> Function() action) async {
@@ -944,6 +1056,7 @@ class SongModel with ChangeNotifier {
     _savePosition(force: true);
     flushQueueSave();
     _cancelLoadTimer();
+    _resetLoop();
     await _guard(engine.stop);
     _isPlaying = false;
     _isBuffering = false;
