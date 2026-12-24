@@ -42,13 +42,47 @@ Widget _search(String hint, ValueChanged<String> onChanged) => Padding(
 Widget _header(BuildContext context, String text) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Row(children: [
-        Text(text.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppPalette.mutedOf(context))),
+        Text(text.toUpperCase(),
+            style: TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppPalette.mutedOf(context))),
         const SizedBox(width: 12),
         const Expanded(child: Divider(height: 1)),
       ]),
     );
 
 String _plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+
+/// Fila de una lista con secciones: el modelo ligero que `ListView.builder`
+/// materializa solo para lo visible.
+sealed class _Row {
+  const _Row();
+}
+
+class _Header extends _Row {
+  final String text;
+  const _Header(this.text);
+}
+
+class _Artist extends _Row {
+  final ArtistStats artist;
+  const _Artist(this.artist);
+}
+
+class _Song extends _Row {
+  final Song song;
+  final int index;
+  const _Song(this.song, this.index);
+}
+
+/// Alto de una línea de `Text` con [style] (sobre el estilo heredado, como lo
+/// pinta el widget) y la escala de texto del sistema.
+double _lineHeight(BuildContext context, TextStyle? style) => (TextPainter(
+      text: TextSpan(text: 'Ág', style: DefaultTextStyle.of(context).style.merge(style)),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout())
+        .height;
 
 // ---------------------------------------------------------------- Álbumes
 
@@ -123,21 +157,40 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
     return LayoutBuilder(builder: (context, box) {
       const pad = 16.0, gap = 12.0;
       final w = (box.maxWidth - pad * 2 - gap) / 2;
-      return ListView(padding: const EdgeInsets.only(top: 8, bottom: 24), children: [
-        _chips<CollectionSort>(const [
-          (CollectionSort.recent, 'Recientes'),
-          (CollectionSort.alpha, 'A–Z'),
-          (CollectionSort.artist, 'Por artista'),
-        ], _sort, (v) => setState(() => _sort = v)),
+      // Alto de la tarjeta: portada + separación + nombre + artista + detalle;
+      // con él la celda de la rejilla mide lo mismo que la tarjeta del Wrap.
+      final h =
+          w + 6 + _lineHeight(context, GetTextStyle.M(context)) + 2 * _lineHeight(context, GetTextStyle.S(context));
+      return CustomScrollView(slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _chips<CollectionSort>(const [
+              (CollectionSort.recent, 'Recientes'),
+              (CollectionSort.alpha, 'A–Z'),
+              (CollectionSort.artist, 'Por artista'),
+            ], _sort, (v) => setState(() => _sort = v)),
+          ),
+        ),
         for (final s in sections) ...[
-          if (s.$1 != null) _header(context, s.$1!),
-          Padding(
+          if (s.$1 != null) SliverToBoxAdapter(child: _header(context, s.$1!)),
+          SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: pad, vertical: 4),
-            child: Wrap(spacing: gap, runSpacing: 16, children: [
-              for (final c in s.$2) _card(context, c, w, empty: cat.songsOfCollection(c).isEmpty),
-            ]),
+            sliver: SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 16,
+                crossAxisSpacing: gap,
+                childAspectRatio: w / h.ceilToDouble(),
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, i) => _card(context, s.$2[i], w, empty: cat.songsOfCollection(s.$2[i]).isEmpty),
+                childCount: s.$2.length,
+              ),
+            ),
           ),
         ],
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ]);
     });
   }
@@ -164,39 +217,51 @@ class _ArtistsTabState extends State<ArtistsTab> with AutomaticKeepAliveClientMi
   Widget build(BuildContext context) {
     super.build(context);
     final q = Catalog.normalize(_query);
-    final list = widget.catalog
-        .artistsSorted(_sort)
-        .where((a) => q.isEmpty || Catalog.normalize(a.name).contains(q))
-        .toList();
+    final list =
+        widget.catalog.artistsSorted(_sort).where((a) => q.isEmpty || Catalog.normalize(a.name).contains(q)).toList();
     String? last;
-    final rows = <Widget>[];
+    final rows = <_Row>[];
     for (final a in list) {
       if (_sort == ArtistSort.alpha) {
         final l = a.name == Catalog.unknownArtist ? '' : Catalog.letterOf(a.name);
         if (l != last) {
           last = l;
-          if (l.isNotEmpty) rows.add(_header(context, l));
+          if (l.isNotEmpty) rows.add(_Header(l));
         }
       }
-      final sub = [
-        _plural(a.songs.length, 'canción', 'canciones'),
-        _plural(a.albums.length, 'álbum', 'álbumes'),
-        if (a.appearsIn.isNotEmpty) 'aparece en ${a.appearsIn.length}',
-      ].join(' · ');
-      rows.add(ListTile(
-        leading: CoverArt(circle: true, size: 52, imageUrl: a.image, label: a.name, seed: a.id),
-        title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => ArtistDetailPage.open(context, a.name),
-      ));
+      rows.add(_Artist(a));
     }
     return Column(children: [
       _search('Filtrar artistas', (v) => setState(() => _query = v)),
       _chips<ArtistSort>(const [(ArtistSort.alpha, 'A–Z'), (ArtistSort.mostSongs, 'Más canciones')], _sort,
           (v) => setState(() => _sort = v)),
-      Expanded(child: ListView(padding: const EdgeInsets.only(bottom: 24), children: rows)),
+      Expanded(
+        child: ListView.builder(
+          padding: const EdgeInsets.only(bottom: 24),
+          itemCount: rows.length,
+          itemBuilder: (context, i) => switch (rows[i]) {
+            _Header(:final text) => _header(context, text),
+            _Artist(:final artist) => _artistTile(context, artist),
+            _Song() => const SizedBox.shrink(),
+          },
+        ),
+      ),
     ]);
+  }
+
+  Widget _artistTile(BuildContext context, ArtistStats a) {
+    final sub = [
+      _plural(a.songs.length, 'canción', 'canciones'),
+      _plural(a.albums.length, 'álbum', 'álbumes'),
+      if (a.appearsIn.isNotEmpty) 'aparece en ${a.appearsIn.length}',
+    ].join(' · ');
+    return ListTile(
+      leading: CoverArt(circle: true, size: 52, imageUrl: a.image, label: a.name, seed: a.id),
+      title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => ArtistDetailPage.open(context, a.name),
+    );
   }
 }
 
@@ -282,8 +347,7 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Eliminar descargas'),
-        content: Text(
-            '¿Eliminar ${_plural(toDelete.length, 'canción descargada', 'canciones descargadas')}? '
+        content: Text('¿Eliminar ${_plural(toDelete.length, 'canción descargada', 'canciones descargadas')}? '
             'Seguirán disponibles en línea.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
@@ -299,7 +363,7 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
       if (dm.downloadSong.isEmpty) _manage = false;
     });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('${_plural(toDelete.length, 'descarga eliminada', 'descargas eliminadas')}'),
+      content: Text(_plural(toDelete.length, 'descarga eliminada', 'descargas eliminadas')),
     ));
   }
 
@@ -311,9 +375,13 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
         value: checked,
         onChanged: (_) => setState(() => checked ? _selected.remove(_id(s)) : _selected.add(_id(s))),
       ),
-      title: Text(s.title ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
+      title: Text(s.title ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-      subtitle: Text(s.author ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
+      subtitle: Text(s.author ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
       onTap: () => setState(() => checked ? _selected.remove(_id(s)) : _selected.add(_id(s))),
     );
@@ -322,15 +390,9 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
   @override
   bool get wantKeepAlive => true;
 
-  String _size(DownloadModel dm, List<Song> songs) {
-    var bytes = 0;
-    for (final s in songs) {
-      try {
-        final p = dm.localPathFor(s);
-        if (p != null) bytes += File(p).lengthSync();
-      } catch (_) {}
-    }
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(0)} MB';
+  static String _albumOf(Song s) {
+    final k = '${s.name_collection ?? ''}'.trim();
+    return k.isEmpty ? 'Sin álbum' : k;
   }
 
   @override
@@ -341,8 +403,7 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
     final q = Catalog.normalize(_query);
     var songs = all
         .where((s) =>
-            q.isEmpty ||
-            Catalog.normalize('${s.title ?? ''} ${s.author ?? ''} ${s.name_collection ?? ''}').contains(q))
+            q.isEmpty || Catalog.normalize('${s.title ?? ''} ${s.author ?? ''} ${s.name_collection ?? ''}').contains(q))
         .toList();
     switch (_sort) {
       case _DlSort.alpha:
@@ -352,8 +413,7 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
       case _DlSort.album:
         final byAlbum = <String, List<Song>>{};
         for (final s in songs) {
-          final k = '${s.name_collection ?? ''}'.trim();
-          byAlbum.putIfAbsent(k.isEmpty ? 'Sin álbum' : k, () => []).add(s);
+          byAlbum.putIfAbsent(_albumOf(s), () => []).add(s);
         }
         songs = [for (final e in byAlbum.values) ...e];
     }
@@ -374,22 +434,24 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
       );
     }
 
-    final rows = <Widget>[];
+    // Conteo por álbum calculado una vez, no una pasada por encabezado.
+    final perAlbum = <String, int>{};
+    if (_sort == _DlSort.album) {
+      for (final s in songs) {
+        perAlbum.update(_albumOf(s), (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    final rows = <_Row>[];
     String? lastAlbum;
     for (var i = 0; i < songs.length; i++) {
       if (_sort == _DlSort.album) {
-        final k = '${songs[i].name_collection ?? ''}'.trim();
-        final name = k.isEmpty ? 'Sin álbum' : k;
+        final name = _albumOf(songs[i]);
         if (name != lastAlbum) {
           lastAlbum = name;
-          final n = songs.where((s) {
-            final t = '${s.name_collection ?? ''}'.trim();
-            return (t.isEmpty ? 'Sin álbum' : t) == name;
-          }).length;
-          rows.add(_header(context, '$name ($n)'));
+          rows.add(_Header('$name (${perAlbum[name]})'));
         }
       }
-      rows.add(_manage ? _manageRow(context, songs[i]) : SongItem(song: songs[i], songs: songs, index: i));
+      rows.add(_Song(songs[i], i));
     }
 
     final allSelected = songs.isNotEmpty && songs.every((s) => _selected.contains(_id(s)));
@@ -402,7 +464,8 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
             child: Text(
               _manage
                   ? '${_selected.length} de ${all.length} seleccionadas'
-                  : '${_plural(all.length, 'canción', 'canciones')} · ${_size(dm, all)}',
+                  : '${_plural(all.length, 'canción', 'canciones')} · '
+                      '${(dm.totalBytes / (1024 * 1024)).toStringAsFixed(0)} MB',
               style: GetTextStyle.S(context),
             ),
           ),
@@ -446,7 +509,18 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
           (_DlSort.alpha, 'A–Z'),
           (_DlSort.recent, 'Recientes'),
         ], _sort, (v) => setState(() => _sort = v)),
-      Expanded(child: ListView(padding: const EdgeInsets.only(bottom: 24), children: rows)),
+      Expanded(
+        child: ListView.builder(
+          padding: const EdgeInsets.only(bottom: 24),
+          itemCount: rows.length,
+          itemBuilder: (context, i) => switch (rows[i]) {
+            _Header(:final text) => _header(context, text),
+            _Song(:final song, :final index) =>
+              _manage ? _manageRow(context, song) : SongItem(song: song, songs: songs, index: index),
+            _Artist() => const SizedBox.shrink(),
+          },
+        ),
+      ),
     ]);
   }
 }
