@@ -297,6 +297,82 @@ void main() {
     });
   });
 
+  group('aleatorio', () {
+    test('toggleShuffle enciende y apaga el aleatorio del motor', () async {
+      model.setQueue(songs);
+      await model.open();
+      engine.calls.clear();
+      await model.toggleShuffle();
+      expect(engine.calls, ['shuffle:true']);
+      engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 0, shuffle: true));
+      await tick();
+      expect(model.isShuffle, isTrue);
+      engine.calls.clear();
+      await model.toggleShuffle();
+      expect(engine.calls, ['shuffle:false']);
+    });
+
+    test('isShuffle refleja el motor (p. ej. activado desde Android Auto)', () async {
+      model.setQueue(songs);
+      await model.open();
+      expect(model.isShuffle, isFalse);
+      final before = notifications;
+      engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 0, shuffle: true));
+      await tick();
+      expect(model.isShuffle, isTrue);
+      expect(notifications, greaterThan(before));
+    });
+
+    test('con aleatorio, siguiente y anterior los resuelve el motor', () async {
+      model.setQueue(songs);
+      await model.open(startIndex: 2);
+      engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 2, shuffle: true));
+      await tick();
+      // Última pista de la lista: sin aleatorio no habría siguiente.
+      expect(model.canGoNext, isTrue);
+      engine.calls.clear();
+      await model.next();
+      await model.previous();
+      expect(engine.calls, ['next', 'previous']);
+    });
+
+    test('playOrder y songNumber siguen el orden barajado del motor', () async {
+      model.setQueue(songs);
+      await model.open();
+      expect(model.playOrder, [0, 1, 2]);
+      expect(model.songNumber, 1);
+      engine.snaps.add(const EngineSnapshot(
+          isPlaying: true, currentIndex: 0, shuffle: true, shuffleIndices: [2, 0, 1]));
+      await tick();
+      expect(model.playOrder, [2, 0, 1]);
+      expect(model.playPosition, 1);
+      expect(model.songNumber, 2);
+    });
+
+    test('un orden barajado que no cuadra con la cola se ignora', () async {
+      model.setQueue(songs);
+      await model.open();
+      engine.snaps.add(const EngineSnapshot(
+          isPlaying: true, currentIndex: 1, shuffle: true, shuffleIndices: [1, 0]));
+      await tick();
+      expect(model.playOrder, [0, 1, 2]);
+      expect(model.songNumber, 2);
+    });
+
+    test('cambiar solo el orden barajado notifica a la cola', () async {
+      model.setQueue(songs);
+      await model.open();
+      engine.snaps.add(const EngineSnapshot(
+          isPlaying: true, currentIndex: 0, shuffle: true, shuffleIndices: [0, 1, 2]));
+      await tick();
+      final before = notifications;
+      engine.snaps.add(const EngineSnapshot(
+          isPlaying: true, currentIndex: 0, shuffle: true, shuffleIndices: [0, 2, 1]));
+      await tick();
+      expect(notifications, before + 1);
+    });
+  });
+
   test('las notificaciones no se disparan por cada avance de posición', () async {
     model.setQueue(songs);
     await model.open();
