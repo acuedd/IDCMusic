@@ -102,6 +102,17 @@ class Catalog {
   })  : _songsByKey = songsByKey,
         _collectionKey = collectionKey;
 
+  /// Copia los índices de [other]. Pensado solo para extender [Catalog] en tests
+  /// (p. ej. para contar accesos) sin repetir la construcción de índices.
+  Catalog.from(Catalog other)
+      : allSongs = other.allSongs,
+        authors = other.authors,
+        songs = other.songs,
+        choralSongs = other.choralSongs,
+        collections = other.collections,
+        _songsByKey = other._songsByKey,
+        _collectionKey = other._collectionKey;
+
   static Catalog get empty => Catalog();
 
   bool get isEmpty => songs.isEmpty && collections.isEmpty;
