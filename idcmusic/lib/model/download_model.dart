@@ -120,6 +120,13 @@ class DownloadModel with ChangeNotifier {
   List<Song> _downloadSong = [];
   List<Song> get downloadSong => _downloadSong;
 
+  /// `songid` de las descargadas, siempre a la par de la lista: hace que
+  /// [isDownload] no la recorra en cada fila.
+  final Set<String> _ids = {};
+  void _rebuildIds() => _ids
+    ..clear()
+    ..addAll(_downloadSong.map((s) => '${s.songid}'));
+
   /// Canciones que se están descargando ahora mismo (por `songid`).
   final Set<String> _inProgress = {};
   bool isDownloading(Song s) => _inProgress.contains('${s.songid}');
@@ -142,11 +149,13 @@ class DownloadModel with ChangeNotifier {
     // Si el archivo ya no existe (p. ej. el sistema limpió documentos), se
     // quita de la lista para no ofrecer algo que no va a sonar.
     _downloadSong.removeWhere((s) => !File(_fileFor(s)).existsSync());
+    _rebuildIds();
     notifyListeners();
   }
 
   void setDownloads(List<Song> downloadSong) {
     _downloadSong = downloadSong;
+    _rebuildIds();
     notifyListeners();
   }
 
@@ -183,6 +192,7 @@ class DownloadModel with ChangeNotifier {
       if (await file.exists()) {
         if (!isDownload(s)) {
           _downloadSong.add(s);
+          _ids.add(key);
           await saveData();
         }
         _prefetchLyrics(key);
@@ -274,6 +284,7 @@ class DownloadModel with ChangeNotifier {
       await _lyrics?.cache.remove('${s.songid}');
     }
     _downloadSong.removeWhere((d) => ids.contains('${d.songid}'));
+    _rebuildIds();
     await saveData();
     notifyListeners();
   }
@@ -300,6 +311,7 @@ class DownloadModel with ChangeNotifier {
     if (await file.exists()) await file.delete();
     await _lyrics?.cache.remove('${s.songid}');
     _downloadSong.removeWhere((d) => '${d.songid}' == '${s.songid}');
+    _ids.remove('${s.songid}');
     await saveData();
     notifyListeners();
   }
@@ -307,6 +319,5 @@ class DownloadModel with ChangeNotifier {
   Future<void> saveData() =>
       StorageManager.writeList(kDownloadList, _downloadSong.map((s) => s.toJson()).toList());
 
-  bool isDownload(Song newSong) =>
-      _downloadSong.any((s) => '${s.songid}' == '${newSong.songid}');
+  bool isDownload(Song newSong) => _ids.contains('${newSong.songid}');
 }

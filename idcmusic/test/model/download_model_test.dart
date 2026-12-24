@@ -178,6 +178,27 @@ void main() {
     expect(r.blocked, isFalse);
   });
 
+  /// Guarda [songs] como descargadas en preferencias, con archivos de [bytes].
+  Future<void> seed(List<Song> songs, {int bytes = 10}) async {
+    for (final s in songs) {
+      await File('${dir.path}/${s.songid}').writeAsBytes(List.filled(bytes, 1));
+    }
+    await StorageManager.writeList(kDownloadList, songs.map((s) => s.toJson()).toList());
+  }
+
+  test('TC-002 isDownload sigue a load, removeMany y setDownloads', () async {
+    final a = song(41, '/ok/1'), b = song(42, '/ok/1');
+    await seed([a, b]);
+    final dm = DownloadModel();
+    expect([dm.isDownload(a), dm.isDownload(b)], [false, false]);
+    await dm.load();
+    expect([dm.isDownload(a), dm.isDownload(b)], [true, true]);
+    await dm.removeMany([a]);
+    expect([dm.isDownload(a), dm.isDownload(b)], [false, true]);
+    dm.setDownloads([]);
+    expect([dm.isDownload(a), dm.isDownload(b)], [false, false]);
+  });
+
   group('letras sin conexión', () {
     const ok = {'valido': 1, 'razon': '', 'first_annotation': 'Sublime gracia'};
 
