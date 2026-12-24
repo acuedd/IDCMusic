@@ -1,6 +1,11 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [Sin publicar]
+
+### Corregido
+* En Biblioteca, el buscador ya no se queda con el foco al cambiar de pestaña ni al tocar fuera, así que el teclado no se reabre solo al cerrar un diálogo como «Eliminar descargas».
+
 ## [4.0.3] - 24 de diciembre de 2026
 La app va más fluida: menos redibujados, catálogo indexado y listas que solo construyen lo visible.
 
