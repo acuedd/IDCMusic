@@ -159,7 +159,6 @@ class GetTextStyle{
       fontSize: 10, 
       color: Colors.grey,
       fontWeight: FontWeight.w700,
-      fontFamily: "Lato",        
     );    
   }
 
@@ -168,7 +167,6 @@ class GetTextStyle{
       fontSize: 11, 
       color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
       fontWeight: FontWeight.w700,
-      fontFamily: "Lato",
     );    
   }
 
@@ -177,7 +175,6 @@ class GetTextStyle{
       fontSize: 12, 
       //color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
       fontWeight: FontWeight.w600,
-      fontFamily: "Lato",
     );    
   }
 
@@ -186,7 +183,6 @@ class GetTextStyle{
       fontSize: 14, 
       //color: Theme.of(context).textTheme.,
       fontWeight: FontWeight.w700,
-      fontFamily: "Lato",
     );    
   }
 
@@ -195,7 +191,6 @@ class GetTextStyle{
       fontSize: 18, 
       //color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
       fontWeight: FontWeight.w700,
-      fontFamily: "Lato",
     );    
   }
 
@@ -203,7 +198,6 @@ class GetTextStyle{
     return TextStyle(
       fontSize: 22,     
       fontWeight: FontWeight.bold,
-      fontFamily: "Lato",
       letterSpacing: 1.2,
     );    
   }
@@ -213,7 +207,6 @@ class GetTextStyle{
       return TextStyle(
         fontSize: 25,     
         fontWeight: FontWeight.bold,
-        fontFamily: "Lato",
         letterSpacing: 1.2,
         color: color
       );    
@@ -222,7 +215,6 @@ class GetTextStyle{
       return TextStyle(
         fontSize: 25,     
         fontWeight: FontWeight.bold,
-        fontFamily: "Lato",
         letterSpacing: 1.2,
       );    
     }    
@@ -233,7 +225,6 @@ class GetTextStyle{
       return TextStyle(
       fontSize: 38,     
       fontWeight: FontWeight.bold,
-      fontFamily: "Lato",
       letterSpacing: 1.2,
       color:color,
     );    
@@ -242,7 +233,6 @@ class GetTextStyle{
       return TextStyle(
       fontSize: 38,     
       fontWeight: FontWeight.bold,
-      fontFamily: "Lato",
       letterSpacing: 1.2,
     );    
     }    
@@ -253,7 +243,6 @@ class GetTextStyle{
       fontSize: 50, 
       fontWeight: FontWeight.w300,
       height: 2.0,
-      fontFamily: "Lato",
     );
   }
 
@@ -273,7 +262,6 @@ class GetTextStyle{
     return TextStyle(
       fontSize: 22,     
       fontWeight: FontWeight.bold,
-      fontFamily: "Lato",
       letterSpacing: 1.2,
       color: Colors.black,
     );    

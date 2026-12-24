@@ -9,6 +9,11 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 ### Inicio
 * Al compartir el mensaje del día, el texto va acompañado de la portada del disco de la canción sugerida. Si la portada no está disponible, se comparte solo el texto, como antes.
 
+### Ajustes
+* El color de acento va plegado: se ve el nombre y una muestra del color actual, y la paleta aparece al tocarlo.
+* La tipografía elegida (Auto, Lato o la nueva Nunito) ahora se aplica a toda la app; antes varios textos tenían Lato fijo.
+* Nunito, con licencia abierta y cobertura completa del español, sustituye a dos fuentes que venían empaquetadas sin usarse y sin acentos ni ñ.
+
 ## [4.0.1] - 24 de diciembre de 2026
 Arreglo del modo aleatorio del reproductor.
 

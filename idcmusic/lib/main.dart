@@ -17,6 +17,7 @@ import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/service/daily_notification_service.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/services.dart';
 import 'package:church_of_christ/player/audio/acaplayer_audio_handler.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
@@ -34,6 +35,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // La licencia de Nunito (SIL OFL) aparece en Ajustes › Acerca de › Licencias.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Nunito'], await rootBundle.loadString('assets/fonts/OFL-Nunito.txt'));
+  });
   await StorageManager.init();
 
   // Sesión multimedia: notificación, controles de pantalla de bloqueo y

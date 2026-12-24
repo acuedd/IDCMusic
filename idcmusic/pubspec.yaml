@@ -85,18 +85,18 @@ flutter:
   uses-material-design: true
 
   fonts:
-    - family: AquinoDemo
-      fonts:
-        - asset: assets/fonts/AquinoDemo.ttf
-    - family: Nisebuschgardens
-      fonts:
-        - asset: assets/fonts/Nisebuschgardens.ttf
     - family: Lato
       fonts:
         - asset: assets/fonts/Lato-Regular.ttf
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito-Regular.ttf
+        - asset: assets/fonts/Nunito-Bold.ttf
+          weight: 700
 
   assets:
     - assets/icons/
     - assets/icons/splash/
     - assets/images/
     - CHANGELOG.md
+    - assets/fonts/OFL-Nunito.txt

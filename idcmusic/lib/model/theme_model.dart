@@ -13,7 +13,9 @@ class ThemeModel with ChangeNotifier {
   static const kFontIndex = 'kFontIndex';
 
   /// Índice 0 = fuente del sistema; el resto, fuentes incluidas en assets.
-  static const fontValueList = ['system', 'Lato'];
+  /// Todas con cobertura completa del español (acentos, ñ, ¿ ¡) y licencia
+  /// abierta (Lato y Nunito: SIL OFL).
+  static const fontValueList = ['system', 'Lato', 'Nunito'];
 
   bool _userDarkMode;
   MaterialColor _themeColor;
@@ -22,7 +24,11 @@ class ThemeModel with ChangeNotifier {
   ThemeModel()
       : _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? true,
         _themeColor = _colorFromIndex(StorageManager.sharedPreferences.getInt(kThemeColorIndex) ?? -1),
-        _fontIndex = StorageManager.sharedPreferences.getInt(kFontIndex) ?? 1;
+        _fontIndex = _fontIndexFrom(StorageManager.sharedPreferences.getInt(kFontIndex));
+
+  /// Un índice guardado que ya no existe en [fontValueList] vuelve a Lato.
+  static int _fontIndexFrom(int? saved) =>
+      saved == null || saved < 0 || saved >= fontValueList.length ? 1 : saved;
 
   static MaterialColor _colorFromIndex(int index) =>
       index < 0 || index >= Colors.primaries.length ? AppPalette.brandSwatch : Colors.primaries[index];
@@ -66,6 +72,8 @@ class ThemeModel with ChangeNotifier {
         return "auto";
       case 1:
         return "Lato";
+      case 2:
+        return "Nunito";
       default:
         return '';
     }
