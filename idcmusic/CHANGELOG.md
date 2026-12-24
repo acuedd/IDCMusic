@@ -109,85 +109,106 @@ Es la primera versión publicada en Google Play después de la 3.6.0: las versio
 * Se retiran las notificaciones push y Firebase: la app ya no usa ningún servicio de Google.
 
 ## [3.5.8] - 14 de mayo de 2022
-* Migración a Flutter 2.10.3 y SDK de Android más reciente, con soporte para versiones nuevas del sistema.
-* Nuevo punto de conexión de la API.
-* Información de patrocinadores actualizada.
+Mantenimiento para seguir publicando en las tiendas.
+* Migración a Flutter 2.10.3 y al SDK de Android más reciente, con soporte para las versiones nuevas del sistema; se reemplazó el color de acento obsoleto por el esquema de colores de Material.
+* La app se conecta al nuevo punto de conexión de la API del catálogo.
+* Información de patrocinadores actualizada en la pantalla de Información.
 
 ## [3.5.7] - 10 de diciembre de 2021
-* Letras de las canciones con una interfaz mejorada.
-* Información del autor de la app.
+* Letra de la canción con una interfaz más legible dentro del reproductor.
+* Información del autor de la app en la pantalla de Información.
 
 ## [3.5.6] - 8 de diciembre de 2021
-* Letras (anotaciones) por canción.
-* Lista de reproducción dentro del reproductor, con mejor interfaz.
-* Inicio de sesión con Google en dispositivos Apple.
-* Corrección de la portada en la página del reproductor.
-* Sincronización opcional de canciones favoritas.
-* Actualización de paquetes para mayor compatibilidad.
+* Letras (anotaciones) por canción: se descargan del servidor y se consultan desde el reproductor.
+* La lista de reproducción se ve dentro del propio reproductor, con una presentación nueva.
+* Inicio de sesión con Google también en iPhone y iPad; la sesión se enlaza con el servicio de letras y guarda sus tokens.
+* Sincronización opcional de canciones favoritas con la cuenta, activable por el usuario.
+* Corrección de la portada que no cargaba en el reproductor.
+* Las peticiones al servidor envían datos en JSON y la consulta de autores admite parámetros.
+* Paquetes actualizados (device_info_plus entre otros) para funcionar en las versiones nuevas de Android e iOS.
 
 ## [3.5.4] - 17 de noviembre de 2021
-* Notificaciones dentro de la app.
-* Nuevo estilo del botón de reproducir en álbumes y artistas, y nueva página de artista.
-* Correcciones de interfaz en pantallas con zoom activado.
-* Texto del disclaimer actualizado.
+* Notificaciones dentro de la app (centro de avisos propio).
+* Nuevo estilo del botón de reproducir en las páginas de álbum y artista, y página de artista rediseñada.
+* Correcciones de interfaz en iPhone con la pantalla en modo «Zoom», que recortaba textos y botones.
+* Texto del disclaimer actualizado y limpieza de recursos gráficos sin uso.
 
 ## [3.5.0] - 11 de noviembre de 2021
-* Mezclas diarias para descubrir música.
-* Página con todos los artistas y navegación por artista.
-* Nueva forma de navegar las canciones y fila extra de álbumes en Inicio.
-* Portada animada en el reproductor y mejor gesto en el mini reproductor.
-* Corrección de descargas desde otros servidores.
+* Mezclas diarias: listas generadas cada día para descubrir música del catálogo.
+* Navegación por artista: página con todos los artistas y acceso a sus canciones desde cualquier lista.
+* Nueva forma de recorrer las canciones y una fila extra de álbumes en Inicio.
+* Vuelve la portada animada en el reproductor y mejora el gesto del mini reproductor.
+* Corrección de las descargas cuando la canción está alojada en otro servidor, y del número de pista dentro del álbum.
+* Texto de bienvenida más inclusivo y corrección del nombre de usuario que se desbordaba.
 
 ## [3.4.1] - 8 de noviembre de 2021
-* Mejoras en la interfaz.
-* Opción para compartir el nombre de una canción.
-* Mejor caché de imágenes con conexión limitada.
-* Autenticación de usuarios.
-* Mejoras generales de rendimiento.
+* Compartir una canción por cualquier app, con enlaces dinámicos de Firebase.
+* Inicio de sesión con Google: el usuario se registra en el servidor para empezar a guardar sus preferencias.
+* Controles de audio y filas de canciones rediseñados; nueva pantalla de bienvenida con disclaimer y textos corregidos.
+* El aviso de actualización recuerda si ya se descartó y no insiste en cada apertura.
+* Mejor caché de imágenes con conexión limitada, sobre todo en los carruseles y la lista de reproducción.
+* Nombre de la app corregido en Android, el contador de canciones empieza en 1 y mejoras generales de rendimiento.
 
 ## [3.2.0] - 17 de mayo de 2021
-* El mini reproductor actualiza sus datos al cambiar de canción en una lista.
-* Corrección al elegir una lista para reproducir la canción correcta.
-* Imagen estática en el mini reproductor en lugar del disco animado, para dispositivos con poca memoria.
-* Primera versión del mini reproductor, sobre la barra de navegación.
+* Primera versión del mini reproductor, fijo sobre la barra de navegación: muestra lo que suena y permite controlarlo sin abrir el reproductor.
+* El mini reproductor actualiza sus datos al cambiar de canción dentro de una lista.
+* Corrección al elegir una lista para que suene la canción tocada y no otra.
+* Imagen estática en el mini reproductor en lugar del disco animado, que iba a tirones en dispositivos con poca memoria.
+* Modo aleatorio y repetición en el reproductor, y la tarjeta «Recientes» reproduce todas las canciones aunque solo muestre tres.
+* Build de Android ajustado (reglas de ProGuard) para que la reproducción en segundo plano no se rompa en la versión de la tienda.
 
 ## [3.1.2] - 30 de abril de 2021
-* Corrección de la información de la tienda.
-* Corrección de la versión en iOS.
+Primera versión publicada en App Store.
+* Nueva librería de audio (assets_audio_player) con controles en la pantalla de bloqueo de Android e iOS, y permiso para seguir sonando con el teléfono bloqueado.
+* Soporte para iPhone: configuración del proyecto, icono y pantalla de bienvenida adaptada; en iOS no se ofrece descargar canciones por las normas de Apple.
+* Notificaciones push y mejor comportamiento en pantallas pequeñas.
+* Las peticiones al servidor pasan a la librería dio, con mejor manejo de errores HTTPS.
+* Rendimiento: las imágenes no se recargan al pasar del carrusel a la página del álbum, y se corrigió un salto raro al pulsar anterior o siguiente.
+* Corrección de la información de la tienda y de la versión en iOS.
 
 ## [3.0.1] - 3 de abril de 2021
-* Cambio y carga de listas de reproducción con interacción del usuario.
-* Nueva librería de audio.
-* Barra de búsqueda.
-* Temas personalizables.
-* Página de información con contacto.
+Primera versión completa de la app de música en Google Play.
+* Descargas y canciones favoritas, con solicitud de permisos para que la descarga no falle.
+* Búsqueda de canciones en el catálogo.
+* Páginas de álbum con sus canciones, «Ver todos» los álbumes y todas las canciones recientes, con transiciones laterales entre páginas.
+* Temas personalizables (claro y oscuro), pantalla de Información con contacto y correo, y agradecimientos a los artistas.
+* Tutorial de bienvenida, pantallas vacías con mensaje claro y portada grande en el reproductor.
+* Icono de la app para Android e iOS; soporte desde Android 4.1.
 
 ## [3.0.0] - 3 de diciembre de 2020
-* Reescritura de la app con Provider en lugar de BLoC.
-* Modelo de inicio conectado a la API.
-* Animaciones y carrusel de álbumes en Inicio.
+Reescritura de la app de música desde cero.
+* Se abandona el patrón BLoC de la 2.x y la app se reconstruye con Provider y clases base para los estados de carga, vacío y error.
+* Inicio conectado a la API del catálogo, con carrusel de álbumes «Para ti» y animaciones.
+* Primeras páginas de álbum, reproductor, cambio de tema, avisos emergentes, Información y Novedades (leídas desde GitHub).
 
 ## [2.7.0] - 25 de septiembre de 2020
 * Sitio web para cargar la biblioteca musical.
-* API con canciones, autores, metadatos y filtros.
+* API propia con canciones, álbumes, autores y metadatos, con filtros por recurso.
 
 ## [2.5.0] - 25 de mayo de 2020
-* Mejor comportamiento al cargar otra lista.
-* Menor consumo de memoria en dispositivos de gama media.
 * Backend para guardar canciones, álbumes y autores.
+* Mejor comportamiento al cargar otra lista de reproducción.
+* Menor consumo de memoria en dispositivos de gama media.
 
 ## [2.4.0] - 3 de abril de 2020
-* Patrón BLoC en todo el proyecto.
-* Interfaz para navegar entre álbumes y canciones.
+Nace IDC Music dentro de la app de eventos.
+* Pestaña de música con navegación entre colecciones, álbumes y canciones, con el patrón BLoC en todo el proyecto.
+* Nombre oficial «IDC Music», imágenes en caché y enlaces a la tienda según la plataforma.
+* Se retira la librería de traducciones incompatible con Flutter 1.12.
 
 ## [2.0.8] - 1 de marzo de 2020
-* Storyboard de Acapella Music.
+* Storyboard de Acapella Music y mejoras de experiencia en las estadísticas de eventos.
+* Ajustes para la versión de iOS.
 
 ## [2.0.5] - 11 de octubre de 2019
-* Diálogo de presentación, patrocinador en Información y contacto por WhatsApp.
+Última etapa de la app de eventos de la IDC, antes de convertirse en app de música.
+* Diálogo de presentación e inicio de sesión, fecha de bautismo y cumpleaños en el perfil (con corrección para el tema oscuro).
+* Admisiones de eventos: registro de asistentes con moneda, cierres de caja, resumen de lo recaudado y gráficas.
+* Apartado «Conviértete en patrocinador» en Información y contacto por WhatsApp.
 
 ## [1.0.0] - 23 de septiembre de 2019
-* Agenda, oradores y eventos.
+* Agenda por días y talleres, oradores asignados a cada evento y pantalla de oradores.
+* Eventos con ubicación en el mapa, búsqueda pública, orden por fecha y compartir por cualquier medio.
 
 ## [0.1.0] - 24 de agosto de 2019
-* Primera versión alfa.
+* Primera versión alfa: inicio de sesión con Firebase, perfil de usuario y primera pantalla de eventos.
