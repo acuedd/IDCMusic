@@ -6,7 +6,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 /// [DailyNotifier] real con flutter_local_notifications. Canal propio
-/// («Mensaje del día»), distinto del de reproducción de just_audio_background.
+/// («Mensaje del día»), distinto del de reproducción de audio_service.
 /// Sin alarmas exactas (`inexactAllowWhileIdle`): Android puede retrasar el
 /// aviso unos minutos, pero no hace falta el permiso SCHEDULE_EXACT_ALARM.
 class LocalDailyNotifier implements DailyNotifier {
