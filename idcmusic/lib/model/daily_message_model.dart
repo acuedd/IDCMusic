@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/service/widget_bridge.dart';
+import 'package:church_of_christ/service/widget_cover_store.dart';
 import 'package:church_of_christ/utils/daily_messages.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -156,9 +157,27 @@ class WidgetDailyEntry {
   final String? songId;
   final String? songTitle;
 
-  const WidgetDailyEntry({required this.day, required this.text, required this.source, this.songId, this.songTitle});
+  /// Portada de la canción en la red; solo sirve para resolver [coverPath].
+  final String? coverUrl;
 
-  Map<String, dynamic> toJson() => {'day': day, 'text': text, 'source': source, 'songId': songId, 'songTitle': songTitle};
+  /// Portada ya descargada (ruta local) o `null`.
+  final String? coverPath;
+
+  const WidgetDailyEntry({
+    required this.day,
+    required this.text,
+    required this.source,
+    this.songId,
+    this.songTitle,
+    this.coverUrl,
+    this.coverPath,
+  });
+
+  WidgetDailyEntry withCover(String? path) => WidgetDailyEntry(
+      day: day, text: text, source: source, songId: songId, songTitle: songTitle, coverUrl: coverUrl, coverPath: path);
+
+  Map<String, dynamic> toJson() =>
+      {'day': day, 'text': text, 'source': source, 'songId': songId, 'songTitle': songTitle, 'coverPath': coverPath};
 }
 
 // ── Notificación diaria ─────────────────────────────────────────────────
@@ -199,7 +218,10 @@ class DailyMessageModel extends ChangeNotifier {
   /// Refresco del widget de inicio; sin él solo se escriben las preferencias.
   final WidgetBridge? widgetBridge;
 
-  DailyMessageModel({this.notifier, List<Song> Function()? songs, this.widgetBridge})
+  /// Portadas para el widget; sin él las entradas van sin imagen.
+  final WidgetCoverStore? coverStore;
+
+  DailyMessageModel({this.notifier, List<Song> Function()? songs, this.widgetBridge, this.coverStore})
       : songs = songs ?? (() => const []);
 
   bool _enabled = true;
@@ -264,6 +286,7 @@ class DailyMessageModel extends ChangeNotifier {
       source: msg.source,
       songId: song?.songid == null ? null : '${song!.songid}',
       songTitle: song?.title,
+      coverUrl: song?.pic,
     );
   }
 
@@ -273,6 +296,11 @@ class DailyMessageModel extends ChangeNotifier {
     try {
       final p = await SharedPreferences.getInstance();
       final entries = widgetEntries(now ?? DateTime.now());
+      // Solo la portada de hoy: el widget no muestra la de otros días.
+      final store = coverStore;
+      if (store != null && entries.isNotEmpty) {
+        entries[0] = entries[0].withCover(await store.ensure(entries[0].coverUrl, 'day'));
+      }
       await p.setString(kWidgetDaily, jsonEncode([for (final e in entries) e.toJson()]));
       await widgetBridge?.refresh();
     } catch (e) {

@@ -4,10 +4,14 @@
     <string name="widget_label">Acaplayer</string>
     <string name="widget_description">Mensaje del día y controles de Acaplayer</string>
     <string name="widget_empty">Abre Acaplayer para ver el mensaje de hoy</string>
-    <string name="widget_song_of_day">Canción del día: %1$s</string>
-    <string name="widget_now_playing">Ahora suena: %1$s</string>
+    <string name="widget_song_of_day">Canción del día · %1$s</string>
+    <string name="widget_now_playing">Ahora suena · %1$s</string>
     <string name="widget_prev">Anterior</string>
     <string name="widget_play">Reproducir</string>
     <string name="widget_pause">Pausar</string>
     <string name="widget_next">Siguiente</string>
+    <string name="widget_play_song">Reproducir la canción del día</string>
+    <string name="widget_open_app">Abrir Acaplayer</string>
+    <string name="widget_cover">Portada</string>
+    <string name="widget_today">Mensaje de hoy</string>
 </resources>

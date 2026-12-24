@@ -6,6 +6,7 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/car/car_library.dart';
 import 'package:church_of_christ/service/widget_bridge.dart';
+import 'package:church_of_christ/service/widget_cover_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'package:just_audio/just_audio.dart';
@@ -30,9 +31,10 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
   static const channelId = 'gt.com.acuedd.idcmusic.channel.audio';
 
   /// Registra el servicio con el sistema. Debe llamarse antes de `runApp`.
-  static Future<AcaplayerAudioHandler> init({required Color notificationColor, WidgetBridge? widgetBridge}) async {
+  static Future<AcaplayerAudioHandler> init(
+      {required Color notificationColor, WidgetBridge? widgetBridge, WidgetCoverStore? coverStore}) async {
     final h = await AudioService.init(
-      builder: () => AcaplayerAudioHandler(widgetBridge: widgetBridge),
+      builder: () => AcaplayerAudioHandler(widgetBridge: widgetBridge, coverStore: coverStore),
       config: AudioServiceConfig(
         androidNotificationChannelId: channelId,
         androidNotificationChannelName: 'Reproducción',
@@ -54,7 +56,10 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
   /// reproducir/pausar se deja en `widget_now`.
   final WidgetBridge? widgetBridge;
 
-  AcaplayerAudioHandler({this.widgetBridge}) {
+  /// Portada de la pista actual para el widget (`now.jpg`).
+  final WidgetCoverStore? coverStore;
+
+  AcaplayerAudioHandler({this.widgetBridge, this.coverStore}) {
     if (widgetBridge == null) return;
     _widgetSubs.add(mediaItem.listen((_) => _publishNow()));
     _widgetSubs.add(playbackState.listen((_) => _publishNow()));
@@ -67,15 +72,38 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
   String? _lastNow;
   Future<void> _nowWrites = Future.value();
 
+  /// Portada ya descargada y la URL de la que salió.
+  String? _coverUrl;
+  String? _coverPath;
+  String? _coverPending;
+
   void _publishNow() {
     final item = mediaItem.value;
+    final url = item?.artUri?.toString();
+    final cover = url != null && url == _coverUrl ? _coverPath : null;
     final now = item == null
         ? null
-        : jsonEncode({'title': item.title, 'artist': item.artist, 'playing': playbackState.value.playing});
+        : jsonEncode(
+            {'title': item.title, 'artist': item.artist, 'playing': playbackState.value.playing, 'coverPath': cover});
+    _fetchCover(url);
     if (now == _lastNow) return;
     _lastNow = now;
     // Encadenadas para que la última escritura sea siempre el último estado.
     _nowWrites = _nowWrites.then((_) => _writeNow(now));
+  }
+
+  /// Baja la portada en segundo plano: el widget ya se pintó sin ella y se
+  /// vuelve a pintar cuando llega, si la pista sigue siendo la misma.
+  void _fetchCover(String? url) {
+    final store = coverStore;
+    if (store == null || url == null || url == _coverUrl || url == _coverPending) return;
+    _coverPending = url;
+    store.ensure(url, 'now').then((path) {
+      if (_coverPending == url) _coverPending = null;
+      _coverUrl = url;
+      _coverPath = path;
+      if (path != null && mediaItem.value?.artUri?.toString() == url) _publishNow();
+    });
   }
 
   Future<void> _writeNow(String? now) async {
@@ -230,8 +258,18 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
     }
   }
 
+  /// Se consulta antes de reproducir por una orden del sistema (widget,
+  /// auriculares, pantalla de bloqueo). Tras reabrir la app, la última sesión
+  /// está restaurada en el modelo pero el motor no tiene la cola: el modelo
+  /// la abre y devuelve `true`; si devuelve `false`, reproduce el motor.
+  Future<bool> Function()? onPlay;
+
   @override
-  Future<void> play() => _run((t) => t.play());
+  Future<void> play() async {
+    final hook = onPlay;
+    if (hook != null && await hook()) return;
+    await _run((t) => t.play());
+  }
   @override
   Future<void> pause() => _run((t) => t.pause());
   @override

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Widget de inicio, tema oscuro (paleta de la app) -->
-    <color name="widget_bg">#201D23</color>
+    <color name="widget_bg_start">#17151A</color>
+    <color name="widget_bg_end">#221E27</color>
+    <color name="widget_on_accent">#17151A</color>
     <color name="widget_text">#F3EEE8</color>
     <color name="widget_muted">#A49C96</color>
-    <color name="widget_accent">#FFA66B</color>
+    <color name="widget_accent">#F26B1D</color>
     <color name="widget_divider">#312C36</color>
 </resources>
