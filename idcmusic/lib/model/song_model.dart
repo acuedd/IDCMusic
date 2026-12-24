@@ -73,6 +73,8 @@ class SongModel with ChangeNotifier {
     _subs.add(this.engine.errors.listen(_onEngineFailed));
     final saved = _prefs?.getDouble(kPlaybackSpeed);
     if (saved != null && saved >= minSpeed && saved <= maxSpeed) _speed = _roundSpeed(saved);
+    final savedPitch = _prefs?.getInt(kPlaybackPitch);
+    if (savedPitch != null && savedPitch >= minPitch && savedPitch <= maxPitch) _pitch = savedPitch;
     _crossfadeSeconds = _prefs?.getInt(kCrossfadeSeconds) ?? 0;
     if (!crossfadeOptions.contains(_crossfadeSeconds)) _crossfadeSeconds = 0;
     if (_crossfadeSeconds > 0) _guard(() => this.engine.setCrossfade(_crossfadeSeconds));
@@ -123,6 +125,7 @@ class SongModel with ChangeNotifier {
   static const String kLastQueuePosition = 'kLastQueuePositionMs';
   static const String kLastQueueDuration = 'kLastQueueDurationMs';
   static const String kPlaybackSpeed = 'kPlaybackSpeed';
+  static const String kPlaybackPitch = 'kPlaybackPitch';
 
   /// Cada cuánto se guarda, como mucho, la posición mientras suena.
   static const Duration positionSaveEvery = Duration(seconds: 5);
@@ -238,6 +241,44 @@ class SongModel with ChangeNotifier {
     _prefs?.setDouble(kPlaybackSpeed, speed);
     notifyListeners();
     await _guard(() => engine.setSpeed(speed));
+  }
+
+  // ---- tono ----------------------------------------------------------------
+
+  static const int minPitch = -6;
+  static const int maxPitch = 6;
+
+  int _pitch = 0;
+
+  /// Tono en semitonos respecto al original; no cambia la velocidad.
+  int get pitch => _pitch;
+
+  /// `false` si el motor no sabe cambiar el tono en este dispositivo.
+  bool pitchAvailable = true;
+
+  Future<void> setPitch(int value) async {
+    if (!pitchAvailable) return;
+    final v = value.clamp(minPitch, maxPitch);
+    if (v == _pitch) return;
+    _pitch = v;
+    _prefs?.setInt(kPlaybackPitch, v);
+    notifyListeners();
+    await _applyPitch(v);
+  }
+
+  /// Manda el tono al motor. Un motor sin soporte apaga el control y deja el
+  /// tono original, sin propagar el error.
+  Future<void> _applyPitch(int semitones) async {
+    try {
+      await engine.setPitch(semitones.toDouble());
+    } on UnsupportedError {
+      pitchAvailable = false;
+      _pitch = 0;
+      if (!_disposed) notifyListeners();
+    } catch (_) {
+      _error = 'No se pudo completar la acción';
+      if (!_disposed) notifyListeners();
+    }
   }
 
   final AudioEngine engine;
@@ -746,6 +787,8 @@ class SongModel with ChangeNotifier {
       if (gen != _generation) return; // llegó otra apertura mientras tanto
       _pendingIndex = null; // desde aquí el motor ya describe esta pista
       if (_speed != 1.0) await _guard(() => engine.setSpeed(_speed));
+      if (gen != _generation) return;
+      if (_pitch != 0 && pitchAvailable) await _applyPitch(_pitch);
       if (gen != _generation) return;
       if (!autoplay) {
         // Cargada y en pausa (p. ej. cambiar de voz en el modo práctica).
