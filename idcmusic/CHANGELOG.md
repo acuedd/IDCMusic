@@ -1,7 +1,8 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## [Sin publicar]
+## [4.0.3] - 24 de diciembre de 2026
+La app va más fluida: menos redibujados, catálogo indexado y listas que solo construyen lo visible.
 
 ### Rendimiento
 * Inicio ya no se recompone entero al pausar, reanudar o cambiar de canción: solo observa si hay cola, y las novedades, artistas y temas dejan de recalcularse a cada toque.
