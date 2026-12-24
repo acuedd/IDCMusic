@@ -252,14 +252,15 @@ class PlayerState extends State<Player> {
               mainAxisSize: MainAxisSize.max,
               children: <Widget>[
                 IconButton(
-                  // Alterna el modo en sitio: "siguiente" elegirá al azar sin
-                  // cortar lo que suena ni reconstruir la pantalla.
+                  // Alterna el aleatorio del motor en sitio, sin cortar lo
+                  // que suena: el orden barajado, "anterior" y el avance al
+                  // terminar la pista quedan a cargo del motor.
                   tooltip: _songData.isShuffle
                       ? 'Aleatorio: activado'
                       : 'Aleatorio: desactivado',
                   onPressed: () {
                     Haptics.select();
-                    _songData.changeSuffle();
+                    _songData.toggleShuffle();
                   },
                   icon: Icon(Icons.shuffle,
                       size: 25.0, color: _songData.isShuffle ? accent : muted),

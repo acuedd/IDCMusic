@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 
 /// Cola de reproducción: la pista actual resaltada, arrastrar para reordenar
 /// y deslizar para quitar. Se usa dentro de la hoja inferior del reproductor.
+/// Con aleatorio activo muestra el orden barajado del motor y no se puede
+/// arrastrar: el motor no sabe mover una pista dentro de ese orden.
 class SongListCarousel extends StatefulWidget {
   const SongListCarousel({super.key});
 
@@ -64,6 +66,8 @@ class _SongListCarouselState extends State<SongListCarousel> {
   Widget build(BuildContext context) {
     final songModel = context.watch<SongModel>();
     final songs = songModel.songs;
+    final order = songModel.playOrder;
+    final shuffled = songModel.isShuffle;
     final muted = AppPalette.mutedOf(context);
     final accent = AppPalette.accentOnOf(context);
 
@@ -85,7 +89,7 @@ class _SongListCarouselState extends State<SongListCarousel> {
               ),
             ]),
           ),
-          Text('Arrastra para ordenar', style: TextStyle(fontSize: 11, color: muted)),
+          Text(shuffled ? 'Orden aleatorio' : 'Arrastra para ordenar', style: TextStyle(fontSize: 11, color: muted)),
         ]),
       ),
       Expanded(
@@ -94,7 +98,9 @@ class _SongListCarouselState extends State<SongListCarousel> {
             : ReorderableListView.builder(
                 padding: const EdgeInsets.only(bottom: 24),
                 itemCount: songs.length,
+                buildDefaultDragHandles: !shuffled,
                 onReorder: (from, to) {
+                  if (shuffled) return;
                   if (to > from) to -= 1;
                   Haptics.select();
                   songModel.moveInQueue(from, to);
@@ -109,7 +115,10 @@ class _SongListCarouselState extends State<SongListCarousel> {
                     child: child,
                   ),
                 ),
-                itemBuilder: (context, index) {
+                itemBuilder: (context, position) {
+                  // `position` es el lugar en el orden de reproducción;
+                  // `index` el de la lista real, que es el que entiende el modelo.
+                  final index = order[position];
                   final song = songs[index];
                   final isCurrent = index == songModel.currentSongIndex;
                   final failed = songModel.failedIds.contains('${song.songid}');
@@ -171,16 +180,19 @@ class _SongListCarouselState extends State<SongListCarousel> {
                             icon: Icon(Icons.close, size: 18, color: muted),
                             onPressed: () => _remove(songModel, index),
                           ),
-                          Semantics(
-                            label: 'Arrastrar para reordenar',
-                            child: ReorderableDragStartListener(
-                              index: index,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                child: Icon(Icons.drag_handle, color: muted),
+                          if (shuffled)
+                            const SizedBox(width: 12)
+                          else
+                            Semantics(
+                              label: 'Arrastrar para reordenar',
+                              child: ReorderableDragStartListener(
+                                index: position,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  child: Icon(Icons.drag_handle, color: muted),
+                                ),
                               ),
                             ),
-                          ),
                         ]),
                       ),
                     ),

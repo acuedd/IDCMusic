@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' show pow;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart' show MissingPluginException, PlatformException;
 
 import 'package:audio_service/audio_service.dart';
@@ -11,6 +12,7 @@ import 'package:church_of_christ/player/audio/acaplayer_audio_handler.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/audio/crossfade.dart';
 import 'package:church_of_christ/player/audio/equalizer.dart';
+import 'package:church_of_christ/player/audio/queue_shuffle_order.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -39,6 +41,10 @@ class JustAudioEngine implements AudioEngine {
   StreamSubscription? _noisySub;
   StreamSubscription? _interruptionSub;
   bool _pausedByInterruption = false;
+
+  /// Orden aleatorio propio: "a continuación" entra tras la pista actual y
+  /// el resto de inserciones al final, en vez de a posiciones al azar.
+  final _order = QueueShuffleOrder();
 
   /// Ecualizador nativo; solo se crea en Android (en iOS no hay efecto).
   final AndroidEqualizer? _androidEq;
@@ -225,6 +231,7 @@ class JustAudioEngine implements AudioEngine {
           duration: duration,
           buffered: buffered,
           shuffle: seq?.shuffleModeEnabled ?? false,
+          shuffleIndices: seq?.shuffleIndices ?? const [],
           repeat: _toRepeat(seq?.loopMode ?? LoopMode.off),
         ),
       ).distinct((a, b) =>
@@ -236,6 +243,7 @@ class JustAudioEngine implements AudioEngine {
           a.duration == b.duration &&
           a.buffered == b.buffered &&
           a.shuffle == b.shuffle &&
+          listEquals(a.shuffleIndices, b.shuffleIndices) &&
           a.repeat == b.repeat);
 
   RepeatMode _toRepeat(LoopMode mode) => switch (mode) {
@@ -275,7 +283,11 @@ class JustAudioEngine implements AudioEngine {
         initialIndex: startIndex.clamp(0, songs.isEmpty ? 0 : songs.length - 1),
         initialPosition: initialPosition,
         preload: true,
+        shuffleOrder: _order,
       );
+      // Con aleatorio activo, la cola nueva se baraja con la pista inicial
+      // al frente; si no, el orden barajado sería el que trae por defecto.
+      if (_player.shuffleModeEnabled) await _player.shuffle();
     } catch (e) {
       _errors.add(describe(e));
       rethrow;
@@ -372,7 +384,15 @@ class JustAudioEngine implements AudioEngine {
   Future<void> insertAt(int index, Song song, {LocalPathResolver? localPathOf}) async {
     final n = _player.audioSources.length;
     final i = index.clamp(0, n);
-    await _player.insertAudioSource(i, _source(song, localPathOf));
+    // Insertar justo después de la actual es "reproducir a continuación":
+    // con aleatorio también debe sonar a continuación.
+    final cur = _player.currentIndex;
+    _order.insertAfter = (cur != null && i == cur + 1) ? cur : null;
+    try {
+      await _player.insertAudioSource(i, _source(song, localPathOf));
+    } finally {
+      _order.insertAfter = null;
+    }
   }
 
   @override
