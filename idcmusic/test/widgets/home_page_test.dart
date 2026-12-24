@@ -24,7 +24,7 @@ import '../model/song_model_test.dart' show FakeEngine;
 /// Catálogo que cuenta cuántas veces Inicio le pide las novedades.
 class _CountingCatalog extends Catalog {
   int novedadesCalls = 0;
-  _CountingCatalog({super.songs});
+  _CountingCatalog({required List<Song> songs}) : super.from(Catalog(songs: songs));
 
   @override
   List<Collection> get novedades {
