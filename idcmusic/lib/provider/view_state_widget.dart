@@ -1,86 +1,103 @@
 import 'package:church_of_christ/provider/view_state.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
-import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 
+/// Estado «cargando» de una pantalla: indicador centrado con un texto corto.
 class ViewStateBusyWidget extends StatelessWidget {
   const ViewStateBusyWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        const SizedBox(height: 50.0),
-        const Center(child: Text("Cargando...")),
-        Loader(),
-      ],
-    );
-  }
-}
-
-class ViewStateWidget extends StatelessWidget {
-  final String? title;
-  final String? message;
-  final Widget? image;
-  final Widget? buttonText;
-  final String? buttonTextData;
-  final VoidCallback onPressed;
-
-  const ViewStateWidget({
-    super.key,
-    this.image,
-    this.title,
-    this.message,
-    this.buttonText,
-    required this.onPressed,
-    this.buttonTextData,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final titleStyle =
-        (Theme.of(context).textTheme.titleLarge ?? const TextStyle()).copyWith(color: Colors.grey);
-    final messageStyle = titleStyle.copyWith(
-        color: (titleStyle.color ?? Colors.grey).withValues(alpha: 0.7), fontSize: 14);
-
     return Center(
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          image ?? Icon(IconFonts.pageError, size: 80, color: Colors.grey[500]),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 30),
-            child: Column(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: <Widget>[
-                Text(title ?? 'No se pudo cargar', style: titleStyle),
-                const SizedBox(height: 20),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 200, minHeight: 150),
-                  child: SingleChildScrollView(
-                    child: Text(message ?? '', style: messageStyle),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Center(
-            child: ViewStateButton(
-              textData: buttonTextData,
-              onPressed: onPressed,
-              child: buttonText,
-            ),
-          ),
+          Loader(),
+          const SizedBox(height: 12),
+          Text('Cargando…', style: TextStyle(color: AppPalette.mutedOf(context), fontSize: 14)),
         ],
       ),
     );
   }
 }
 
+/// Pantalla de estado (error, vacío, sin conexión) con el estilo de la app:
+/// icono en un círculo con el acento, título, explicación corta y un botón
+/// principal; [secondary] añade una acción alternativa debajo (p. ej. ir a
+/// lo que sí está disponible sin conexión).
+class ViewStateWidget extends StatelessWidget {
+  final String? title;
+  final String? message;
+
+  /// Icono del círculo; se ignora si se da [image].
+  final IconData? icon;
+  final Widget? image;
+  final Widget? buttonText;
+  final String? buttonTextData;
+  final VoidCallback onPressed;
+  final Widget? secondary;
+
+  const ViewStateWidget({
+    super.key,
+    this.image,
+    this.icon,
+    this.title,
+    this.message,
+    this.buttonText,
+    required this.onPressed,
+    this.buttonTextData,
+    this.secondary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppPalette.accentOnOf(context);
+    final muted = AppPalette.mutedOf(context);
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final text = message?.trim() ?? '';
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(32, 24, 32, 32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              image ??
+                  Container(
+                    width: 104,
+                    height: 104,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.secondary.withAlpha(AppPalette.isDark(context) ? 40 : 28),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon ?? Icons.error_outline_rounded, size: 48, color: accent),
+                  ),
+              const SizedBox(height: 24),
+              Text(
+                title ?? 'No se pudo cargar',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: onSurface, height: 1.2),
+              ),
+              if (text.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: muted, height: 1.45)),
+              ],
+              const SizedBox(height: 28),
+              ViewStateButton(textData: buttonTextData, onPressed: onPressed, child: buttonText),
+              if (secondary != null) ...[const SizedBox(height: 6), secondary!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Error de carga. Sin red muestra «Sin conexión» y recuerda que las
+/// descargas, listas y canciones propias siguen disponibles.
 class ViewStateErrorWidget extends StatelessWidget {
   final ViewStateError error;
   final String? title;
@@ -89,6 +106,11 @@ class ViewStateErrorWidget extends StatelessWidget {
   final Widget? buttonText;
   final String? buttonTextData;
   final VoidCallback onPressed;
+  final Widget? secondary;
+
+  /// Si es `false`, sin red no se añade la frase sobre lo que sigue
+  /// disponible (para pantallas que no son el catálogo).
+  final bool offlineHint;
 
   const ViewStateErrorWidget({
     super.key,
@@ -99,40 +121,43 @@ class ViewStateErrorWidget extends StatelessWidget {
     this.buttonText,
     this.buttonTextData,
     required this.onPressed,
+    this.secondary,
+    this.offlineHint = true,
   });
+
+  static const offlineTitle = 'Sin conexión';
+  static const offlineMessage = 'No pudimos cargar el catálogo. Revisa el wifi o los datos y vuelve a intentarlo.';
+  static const offlineAvailable = 'Tus descargas, listas y canciones propias siguen disponibles en Biblioteca.';
+  static const genericTitle = 'No se pudo cargar';
+  static const genericMessage = 'Algo salió mal al cargar. Inténtalo de nuevo en un momento.';
 
   @override
   Widget build(BuildContext context) {
-    Widget defaultImage;
-    String defaultTitle;
-    String? errorMessage = error.message;
-    const defaultTextData = 'Reintentar';
-    switch (error.errorType) {
-      case ErrorType.networkError:
-        defaultImage = Transform.translate(
-          offset: const Offset(-50, 0),
-          child: const Icon(IconFonts.pageNetworkError, size: 100, color: Colors.grey),
-        );
-        defaultTitle = "No se pudo cargar, revisa tu conexión";
-        errorMessage = '';
-        break;
-      case ErrorType.defaultError:
-        defaultImage = const Icon(IconFonts.pageError, size: 100, color: Colors.grey);
-        defaultTitle = "No se pudo cargar";
-        break;
+    final offline = error.isNetworkError;
+    final String defaultMessage;
+    if (offline) {
+      defaultMessage = offlineHint ? '$offlineMessage\n\n$offlineAvailable' : offlineMessage;
+    } else {
+      // El mensaje del servidor solo si es corto y legible; una excepción
+      // volcada entera no ayuda a nadie.
+      final m = (error.message ?? '').trim();
+      final readable = m.isNotEmpty && m.length <= 140 && !m.contains('Exception') && !m.contains('Error:');
+      defaultMessage = readable ? m : genericMessage;
     }
-
     return ViewStateWidget(
       onPressed: onPressed,
-      image: image ?? defaultImage,
-      title: title ?? defaultTitle,
-      message: message ?? errorMessage,
-      buttonTextData: buttonTextData ?? defaultTextData,
+      image: image,
+      icon: offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded,
+      title: title ?? (offline ? offlineTitle : genericTitle),
+      message: message ?? defaultMessage,
+      buttonTextData: buttonTextData ?? 'Reintentar',
       buttonText: buttonText,
+      secondary: secondary,
     );
   }
 }
 
+/// Lista sin elementos.
 class ViewStateEmptyWidget extends StatelessWidget {
   final String? message;
   final Widget? image;
@@ -151,14 +176,17 @@ class ViewStateEmptyWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return ViewStateWidget(
       onPressed: onPressed,
-      image: image ?? const Icon(IconFonts.pageEmpty, size: 100, color: Colors.grey),
-      title: message ?? "No hay nada por aquí",
+      image: image,
+      icon: Icons.library_music_outlined,
+      title: message ?? 'No hay nada por aquí',
+      message: 'Desliza hacia abajo o toca el botón para volver a cargar.',
       buttonText: buttonText,
-      buttonTextData: "Actualizar",
+      buttonTextData: 'Actualizar',
     );
   }
 }
 
+/// Botón principal de las pantallas de estado: relleno con el acento.
 class ViewStateButton extends StatelessWidget {
   final VoidCallback onPressed;
   final Widget? child;
@@ -169,13 +197,14 @@ class ViewStateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.grey,
-        side: BorderSide(color: Theme.of(context).splashColor),
+    return FilledButton.icon(
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
       ),
       onPressed: onPressed,
-      child: child ?? Text(textData ?? "Reintentar", style: const TextStyle(wordSpacing: 5)),
+      icon: const Icon(Icons.refresh_rounded, size: 20),
+      label: child ?? Text(textData ?? 'Reintentar'),
     );
   }
 }

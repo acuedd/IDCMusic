@@ -216,7 +216,16 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
   Widget _body(BuildContext context, HomeModel home) {
     if (home.busy && !home.hasData) return const HomeSkeleton();
     if (home.error && !home.hasData) {
-      return ViewStateErrorWidget(error: home.viewStateError!, onPressed: home.initData);
+      // Sin catálogo no hay Inicio, pero la biblioteca local sí funciona.
+      return ViewStateErrorWidget(
+        error: home.viewStateError!,
+        onPressed: home.initData,
+        secondary: TextButton.icon(
+          onPressed: () => LibraryPage.open(context),
+          icon: const Icon(Icons.library_music_outlined, size: 18),
+          label: const Text('Ir a mi biblioteca'),
+        ),
+      );
     }
     final catalog = home.catalog;
     // Con el catálogo listo, la notificación diaria ya puede nombrar la canción.
