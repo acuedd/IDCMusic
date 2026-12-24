@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:math' show pow;
+
+import 'package:flutter/services.dart' show MissingPluginException, PlatformException;
 
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:audio_session/audio_session.dart';
@@ -329,6 +332,19 @@ class JustAudioEngine implements AudioEngine {
 
   @override
   Future<void> setSpeed(double speed) => _player.setSpeed(speed);
+
+  /// Solo Android (Sonic en ExoPlayer); en iOS just_audio no lo implementa.
+  @override
+  Future<void> setPitch(double semitones) async {
+    if (!Platform.isAndroid) throw UnsupportedError('Cambiar el tono no está disponible en esta plataforma');
+    try {
+      await _player.setPitch(pow(2, semitones / 12).toDouble());
+    } on PlatformException catch (e) {
+      throw UnsupportedError('setPitch: ${e.message}');
+    } on MissingPluginException catch (e) {
+      throw UnsupportedError('setPitch: ${e.message}');
+    }
+  }
 
   @override
   Future<void> removeAt(int index) async {

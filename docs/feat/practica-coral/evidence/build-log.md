@@ -15,3 +15,8 @@
 - Título: `name_collection` mayoritario sin « - Vox estudio» si normaliza igual que la clave; si no, el `songTitle` más frecuente.
 - Tests ajustados: `test/model/choral_practice_test.dart` (clave `un dia ire`; caso extra AC2: dos cantos en el mismo `id_collection` → 2 grupos, mismo canto en otro álbum se une; lista exacta de los 13 títulos).
 - `fvm flutter test test/model/choral_practice_test.dart` → `+27: All tests passed!`.
+
+## C. Modelo del modo práctica
+- Rojo: `fvm flutter test test/model/choral_practice_model_test.dart` → no compila (no existe `choral_practice_model.dart` ni `AudioEngine.setPitch`).
+- Verde: mismo comando → `+10: All tests passed!` (AC3 cambio de voz con posición y play/pausa, preferencias de voz; AC4 bucle A=10/B=20/repeat=2 sin pausa: un seek(10) y luego pausa con `isLooping=false`; pausa de 2 s entre vueltas; secciones persistidas; AC5 `UnsupportedError` → `pitchAvailable=false`; tono −6…+6 y restauración de tono/velocidad al salir; cuenta 1-2-3-4 escalada por la velocidad).
+- Regresión: `fvm flutter test test/model/song_model_*.dart test/player` → `+69: All tests passed!`.

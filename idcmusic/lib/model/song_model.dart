@@ -653,14 +653,14 @@ class SongModel with ChangeNotifier {
     });
   }
 
-  Future<void> _openAt(int index) async {
+  Future<void> _openAt(int index, {Duration? position, bool autoplay = true}) async {
     if (_songs.isEmpty) return;
     _generation++;
     final gen = _generation;
     _currentSongIndex = index.clamp(0, _songs.length - 1);
     _pendingIndex = _currentSongIndex;
     // Primera apertura de una sesión restaurada: retoma donde se quedó.
-    final initial = _restoredPending ? _pendingSeek : null;
+    final initial = position ?? (_restoredPending ? _pendingSeek : null);
     _restoredPending = false;
     _pendingSeek = null;
     _saveIndex();
@@ -678,6 +678,13 @@ class SongModel with ChangeNotifier {
       _pendingIndex = null; // desde aquí el motor ya describe esta pista
       if (_speed != 1.0) await _guard(() => engine.setSpeed(_speed));
       if (gen != _generation) return;
+      if (!autoplay) {
+        // Cargada y en pausa (p. ej. cambiar de voz en el modo práctica).
+        _cancelLoadTimer();
+        _isBuffering = false;
+        notifyListeners();
+        return;
+      }
       _startPlayback();
     } catch (_) {
       // El motor ya emitió el error por su stream; aquí solo garantizamos
@@ -691,11 +698,14 @@ class SongModel with ChangeNotifier {
 
   /// Abre la cola en [startIndex] (o el índice actual) y reproduce. Si el
   /// usuario pide explícitamente una pista que había fallado, se reintenta.
-  Future<void> open({int? startIndex}) async {
+  ///
+  /// Con [position] la pista arranca en ese punto; con `autoplay: false`
+  /// queda cargada y en pausa.
+  Future<void> open({int? startIndex, Duration? position, bool autoplay = true}) async {
     if (_songs.isEmpty) return;
     final index = (startIndex ?? _pendingIndex ?? _currentSongIndex).clamp(0, _songs.length - 1);
     _failedIds.remove(_idOf(_songs[index]));
-    await _openAt(index);
+    await _openAt(index, position: position, autoplay: autoplay);
   }
 
   Future<void> retry() => open();

@@ -6,3 +6,7 @@
 - D4 «alto» también cuenta como Contralto; una voz sin nombre se muestra como «Voz» (grupo otra).
 - D2 (revisada) Clave de canto = `normalize(songTitle)` de `search_index.dart`; si queda vacía, `song:<songid>`. Sustituye a la clave por `id_collection`.
 - D5 Consecuencia de la regla del título: con el fixture real salen «Ven adorar» (álbum «Ven a adorar» no coincide con la clave «ven adorar») y «Jesucrito conmigo va» (álbum «Jesucristo…» tampoco). La spec pone «Ven a adorar» como ejemplo de nombre bonito, pero la regla escrita da «Ven adorar»; se siguió la regla. Si se quiere el nombre del álbum también en esos casos, haría falta una comparación difusa (fuera de alcance).
+- D6 La posición se sigue con `SongModel.snapshots` (stream del motor), no con `addListener`: `SongModel` no notifica en cada cambio de posición. Sigue sin haber temporizadores de sondeo; `addListener` no hace falta.
+- D7 `SongModel.open` gana `position` y `autoplay` (por defecto el comportamiento de siempre) para cambiar de voz cargando la pista nueva en la misma posición y sin arrancarla si estaba en pausa. Cola de una sola pista (`setQueue([pista])`).
+- D8 `JustAudioEngine.setPitch` lanza `UnsupportedError` fuera de Android y convierte `PlatformException`/`MissingPluginException` en `UnsupportedError`. just_audio 0.10.6 expone `setPitch`. Al cambiar de voz se vuelve a aplicar el tono.
+- D9 Velocidad del modo práctica: 0.5–1.5 recortado en el modelo; al salir vuelve la velocidad previa (pasa por `SongModel.setSpeed`, así que también se guarda la previa).
