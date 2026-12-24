@@ -1,5 +1,4 @@
 import 'package:church_of_christ/model/catalog.dart';
-import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 
@@ -58,7 +57,7 @@ class SmartLists {
           id: choralId,
           title: 'Práctica coral',
           subtitle: 'Pistas Vox Estudio por canto',
-          songs: catalog.songs.where((s) => s.isChoralPractice).toList()),
+          songs: List.of(catalog.choralSongs)),
     ];
     final byArtist = <String, List<Song>>{};
     for (final s in favorites) {

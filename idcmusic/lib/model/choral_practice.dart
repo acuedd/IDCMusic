@@ -49,6 +49,14 @@ class ChoralTrack {
     return ChoralTrack._(song, voice.isEmpty ? 'Voz' : voice, songTitle, group, number);
   }
 
+  /// Lectura mínima de una pista marcada como coral en la caché (`choral:
+  /// true`) cuyo título no trae la marca: voz genérica y el título como canto.
+  static ChoralTrack fallback(Song song) {
+    final album = stripCollectionSuffix('${song.name_collection ?? ''}');
+    final title = (song.title ?? '').trim();
+    return ChoralTrack._(song, 'Voz', title.isNotEmpty ? title : album, VoiceGroup.otra, 0);
+  }
+
   /// Nombre del álbum sin « - Vox estudio».
   static String stripCollectionSuffix(String name) => name.replaceFirst(_collectionSuffix, '').trim();
 
@@ -225,13 +233,20 @@ const _none = Object();
 
 extension ChoralSongX on Song {
   /// La lectura vox estudio de esta pista (se calcula una vez por objeto).
+  /// Si la pista trae la clasificación guardada ([Song.choralHint]) se
+  /// respeta: `false` no se reparsea y `true` cuenta aunque falte la marca.
   ChoralTrack? get choralTrack {
     final cached = _cache[this];
     if (cached != null) return identical(cached, _none) ? null : cached as ChoralTrack;
-    final t = ChoralTrack.parse(this);
+    final hint = choralHint;
+    final t = hint == false ? null : (ChoralTrack.parse(this) ?? (hint == true ? ChoralTrack.fallback(this) : null));
     _cache[this] = t ?? _none;
     return t;
   }
 
   bool get isChoralPractice => choralTrack != null;
 }
+
+/// Quita las pistas Vox Estudio de una lista pedida al servidor (álbumes,
+/// artistas, «todas las canciones»): solo se llega a ellas por «Práctica coral».
+List<Song> withoutChoral(List<Song> songs) => songs.where((s) => !s.isChoralPractice).toList();

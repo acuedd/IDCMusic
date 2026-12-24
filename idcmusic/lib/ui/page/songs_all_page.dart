@@ -1,5 +1,6 @@
 
 
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
@@ -36,7 +37,7 @@ class _SongsAllCarouselState extends State<SongsAllCarousel>{
                 },
                 model: SongListModel(recently: widget.recently),
                 builder: (context, model,child){
-                  List<Song> mylist = convertResponseToListSong(model.list["resources"] ?? []);
+                  List<Song> mylist = withoutChoral(convertResponseToListSong(model.list["resources"] ?? []));
                   if(model.busy){
                     return Column(
                       mainAxisAlignment: MainAxisAlignment.center,

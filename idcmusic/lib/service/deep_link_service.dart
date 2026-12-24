@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:church_of_christ/model/catalog.dart';
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:flutter/foundation.dart';
@@ -113,10 +114,23 @@ class DeepLinks {
   /// están.
   static List<Song> songsFor(Catalog catalog, List<String> ids) {
     final byId = <String, Song>{};
-    for (final s in catalog.songs) {
+    // Lista compartida explícita: se respeta tal cual, corales incluidas.
+    for (final s in catalog.allSongs) {
       byId.putIfAbsent('${s.songid}'.trim(), () => s);
     }
     return [for (final id in ids) if (byId[id] != null) byId[id]!];
+  }
+
+  /// Canto y voz para un enlace a una pista Vox Estudio (se abre el modo
+  /// práctica, no el reproductor); null si el id no es coral.
+  static ({ChoralSong song, ChoralTrack track})? choralFor(Catalog catalog, String songId) {
+    for (final s in catalog.choralSongs) {
+      if ('${s.songid}'.trim() != songId) continue;
+      final c = ChoralSongs.of(s, catalog.choralSongs);
+      final t = c?.trackOf(s);
+      return c == null || t == null ? null : (song: c, track: t);
+    }
+    return null;
   }
 
   /// Cola a reproducir para una canción del catálogo: su colección completa

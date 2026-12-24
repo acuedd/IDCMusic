@@ -154,4 +154,25 @@ void main() {
       expect(ChoralSongs.group(old).single.title, 'Ven a adorar');
     });
   });
+
+  group('mapeo persistido (choralHint)', () {
+    test('toJson guarda la clasificación y fromJsonMap la respeta sin reparsear', () {
+      final vox = s('Tenor vox estudio - Rey de Reyes');
+      expect(vox.toJson()['choral'], isTrue);
+      expect(s('Vamos a cantar').toJson()['choral'], isFalse);
+      final hinted = Song.fromJsonMap({'songid': 9, 'title': 'Sin marca', 'choral': true});
+      expect(hinted.choralHint, isTrue);
+      expect(hinted.isChoralPractice, isTrue);
+      expect(hinted.choralTrack!.voice, 'Voz');
+      final notChoral = Song.fromJsonMap({'songid': 10, 'title': 'Tenor vox estudio - X', 'choral': false});
+      expect(notChoral.isChoralPractice, isFalse);
+      expect(notChoral.choralTrack, isNull);
+    });
+
+    test('caché vieja sin el campo: se parsea el título', () {
+      final old = Song.fromJsonMap({'songid': 11, 'title': 'Bajo vox estudio - X'});
+      expect(old.choralHint, isNull);
+      expect(old.isChoralPractice, isTrue);
+    });
+  });
 }

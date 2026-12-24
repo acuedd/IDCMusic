@@ -50,8 +50,12 @@ Modo práctica coral, Cómo se clasifica).
    (no solo las escuchadas). Al abrirla (`playlists_page.dart` → detalle), mostrar **una fila por canto**
    (`ChoralSong`): título, «N voces», chips de voces; tocar abre el modo práctica con la primera voz.
    Un botón/`PopupMenu` «Ver pistas sueltas» muestra la lista plana clásica.
-6. `SongFilters` gana `choral: bool` («Práctica coral») y `SongListFilter` lo muestra como chip junto a
-   Descargadas/Favoritas. `applySongFilters` lo respeta.
+6. ~~`SongListFilter` muestra un chip «Práctica coral»~~ — **cambio (ronda 2):** las pistas Vox Estudio son
+   otra clasificación y no entran en la navegación ni en la reproducción normal: `Catalog.songs` solo trae
+   las normales (`choralSongs` / `allSongs` aparte), así que el chip no tiene nada que filtrar en las listas
+   normales y se quitó. `SongFilters.choral` queda en el modelo (sin UI) y `applySongFilters` lo respeta.
+   Se llega a las corales solo por «Práctica coral», un enlace compartido a una pista coral (abre el modo
+   práctica) o una lista propia/compartida que ya las tenga.
 7. En las filas de canción (`songItem.dart` o donde se pinte la fila del catálogo) una etiqueta pequeña
    «PRÁCTICA CORAL» en naranja de marca (`AppPalette.accent` / `accentOn` sobre fondo `#3A2415`) cuando
    `isChoralPractice`; el subtítulo muestra `voice · songTitle` en lugar del título crudo. **El título
@@ -119,7 +123,9 @@ Fuera de alcance (se dice en el PR): «Grabarme» (micrófono) y «Nota inicial�
   vez; a la segunda vez que llega a 20 s pausa y `isLooping` pasa a false.
 - AC5 `setPitch` lanza `UnsupportedError` → `pitchAvailable == false`, sin excepción al usuario.
 - AC6 `SmartLists.build` incluye 'choral-practice' solo si hay pistas vox estudio.
-- AC7 `applySongFilters` con `choral: true` deja solo pistas vox estudio.
+- AC7 `applySongFilters` con `choral: true` deja solo pistas vox estudio (sin chip en la UI, ver B.6).
+  Además `Catalog.songs` excluye las corales: no salen en búsqueda, temas, artistas, álbumes, Aleatorio,
+  Nuevas, «Nunca escuchadas» ni radio; los álbumes solo corales no se listan (`test/model/catalog_choral_test.dart`).
 - AC8 Caché de catálogo antigua (sin `id_collection`) carga sin error.
 - AC9 Widget test: `ChoralPracticePage` muestra los chips de voz y al tocar «Contralto» llama al cambio
   de voz (smoke test, sin audio real).

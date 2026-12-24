@@ -60,7 +60,7 @@ class SongActionsSheet extends StatelessWidget {
               orElse: () => null,
             );
     final playable = song.url != null;
-    final choral = playable ? ChoralSongs.of(song, catalog.songs) : null;
+    final choral = playable ? ChoralSongs.of(song, catalog.choralSongs) : null;
 
     // Cada acción cierra la hoja y actúa con el contexto de la pantalla.
     void run(VoidCallback action) {

@@ -478,7 +478,7 @@ class _PracticeButton extends StatelessWidget {
       onPressed: () {
         List<Song> catalog;
         try {
-          catalog = context.read<HomeModel>().catalog.songs;
+          catalog = context.read<HomeModel>().catalog.choralSongs;
         } on ProviderNotFoundException {
           catalog = const [];
         }
