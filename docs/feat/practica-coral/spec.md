@@ -13,7 +13,10 @@ Modo práctica coral, Cómo se clasifica).
 - `name_collection` casi siempre es `<Canto> - Vox estudio` (13 cantos, 3 sin sufijo: «Solo en Jesús»,
   «Soy la luz del mundo»…). Todas de «Ministerio Proskuneo». `duration` viene vacío en estas pistas.
 - Títulos con erratas y variantes de acento (`Un día ire` / `Un día iré`, `Ven adorar`, `Jesucrito`):
-  **la unificación se hace por `id_collection`**, no por el texto tras el guion.
+  **la unificación se hace por el nombre del canto tras el guion, normalizado** (minúsculas, sin acentos,
+  espacios colapsados). Un álbum puede contener varios cantos, así que `id_collection` NO es la clave;
+  solo sirve para elegir el nombre bonito del canto. Verificado con el catálogo real: agrupar por nombre
+  normalizado da los mismos 13 cantos (`un dia ire` junta las 4 voces).
 - Voces vistas: Soprano, Soprano 1, Soprano 2, Contralto, Tenor, Tenor 1, Tenor 2, Baritono, Bajo, Bajo 1,
   Melodía, Melodia, Melodía 2, Melodía contralto.
 
@@ -31,10 +34,13 @@ Modo práctica coral, Cómo se clasifica).
    Regex sin acentos ni mayúsculas: marca = `vo[xz]\s*(estudio|studio)` o `box\s*(estudio|studio)`;
    separador = ` - `, ` – `, ` — ` (con o sin espacios alrededor). Si no hay separador pero sí marca,
    `songTitle` = `name_collection` sin el sufijo.
-3. `ChoralSong` = canto unificado: `key` (= `id_collection` si existe, si no `name_collection`
-   normalizado), `title` (nombre del álbum sin el sufijo ` - Vox estudio`, con la primera letra en
-   mayúscula; si el álbum no existe, el `songTitle` más frecuente), `author`, `pic`, `tracks`
-   (ordenadas por `voiceOrder`). `ChoralSongs.group(List<Song>) → List<ChoralSong>` ordenados por título.
+3. `ChoralSong` = canto unificado: `key` = `normalize(songTitle)` (usar `normalize` de
+   `lib/model/search_index.dart` si sirve: minúsculas, sin acentos, espacios colapsados). `title`: si el
+   `name_collection` de la mayoría de sus pistas, sin el sufijo ` - Vox estudio`, normaliza igual que la
+   clave, usar ese nombre (bien escrito, p. ej. «Un día iré», «Ven a adorar»); si no, el `songTitle` crudo
+   más frecuente con la primera letra en mayúscula. `author`, `pic` de la primera pista, `tracks`
+   ordenadas por `voiceOrder`. `ChoralSongs.group(List<Song>) → List<ChoralSong>` ordenados por título.
+   Dos pistas con el mismo nombre de canto en álbumes distintos se unifican igualmente.
 4. `Song.isChoralPractice` (extensión o getter cacheado) para usar en filtros y etiquetas.
 
 ### B. Biblioteca y navegación
@@ -102,10 +108,11 @@ Fuera de alcance (se dice en el PR): «Grabarme» (micrófono) y «Nota inicial�
   correctos; devuelve null para «Con la frente en alto», «Me has llamado a lo más alto (Call me
   higher)», «Vamos a cantar».
 - AC2 `ChoralSongs.group` sobre un fixture con las 62 pistas reales (ids 741–803, ver
-  `test/fixtures/vox_estudio_songs.json`, generar desde los datos de este documento con
-  `name_collection`/`id_collection` coherentes) devuelve 13 cantos; «Un día iré» tiene 4 voces aunque
-  sus títulos varíen de acento; «Quiero cantar» tiene 7 en el orden Soprano 1, Soprano 2, Contralto,
-  Tenor 1, Tenor 2, Bajo, Melodía 2.
+  `test/fixtures/vox_estudio_songs.json`) devuelve 13 cantos; «Un día iré» tiene 4 voces aunque sus
+  títulos varíen de acento (`ire`/`iré`); «Quiero cantar» tiene 7 en el orden Soprano 1, Soprano 2,
+  Contralto, Tenor 1, Tenor 2, Bajo, Melodía 2. Caso extra: dos pistas de cantos distintos («Soprano vox
+  estudio - Canto A», «Tenor vox estudio - Canto B») en el MISMO `id_collection` dan 2 cantos, y la
+  misma pista de «Canto A» en otro álbum se une al primero.
 - AC3 Cambiar de voz mantiene la posición (±1 s) y el estado play/pause (test de `ChoralPracticeModel`
   con `SongModel` y un `AudioEngine` falso, como en `test/model/song_model_queue_test.dart`).
 - AC4 Con A=10 s, B=20 s, repeat=2, pauseBetween=0: al recibir position 20 s el modelo hace seek(10) una

@@ -1,4 +1,5 @@
 import 'package:church_of_christ/model/catalog.dart';
+import 'package:church_of_christ/model/search_index.dart' show normalize;
 import 'package:church_of_christ/model/song_model.dart';
 
 /// Familia de voz de una pista de ensayo, en el orden en que se muestran.
@@ -100,7 +101,7 @@ class ChoralTrack {
 
 /// Un canto con todas sus voces de ensayo.
 class ChoralSong {
-  /// `id_collection` si existe; si no, el álbum normalizado.
+  /// Nombre del canto normalizado (ver [ChoralSongs.keyOf]).
   final String key;
   final String title;
   final String author;
@@ -132,12 +133,12 @@ class ChoralSong {
 class ChoralSongs {
   ChoralSongs._();
 
+  /// Clave del canto: el nombre tras el guion, normalizado (minúsculas, sin
+  /// acentos, espacios colapsados). No se usa `id_collection`: un álbum
+  /// puede traer varios cantos y un canto puede estar en varios álbumes.
   static String keyOf(Song song, ChoralTrack track) {
-    final id = '${song.idCollection ?? ''}'.trim();
-    if (id.isNotEmpty && id != 'null') return id;
-    final album = Catalog.normalize(ChoralTrack.stripCollectionSuffix('${song.name_collection ?? ''}'));
-    if (album.isNotEmpty) return 'album:$album';
-    return 'song:${Catalog.normalize(track.songTitle)}';
+    final k = normalize(track.songTitle);
+    return k.isNotEmpty ? k : 'song:${song.songid}';
   }
 
   /// Une las pistas vox estudio de [songs] por canto, ordenados por título.
@@ -174,14 +175,20 @@ class ChoralSongs {
         return c != 0 ? c : Catalog.normalize(a.voice).compareTo(Catalog.normalize(b.voice));
       });
     final first = sorted.first.song;
-    var title = ChoralTrack.stripCollectionSuffix('${first.name_collection ?? ''}');
-    if (title.isEmpty || title == 'null') {
+    // Nombre bonito: el álbum mayoritario, si dice lo mismo que la clave
+    // («Un día iré» en vez de «Un día ire»); si no, el canto más frecuente.
+    String mostFrequent(Iterable<String> values) {
       final counts = <String, int>{};
-      for (final t in sorted) {
-        counts[t.songTitle] = (counts[t.songTitle] ?? 0) + 1;
+      for (final v in values) {
+        counts[v] = (counts[v] ?? 0) + 1;
       }
-      title = counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+      return counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
     }
+
+    final album = mostFrequent(sorted.map((t) => ChoralTrack.stripCollectionSuffix('${t.song.name_collection ?? ''}')));
+    var title = album.isNotEmpty && album != 'null' && normalize(album) == key
+        ? album
+        : mostFrequent(sorted.map((t) => t.songTitle));
     if (title.isNotEmpty) title = title[0].toUpperCase() + title.substring(1);
     return ChoralSong(
       key: key,

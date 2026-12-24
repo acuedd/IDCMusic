@@ -85,12 +85,17 @@ void main() {
       expect(titles, contains('Solo en Jesús'));
       expect(titles, contains('Soy la luz del mundo'));
       expect(groups.fold<int>(0, (n, g) => n + g.tracks.length), 62);
+      expect(titles, [
+        'Abres caminos', 'Bueno es alabar', 'Cerca de ti', 'Cordero de Dios', 'De tal Manera',
+        'Jesucrito conmigo va', 'Quiero Cantar', 'Rey de Reyes', 'Solo en Jesús', 'Soy la luz del mundo',
+        'Un día iré', 'Ven adorar', 'Vine a adorarte',
+      ]);
     });
 
     test('«Un día iré» une 4 voces aunque varíe el acento', () {
       final g = byTitle('Un día iré');
       expect(g.tracks.map((t) => t.voice), ['Soprano', 'Contralto', 'Tenor', 'Bajo']);
-      expect(g.key, '113');
+      expect(g.key, 'un dia ire');
       expect(g.author, 'Ministerio Proskuneo');
     });
 
@@ -100,16 +105,25 @@ void main() {
           ['Soprano 1', 'Soprano 2', 'Contralto', 'Tenor 1', 'Tenor 2', 'Bajo', 'Melodía 2']);
     });
 
-    test('sin id_collection agrupa por álbum normalizado; sin álbum usa el canto más frecuente', () {
+    test('se une por nombre del canto, no por álbum', () {
       final g = ChoralSongs.group([
-        s('Soprano vox estudio - Ven adorar', album: 'Ven a adorar - Vox estudio', id: 1),
-        s('Tenor vox estudio - Ven adorar', album: 'VEN A ADORAR - vox estudio', id: 2),
-        s('Bajo vox estudio - Sin álbum', id: 3),
-        s('Tenor vox estudio - Sin álbum', id: 4),
+        s('Soprano vox estudio - Canto A', idCollection: 50, album: 'Varios - Vox estudio', id: 1),
+        s('Tenor vox estudio - Canto B', idCollection: 50, album: 'Varios - Vox estudio', id: 2),
+        s('Bajo vox estudio - canto  á', idCollection: 60, album: 'Otro álbum', id: 3),
       ]);
       expect(g, hasLength(2));
-      expect(g.map((x) => x.title), ['Sin álbum', 'Ven a adorar']);
-      expect(g.last.tracks, hasLength(2));
+      expect(g.map((x) => x.title), ['Canto A', 'Canto B']);
+      expect(g.first.tracks.map((t) => t.song.songid), [1, 3]);
+    });
+
+    test('título: álbum si coincide con la clave; si no, el canto más frecuente', () {
+      final g = ChoralSongs.group([
+        s('Soprano vox estudio - Ven adorar', album: 'Ven a adorar - Vox estudio', id: 1),
+        s('Tenor vox estudio - Ven adorar', album: 'Ven a adorar - Vox estudio', id: 2),
+        s('Bajo vox estudio - un día ire', album: 'Un día iré - Vox estudio', id: 3),
+        s('Tenor vox estudio - Sin álbum', id: 4),
+      ]);
+      expect(g.map((x) => x.title), ['Sin álbum', 'Un día iré', 'Ven adorar']);
     });
 
     test('voiceFor elige la voz preferida o la del mismo grupo', () {
@@ -133,7 +147,7 @@ void main() {
       ]);
       expect(old.single.idCollection, isNull);
       expect(Song.fromJsonMap({'songid': 1, 'title': 'x'}).idCollection, isNull);
-      expect(ChoralSongs.group(old).single.title, 'Ven a adorar');
+      expect(ChoralSongs.group(old).single.title, 'Ven adorar');
     });
   });
 }
