@@ -9,7 +9,7 @@ void main() {
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-  test('TC-004: refresh sin implementación nativa completa sin excepción', () async {
+  test('refresh sin implementación nativa completa sin excepción', () async {
     await expectLater(const MethodChannelWidgetBridge().refresh(), completes);
   });
 
