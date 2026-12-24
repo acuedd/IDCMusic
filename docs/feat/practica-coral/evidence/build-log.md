@@ -45,3 +45,4 @@
 - Progreso sin duración: `choral_practice_page_test` comprueba «--:--» ×2 con un snapshot sin duración.
 - `fvm flutter test test/model/choral_practice_model_test.dart test/widgets/choral_practice_page_test.dart` → `+14: All tests passed!`.
 - Suite completa `fvm flutter test` → `+357: All tests passed!`. `fvm flutter analyze` → 0 errores (139 avisos/infos, heredados de archivos tocados solo con un import).
+- `fvm flutter build apk --release` → `✓ Built build/app/outputs/flutter-apk/app-release.apk (70.4MB)` (27 s). No instalado (lo instala el coordinador). `android/key.properties` está ignorado y no se commiteó.
