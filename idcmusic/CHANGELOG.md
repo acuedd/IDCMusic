@@ -1,6 +1,11 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [3.9.0] - 23 de diciembre de 2026
+* Práctica coral para las pistas Vox Estudio: las voces de un mismo canto (Soprano, Contralto, Tenor, Barítono, Bajo, Melodía…) se agrupan aunque sus títulos tengan erratas o acentos distintos. En Listas › «Práctica coral» aparece un canto por fila con sus voces; «Ver pistas sueltas» muestra la lista de siempre. Se puede desactivar en Ajustes › Reproducción › «Agrupar pistas Vox Estudio por canto».
+* Modo práctica (desde esa lista, el menú de la canción o el botón «Practicar» del reproductor): cambia de voz sin perder el punto, repite un tramo A–B de 1 a 10 veces con pausa opcional de 2 s, guarda tramos como secciones (Intro, Estrofa 1, Coro…), ajusta la velocidad de 0.5× a 1.5× y el tono en semitonos (solo Android), cuenta 1-2-3-4 antes de entrar y muestra la letra y tus notas. Recuerda tu voz en cada canto y abre la misma voz en los demás.
+* Las pistas Vox Estudio llevan la etiqueta «PRÁCTICA CORAL» en las listas, se leen como «Voz · Canto» y se pueden filtrar con el chip «Práctica coral».
+
 ## [3.8.1] - 23 de diciembre de 2026
 * Reproductor renovado: la portada llena la pantalla y sobre ella van el título, el botón de favorita, la barra de progreso y los controles. Debajo asoma el borde de la tarjeta de letra (o la de notas) para que se vea que hay más al bajar; arrastrar la portada hacia arriba baja hasta ahí y hacia abajo cierra el reproductor. Deslizar a los lados cambia de canción y el doble toque marca favorita, como antes.
 * El nombre visible de la app es «Acaplayer» también en la lista de apps recientes de Android.
