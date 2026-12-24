@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
@@ -64,16 +65,17 @@ class ChoralPracticeModel extends ChangeNotifier {
 
   // ---- voz ---------------------------------------------------------------
 
-  /// Voz al abrir: la guardada para este canto; si no, la pedida; si no, la
-  /// del último grupo usado; si no, la primera.
+  /// Voz al abrir: la pedida explícitamente (p. ej. «Cambiar de voz…»); si
+  /// no, la guardada para este canto; si no, la del último grupo usado; si
+  /// no, la primera.
   ChoralTrack _initialTrack() {
+    if (_explicitInitial) return current;
     final saved = prefs?.getString('$kVoicePrefix${song.key}');
     if (saved != null) {
       for (final t in song.tracks) {
         if ('${t.song.songid}' == saved) return t;
       }
     }
-    if (_explicitInitial) return current;
     final name = prefs?.getString(kLastVoiceGroup);
     final group = VoiceGroup.values.where((g) => g.name == name).firstOrNull;
     if (group != null) return song.trackForGroup(group) ?? current;
@@ -318,8 +320,34 @@ class ChoralPracticeModel extends ChangeNotifier {
     _sub?.cancel();
     _pauseTimer?.cancel();
     _countTimer?.cancel();
-    if (_semitones != 0 && pitchAvailable) songModel.engine.setPitch(0).catchError((_) {});
-    if (songModel.speed != _previousSpeed) songModel.setSpeed(_previousSpeed);
+    final restorePitch = _semitones != 0 && pitchAvailable;
+    final speed = _previousSpeed;
+    // En una microtarea: dispose puede correr mientras se desmonta la página
+    // y SongModel notifica al cambiar la velocidad.
+    Future.microtask(() {
+      if (restorePitch) songModel.engine.setPitch(0).catchError((_) {});
+      if (songModel.speed != speed) songModel.setSpeed(speed);
+    });
     super.dispose();
   }
+}
+
+/// Ajustes del modo práctica guardados en el teléfono.
+class ChoralPrefs {
+  ChoralPrefs._();
+
+  static const kGroupByCanto = 'choral.groupByCanto';
+
+  /// Preferencias de la app, o null si aún no se inicializaron (tests).
+  static SharedPreferences? get prefs {
+    try {
+      return StorageManager.sharedPreferences;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// «Agrupar pistas Vox Estudio por canto» (por defecto sí).
+  static bool get groupByCanto => prefs?.getBool(kGroupByCanto) ?? true;
+  static Future<void> setGroupByCanto(bool value) async => prefs?.setBool(kGroupByCanto, value);
 }

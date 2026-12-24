@@ -10,3 +10,7 @@
 - D7 `SongModel.open` gana `position` y `autoplay` (por defecto el comportamiento de siempre) para cambiar de voz cargando la pista nueva en la misma posición y sin arrancarla si estaba en pausa. Cola de una sola pista (`setQueue([pista])`).
 - D8 `JustAudioEngine.setPitch` lanza `UnsupportedError` fuera de Android y convierte `PlatformException`/`MissingPluginException` en `UnsupportedError`. just_audio 0.10.6 expone `setPitch`. Al cambiar de voz se vuelve a aplicar el tono.
 - D9 Velocidad del modo práctica: 0.5–1.5 recortado en el modelo; al salir vuelve la velocidad previa (pasa por `SongModel.setSpeed`, así que también se guarda la previa).
+- D10 En `SongItem` la línea principal muestra «Voz · Canto» y la insignia «PRÁCTICA CORAL» va delante del artista; `song.title` no se modifica.
+- D11 «Cambiar de voz…» del menú contextual abre el modo práctica con la voz elegida (la voz pedida explícitamente gana a la guardada). Desde la lista de cantos se abre con la voz guardada / el último grupo / la primera.
+- D12 Con «Agrupar por canto» apagado, «Práctica coral» abre la lista plana. La búsqueda no agrupaba cantos antes, así que no hubo nada que desactivar allí.
+- D13 La cuenta de entrada pausa si sonaba, muestra 1–4 (1 s / velocidad cada pulso, con háptica) y luego hace seek(A o la posición actual) + play. Tocar el número la cancela.

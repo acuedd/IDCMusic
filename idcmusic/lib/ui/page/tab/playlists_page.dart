@@ -1,9 +1,11 @@
+import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/smart_lists.dart';
+import 'package:church_of_christ/ui/page/choral_songs_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/playlists/playlist_page.dart';
@@ -185,6 +187,7 @@ class _SmartRow extends StatelessWidget {
         'never-played' => Icons.explore_outlined,
         'recently-added' => Icons.fiber_new_outlined,
         'downloaded-unplayed' => Icons.download_done,
+        SmartLists.choralId => Icons.record_voice_over_outlined,
         _ => Icons.favorite_border,
       };
 
@@ -205,7 +208,9 @@ class _SmartRow extends StatelessWidget {
       subtitle: Text('${list.subtitle} · $n ${n == 1 ? "canción" : "canciones"}',
           maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
       trailing: Icon(Icons.auto_awesome, size: 16, color: AppPalette.mutedOf(context)),
-      onTap: () => SongListPage.open(context, title: list.title, subtitle: list.subtitle, songs: List.of(list.songs)),
+      onTap: () => list.id == SmartLists.choralId && ChoralPrefs.groupByCanto
+          ? ChoralSongsPage.open(context, title: list.title, subtitle: list.subtitle, songs: List.of(list.songs))
+          : SongListPage.open(context, title: list.title, subtitle: list.subtitle, songs: List.of(list.songs)),
     );
   }
 }

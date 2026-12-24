@@ -1,0 +1,407 @@
+import 'package:church_of_christ/model/choral_practice.dart';
+import 'package:church_of_christ/model/choral_practice_model.dart';
+import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/player/audio/audio_engine.dart';
+import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
+import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
+import 'package:church_of_christ/ui/widgets/speed_sheet.dart';
+import 'package:church_of_christ/utils/anims/page_route_anim.dart';
+import 'package:church_of_christ/utils/haptics.dart';
+import 'package:church_of_christ/utils/palette.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+/// Modo práctica coral: una voz del canto a la vez, con bucle A–B,
+/// secciones, velocidad, tono, cuenta de entrada y la letra.
+class ChoralPracticePage extends StatefulWidget {
+  final ChoralSong song;
+
+  /// Voz pedida explícitamente; si es null se usa la guardada.
+  final ChoralTrack? initial;
+
+  const ChoralPracticePage({super.key, required this.song, this.initial});
+
+  static Future<void> open(BuildContext context, ChoralSong song, {ChoralTrack? initial}) =>
+      Navigator.of(context).push(SlideLeftRouteBuilder(ChoralPracticePage(song: song, initial: initial)));
+
+  @override
+  State<ChoralPracticePage> createState() => _ChoralPracticePageState();
+}
+
+class _ChoralPracticePageState extends State<ChoralPracticePage> {
+  late final ChoralPracticeModel _model;
+  late final LyricsRepository _lyrics;
+  Future<Map<dynamic, dynamic>>? _annotations;
+  String? _annotationsFor;
+
+  @override
+  void initState() {
+    super.initState();
+    LocalPathResolver? local;
+    try {
+      local = context.read<DownloadModel>().localPathFor;
+    } on ProviderNotFoundException {
+      local = null;
+    }
+    try {
+      _lyrics = context.read<LyricsRepository>();
+    } on ProviderNotFoundException {
+      _lyrics = LyricsRepository();
+    }
+    _model = ChoralPracticeModel(
+      songModel: context.read<SongModel>(),
+      song: widget.song,
+      prefs: ChoralPrefs.prefs,
+      localPathOf: local,
+      initial: widget.initial,
+    );
+    // Fuera del build: start() toca la cola de SongModel y notifica.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _model.start();
+    });
+  }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
+  Future<Map<dynamic, dynamic>> _annotationsOf(Song song) {
+    final id = '${song.songid}';
+    if (_annotations == null || _annotationsFor != id) {
+      _annotationsFor = id;
+      _annotations = _lyrics.annotationsFor(id);
+    }
+    return _annotations!;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider<ChoralPracticeModel>.value(
+      value: _model,
+      child: Consumer<ChoralPracticeModel>(builder: (context, m, _) {
+        final muted = AppPalette.mutedOf(context);
+        return Scaffold(
+          appBar: AppBar(
+            title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(m.song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text('Práctica coral · ${m.song.tracks.length} voces', style: TextStyle(fontSize: 12, color: muted)),
+            ]),
+            actions: [
+              IconButton(
+                tooltip: 'Mis notas',
+                icon: const Icon(Icons.edit_note_rounded),
+                onPressed: () => SongNotesSheet.show(context, m.current.song),
+              ),
+            ],
+          ),
+          body: Stack(children: [
+            ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+              const _Label('Tu voz'),
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                for (final t in m.song.tracks)
+                  ChoiceChip(
+                    label: Text(t.voice),
+                    selected: t.song == m.current.song,
+                    onSelected: (_) {
+                      if (t.song == m.current.song) return;
+                      Haptics.select();
+                      m.selectVoice(t);
+                    },
+                  ),
+              ]),
+              const SizedBox(height: 12),
+              _Progress(model: m),
+              _Transport(model: m),
+              const SizedBox(height: 8),
+              _LoopControls(model: m),
+              const SizedBox(height: 8),
+              _SpeedPitch(model: m),
+              const SizedBox(height: 12),
+              LyricsCard(song: m.current.song, future: _annotationsOf(m.current.song)),
+            ]),
+            if (m.countdown != null)
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: m.cancelCountIn,
+                  child: ColoredBox(
+                    color: Colors.black54,
+                    child: Center(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text('${m.countdown}',
+                            style: const TextStyle(fontSize: 120, fontWeight: FontWeight.w800, color: Colors.white)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        );
+      }),
+    );
+  }
+}
+
+class _Label extends StatelessWidget {
+  final String text;
+  const _Label(this.text);
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 6),
+        child: Text(text.toUpperCase(),
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppPalette.mutedOf(context))),
+      );
+}
+
+String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+/// Barra de progreso con los marcadores A y B.
+class _Progress extends StatelessWidget {
+  final ChoralPracticeModel model;
+  const _Progress({required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    final songModel = model.songModel;
+    final accent = AppPalette.accentOnOf(context);
+    return StreamBuilder<EngineSnapshot>(
+      stream: songModel.snapshots,
+      builder: (context, _) {
+        final pos = songModel.position;
+        final dur = songModel.duration ?? Duration.zero;
+        final max = dur.inMilliseconds <= 0 ? 1.0 : dur.inMilliseconds.toDouble();
+        double frac(Duration d) => (d.inMilliseconds / max).clamp(0.0, 1.0);
+        return Column(children: [
+          LayoutBuilder(builder: (context, c) {
+            const pad = 24.0; // el Slider deja este margen a cada lado
+            final w = c.maxWidth - pad * 2;
+            Widget marker(String label, Duration at) => Positioned(
+                  left: pad + w * frac(at) - 8,
+                  top: 0,
+                  child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: accent)),
+                );
+            return SizedBox(
+              height: 56,
+              child: Stack(children: [
+                Positioned.fill(
+                  top: 12,
+                  child: Slider(
+                    value: pos.inMilliseconds.clamp(0, max.toInt()).toDouble(),
+                    max: max,
+                    onChanged: dur == Duration.zero
+                        ? null
+                        : (v) => songModel.seek(Duration(milliseconds: v.round())),
+                  ),
+                ),
+                if (model.loopA != null) marker('A', model.loopA!),
+                if (model.loopB != null) marker('B', model.loopB!),
+              ]),
+            );
+          }),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(children: [
+              Text(_fmt(pos), style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+              const Spacer(),
+              Text(_fmt(dur), style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+            ]),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+/// −10 / A / Play-Pausa / B / +10.
+class _Transport extends StatelessWidget {
+  final ChoralPracticeModel model;
+  const _Transport({required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    final songModel = context.watch<SongModel>();
+    final accent = AppPalette.accentOnOf(context);
+    Widget point(String label, Duration? value, VoidCallback onTap) => Tooltip(
+          message: value == null ? 'Fijar $label aquí' : '$label en ${_fmt(value)}',
+          child: OutlinedButton(
+            onPressed: () {
+              Haptics.select();
+              onTap();
+            },
+            style: OutlinedButton.styleFrom(
+              shape: const CircleBorder(),
+              padding: const EdgeInsets.all(14),
+              foregroundColor: value == null ? null : accent,
+              side: BorderSide(color: value == null ? AppPalette.mutedOf(context) : accent),
+            ),
+            child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        );
+    return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+      IconButton(tooltip: 'Retroceder 10 s', icon: const Icon(Icons.replay_10), onPressed: songModel.skipBack),
+      point('A', model.loopA, model.setA),
+      IconButton.filled(
+        tooltip: songModel.isPlaying ? 'Pausar' : 'Reproducir',
+        iconSize: 36,
+        icon: Icon(songModel.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+        onPressed: songModel.playOrPause,
+      ),
+      point('B', model.loopB, model.setB),
+      IconButton(tooltip: 'Avanzar 10 s', icon: const Icon(Icons.forward_10), onPressed: songModel.skipForward),
+    ]);
+  }
+}
+
+class _LoopControls extends StatelessWidget {
+  final ChoralPracticeModel model;
+  const _LoopControls({required this.model});
+
+  Future<void> _askName(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Guardar como sección'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: ctrl, autofocus: true, decoration: const InputDecoration(hintText: 'Nombre')),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, children: [
+            for (final s in ChoralPracticeModel.sectionSuggestions)
+              ActionChip(label: Text(s), onPressed: () => Navigator.of(ctx).pop(s)),
+          ]),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(ctrl.text), child: const Text('Guardar')),
+        ],
+      ),
+    );
+    if (name != null && name.trim().isNotEmpty) await model.saveSection(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = model;
+    final muted = AppPalette.mutedOf(context);
+    final hasLoop = m.loopA != null && m.loopB != null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _Label('Bucle y secciones'),
+      Text(
+        !hasLoop
+            ? 'Toca A y B para repetir un tramo'
+            : '${_fmt(m.loopA!)} – ${_fmt(m.loopB!)} · ${m.isLooping ? 'vuelta ${m.passesDone + 1} de ${m.repeat}' : 'detenido'}',
+        style: TextStyle(fontSize: 13, color: muted),
+      ),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        PopupMenuButton<int>(
+          tooltip: 'Repeticiones',
+          initialValue: m.repeat,
+          onSelected: m.setRepeat,
+          itemBuilder: (_) => [for (var i = 1; i <= 10; i++) PopupMenuItem(value: i, child: Text('$i ${i == 1 ? 'vez' : 'veces'}'))],
+          child: Chip(avatar: const Icon(Icons.repeat, size: 18), label: Text('× ${m.repeat}')),
+        ),
+        FilterChip(
+          label: const Text('Pausa 2 s'),
+          selected: m.pauseBetween > Duration.zero,
+          onSelected: m.setPauseBetween,
+        ),
+        ActionChip(
+          avatar: const Icon(Icons.timer_outlined, size: 18),
+          label: const Text('Cuenta 1-2-3-4'),
+          onPressed: m.countIn,
+        ),
+        if (hasLoop) ...[
+          ActionChip(
+            avatar: const Icon(Icons.bookmark_add_outlined, size: 18),
+            label: const Text('Guardar como sección'),
+            onPressed: () => _askName(context),
+          ),
+          ActionChip(label: const Text('Quitar bucle'), onPressed: m.clearLoop),
+        ],
+      ]),
+      if (m.sections.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final s in m.sections)
+            Tooltip(
+              message: 'Mantén pulsado para borrar',
+              child: GestureDetector(
+                onLongPress: () {
+                  Haptics.medium();
+                  m.deleteSection(s);
+                },
+                child: ChoiceChip(
+                  label: Text('${s.name} · ${_fmt(s.start)}'),
+                  selected: m.loopA == s.start && m.loopB == s.end,
+                  onSelected: (_) => m.applySection(s),
+                ),
+              ),
+            ),
+        ]),
+      ],
+    ]);
+  }
+}
+
+class _SpeedPitch extends StatelessWidget {
+  final ChoralPracticeModel model;
+  const _SpeedPitch({required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    final m = model;
+    final speed = context.watch<SongModel>().speed;
+    final muted = AppPalette.mutedOf(context);
+    final st = m.semitones;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _Label('Velocidad y tono'),
+      Row(children: [
+        const Icon(Icons.speed, size: 20),
+        const SizedBox(width: 8),
+        const Expanded(child: Text('Velocidad')),
+        IconButton(
+          tooltip: 'Más lento',
+          onPressed: speed <= ChoralPracticeModel.minSpeed ? null : () => m.setSpeed(speed - SongModel.speedStep),
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+        SizedBox(width: 56, child: Text(speedLabel(speed), textAlign: TextAlign.center)),
+        IconButton(
+          tooltip: 'Más rápido',
+          onPressed: speed >= ChoralPracticeModel.maxSpeed ? null : () => m.setSpeed(speed + SongModel.speedStep),
+          icon: const Icon(Icons.add_circle_outline),
+        ),
+      ]),
+      Row(children: [
+        Icon(Icons.music_note, size: 20, color: m.pitchAvailable ? null : muted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Tono', style: TextStyle(color: m.pitchAvailable ? null : muted)),
+            if (!m.pitchAvailable)
+              Text('No disponible en este dispositivo', style: TextStyle(fontSize: 12, color: muted)),
+          ]),
+        ),
+        IconButton(
+          tooltip: 'Bajar un semitono',
+          onPressed: !m.pitchAvailable || st <= ChoralPracticeModel.minSemitones ? null : () => m.setSemitones(st - 1),
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+        SizedBox(
+            width: 56,
+            child: Text(st == 0 ? 'Original' : (st > 0 ? '+$st' : '$st'),
+                textAlign: TextAlign.center, style: TextStyle(color: m.pitchAvailable ? null : muted))),
+        IconButton(
+          tooltip: 'Subir un semitono',
+          onPressed: !m.pitchAvailable || st >= ChoralPracticeModel.maxSemitones ? null : () => m.setSemitones(st + 1),
+          icon: const Icon(Icons.add_circle_outline),
+        ),
+      ]),
+    ]);
+  }
+}

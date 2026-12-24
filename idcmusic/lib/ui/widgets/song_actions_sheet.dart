@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
@@ -7,6 +8,7 @@ import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/album_page.dart';
 import 'package:church_of_christ/ui/page/artist_detail_page.dart';
+import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/download_feedback.dart';
@@ -58,6 +60,7 @@ class SongActionsSheet extends StatelessWidget {
               orElse: () => null,
             );
     final playable = song.url != null;
+    final choral = playable ? ChoralSongs.of(song, catalog.songs) : null;
 
     // Cada acción cierra la hoja y actúa con el contexto de la pantalla.
     void run(VoidCallback action) {
@@ -116,6 +119,19 @@ class SongActionsSheet extends StatelessWidget {
             }),
           ),
         ],
+        if (choral != null) ...[
+          ListTile(
+            leading: Icon(Icons.record_voice_over_outlined, color: accent),
+            title: const Text('Practicar (modo coral)'),
+            onTap: () => run(() => ChoralPracticePage.open(context, choral, initial: choral.trackOf(song))),
+          ),
+          if (choral.tracks.length > 1)
+            ListTile(
+              leading: const Icon(Icons.swap_horiz),
+              title: const Text('Cambiar de voz…'),
+              onTap: () => run(() => _pickVoice(context, choral, song)),
+            ),
+        ],
         ListTile(
           leading: const Icon(Icons.playlist_add),
           title: const Text('Agregar a una lista'),
@@ -168,6 +184,33 @@ class SongActionsSheet extends StatelessWidget {
           ),
         const SizedBox(height: 8),
       ]),
+    );
+  }
+
+  /// Las otras voces del mismo canto; elegir una abre el modo práctica con ella.
+  static Future<void> _pickVoice(BuildContext context, ChoralSong choral, Song song) {
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppPalette.isDark(context) ? AppPalette.surface : AppPalette.surfaceLight,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            title: Text('Cambiar de voz · ${choral.title}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+          for (final t in choral.tracks)
+            if (t.song != song)
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: Text(t.voice),
+                onTap: () {
+                  Navigator.of(sheet).pop();
+                  ChoralPracticePage.open(context, choral, initial: t);
+                },
+              ),
+          const SizedBox(height: 8),
+        ]),
+      ),
     );
   }
 

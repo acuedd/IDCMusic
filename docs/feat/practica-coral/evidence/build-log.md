@@ -20,3 +20,11 @@
 - Rojo: `fvm flutter test test/model/choral_practice_model_test.dart` → no compila (no existe `choral_practice_model.dart` ni `AudioEngine.setPitch`).
 - Verde: mismo comando → `+10: All tests passed!` (AC3 cambio de voz con posición y play/pausa, preferencias de voz; AC4 bucle A=10/B=20/repeat=2 sin pausa: un seek(10) y luego pausa con `isLooping=false`; pausa de 2 s entre vueltas; secciones persistidas; AC5 `UnsupportedError` → `pitchAvailable=false`; tono −6…+6 y restauración de tono/velocidad al salir; cuenta 1-2-3-4 escalada por la velocidad).
 - Regresión: `fvm flutter test test/model/song_model_*.dart test/player` → `+69: All tests passed!`.
+
+## B/C/D. Interfaz
+- `ChoralPracticePage` (voces, progreso con marcadores A/B, transporte −10/A/Play/B/+10, bucle con repeticiones y pausa 2 s, secciones, velocidad 0.5–1.5, tono −6…+6 o «No disponible en este dispositivo», cuenta 1-2-3-4 con número grande, letra con `LyricsCard`, «Mis notas»).
+- `ChoralSongsPage` (una fila por canto con «N voces» y chips; menú «Ver pistas sueltas»), insignia «PRÁCTICA CORAL» y «Voz · Canto» en `SongItem`, chip «Práctica coral» en `SongListControls` (solo si la lista trae pistas vox), «Practicar (modo coral)» y «Cambiar de voz…» en `SongActionsSheet`, botón «Practicar» en la barra superior del reproductor, ajuste «Agrupar pistas Vox Estudio por canto» en Ajustes › Reproducción.
+- Rojo AC9: `fvm flutter test test/widgets/choral_practice_page_test.dart` → «setState() or markNeedsBuild() called during build» (start() en initState). Arreglo: start() tras el primer frame y restauración de tono/velocidad en microtarea.
+- Verde: `fvm flutter test test/widgets/choral_practice_page_test.dart test/model/choral_practice_model_test.dart` → `+11: All tests passed!`.
+- Regresión: `player_page_test`, `playlists_smoke_test`, `settings_smoke_test`, `history_smoke_test`, `smart_lists_test`, `song_filters_test`, `choral_practice_test` → `+59: All tests passed!`.
+- `fvm flutter analyze lib test`: 0 errores; 136 avisos/infos, todos previos salvo el info `depend_on_referenced_packages` de `fake_async` en el test nuevo (el mismo que ya tiene `song_model_queue_test.dart`).

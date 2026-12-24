@@ -1,3 +1,4 @@
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_filters.dart';
@@ -16,6 +17,9 @@ class SongListFilter extends StatefulWidget {
   final bool showDownloaded;
   final bool showFavorites;
 
+  /// Chip «Práctica coral»; solo se ve si la lista trae pistas Vox Estudio.
+  final bool showChoral;
+
   /// Campo de filtro rápido por texto.
   final bool showText;
   final Widget Function(BuildContext context, List<Song> visible, Widget controls) builder;
@@ -27,6 +31,7 @@ class SongListFilter extends StatefulWidget {
     required this.builder,
     this.showDownloaded = true,
     this.showFavorites = true,
+    this.showChoral = true,
     this.showText = false,
   });
 
@@ -80,6 +85,7 @@ class _SongListFilterState extends State<SongListFilter> {
       onFilters: (f) => setState(() => _filters = f),
       showDownloaded: widget.showDownloaded,
       showFavorites: widget.showFavorites,
+      showChoral: widget.showChoral && widget.songs.any((s) => s.isChoralPractice),
       showText: widget.showText,
     );
     return widget.builder(context, visible, controls);
@@ -94,6 +100,7 @@ class SongListControls extends StatelessWidget {
   final ValueChanged<SongFilters> onFilters;
   final bool showDownloaded;
   final bool showFavorites;
+  final bool showChoral;
   final bool showText;
 
   const SongListControls({
@@ -104,6 +111,7 @@ class SongListControls extends StatelessWidget {
     required this.onFilters,
     this.showDownloaded = true,
     this.showFavorites = true,
+    this.showChoral = false,
     this.showText = false,
   });
 
@@ -160,6 +168,14 @@ class SongListControls extends StatelessWidget {
                 label: const Text('Favoritas'),
                 selected: filters.favorites,
                 onSelected: (v) => onFilters(filters.copyWith(favorites: v)),
+              ),
+            ],
+            if (showChoral) ...[
+              const SizedBox(width: 6),
+              FilterChip(
+                label: const Text('Práctica coral'),
+                selected: filters.choral,
+                onSelected: (v) => onFilters(filters.copyWith(choral: v)),
               ),
             ],
           ]),
