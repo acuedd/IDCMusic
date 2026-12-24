@@ -8,6 +8,7 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 
 ### Rendimiento
 * La respuesta del servidor se decodifica fuera del hilo de la interfaz, como ya ocurría con la caché del catálogo.
+* La normalización de nombres (sin acentos, en minúsculas) recorre el texto una sola vez sin crear un texto por carácter; antes, llamada miles de veces en un mismo cuadro, disparaba el recolector de basura en el hilo principal.
 
 ### Corregido
 * El widget ya no se veía todo negro o todo blanco: ahora guarda una copia local de la portada para mostrarla sin red.

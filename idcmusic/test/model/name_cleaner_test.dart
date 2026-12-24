@@ -27,4 +27,50 @@ void main() {
     expect(cleanName('- Himnos Vol. 1 ;'), 'Himnos Vol. 1');
     expect(cleanName('Santo santo santo'), 'Santo santo santo');
   });
+
+  group('normalizeName', () {
+    // Implementación anterior (rune a rune), referencia de equivalencia.
+    String reference(String s) {
+      const from = 'áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ';
+      const to = 'aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC';
+      final b = StringBuffer();
+      for (final r in s.runes) {
+        final ch = String.fromCharCode(r);
+        final i = from.indexOf(ch);
+        b.write(i >= 0 ? to[i] : ch);
+      }
+      return b.toString().toLowerCase().trim();
+    }
+
+    const samples = [
+      '',
+      '   ',
+      'Cantopella',
+      '  Canción Única  ',
+      'ÁÉÍÓÚ Ñ Ç ü',
+      'niño añejo, José Ángel',
+      'Sin acentos ya',
+      'Emoji 🎵 y Ñandú',
+      'Ĺ Ø ß (fuera de la tabla)',
+      'MAYÚSCULAS CON TILDE',
+    ];
+
+    test('quita acentos, pasa a minúsculas y recorta', () {
+      expect(normalizeName('  Canción Única  '), 'cancion unica');
+      expect(normalizeName('ÁÉÍÓÚ Ñ Ç ü'), 'aeiou n c u');
+      expect(normalizeName('Sin acentos ya'), 'sin acentos ya');
+      expect(normalizeName(''), '');
+    });
+
+    test('conserva caracteres fuera de la tabla, emojis incluidos', () {
+      expect(normalizeName('Emoji 🎵 y Ñandú'), 'emoji 🎵 y nandu');
+      expect(normalizeName('Ĺ Ø ß'), 'ĺ ø ß');
+    });
+
+    test('da lo mismo que la implementación anterior', () {
+      for (final s in samples) {
+        expect(normalizeName(s), reference(s), reason: '«$s»');
+      }
+    });
+  });
 }
