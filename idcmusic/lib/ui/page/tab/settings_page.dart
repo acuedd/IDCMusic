@@ -18,6 +18,7 @@ import 'package:church_of_christ/ui/widgets/support_card.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/ui/page/equalizer_page.dart';
+import 'package:church_of_christ/ui/page/feature_tour_page.dart';
 import 'package:church_of_christ/ui/widgets/crossfade_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -257,6 +258,13 @@ class _SettingsPageState extends State<SettingsPage>
                 title: const Text('Información de la app'),
                 trailing: Icon(Icons.chevron_right, color: muted),
                 onTap: () => Navigator.of(context).pushNamed('/about'),
+              ),
+              ListTile(
+                leading: const LeadIcon(Icons.explore_outlined, Color(0xFFFFA726)),
+                title: const Text('Guía de novedades'),
+                subtitle: const Text('Qué hay de nuevo y cómo llegar a cada función'),
+                trailing: Icon(Icons.chevron_right, color: muted),
+                onTap: () => FeatureTourPage.open(context),
               ),
               ListTile(
                 leading: const LeadIcon(

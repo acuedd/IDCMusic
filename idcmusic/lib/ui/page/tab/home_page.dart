@@ -13,6 +13,7 @@ import 'package:church_of_christ/provider/view_state_widget.dart';
 import 'package:church_of_christ/service/base_repository.dart';
 import 'package:church_of_christ/ui/page/album_page.dart';
 import 'package:church_of_christ/ui/page/artist_detail_page.dart';
+import 'package:church_of_christ/ui/page/feature_tour_page.dart';
 import 'package:church_of_christ/ui/page/library/library_page.dart';
 import 'package:church_of_christ/ui/page/search_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
@@ -61,6 +62,11 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
       if (mounted) context.read<HomeModel>().ensureLoaded();
       // Cuenta el día de uso para el recordatorio de apoyo (ver SupportModel).
       if (mounted) context.read<SupportModel?>()?.recordUsage();
+    });
+    // Guía de novedades, una vez por versión. Con retraso para no pisar el
+    // aviso inicial ni el permiso de notificaciones del arranque.
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) FeatureTourPage.showIfPending(context);
     });
     Future.delayed(Duration.zero, _checkVersion);
   }
