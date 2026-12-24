@@ -12,9 +12,16 @@ const kWidgetNow = 'widget_now';
 /// medianoche aunque la app no se abra.
 const kWidgetDays = 7;
 
-/// Pide al widget de inicio que vuelva a leer sus datos.
+/// Pide al widget de inicio que vuelva a leer sus datos y, si el lanzador lo
+/// admite, que Android lo ancle a la pantalla de inicio.
 abstract class WidgetBridge {
   Future<void> refresh();
+
+  /// Si el sistema permite anclar el widget desde la app (Android 8+).
+  Future<bool> canPin();
+
+  /// Abre el diálogo de anclar de Android; `true` si se pudo pedir.
+  Future<bool> requestPin();
 }
 
 /// Puente real en Android (canal `gt.com.acuedd.idcmusic/widget`).
@@ -33,6 +40,24 @@ class MethodChannelWidgetBridge implements WidgetBridge {
       debugPrint('widget de inicio: no se pudo refrescar ($e)');
     }
   }
+
+  @override
+  Future<bool> canPin() => _ask('canPin');
+
+  @override
+  Future<bool> requestPin() => _ask('pin');
+
+  /// Sin nativo o con error, el anclaje se trata como no disponible.
+  Future<bool> _ask(String method) async {
+    try {
+      return await _channel.invokeMethod<bool>(method) ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException catch (e) {
+      debugPrint('widget de inicio: $method falló ($e)');
+      return false;
+    }
+  }
 }
 
 /// Puente para plataformas sin widget.
@@ -41,4 +66,10 @@ class NoopWidgetBridge implements WidgetBridge {
 
   @override
   Future<void> refresh() async {}
+
+  @override
+  Future<bool> canPin() async => false;
+
+  @override
+  Future<bool> requestPin() async => false;
 }

@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import 'package:church_of_christ/utils/off_main.dart';
+
 class Url {
   static const debug = "https://acaplayer.info";
   static const release = "https://acaplayer.info";
@@ -130,7 +132,7 @@ class Connection {
       response = await _dio().post('${Url.getURL()}/webservice.php', queryParameters: allParams);
     }
     if (verboseLogs) debugPrint('---api-response----->$response');
-    return _decode(response.data);
+    return await decodeResponse(response.data);
   }
 
   /// Descarga un recurso (texto) de una URL cualquiera.
@@ -140,16 +142,27 @@ class Connection {
     return response.data;
   }
 
+  /// Por debajo de este tamaño (en caracteres) el JSON se decodifica en el
+  /// mismo hilo: arrancar un isolate cuesta más que decodificar unos pocos KB.
+  /// Por encima (p. ej. la lista de canciones, hasta 2000 elementos) se hace
+  /// fuera del hilo de la interfaz para no provocar pausas de GC en un frame.
+  static const int inlineDecodeLimit = 16 * 1024;
+
   /// El servidor a veces responde JSON con `Content-Type: text/html`, en cuyo
-  /// caso Dio entrega un String; aquí se decodifica de todos modos.
-  static dynamic _decode(dynamic data) {
-    if (data is String) {
-      try {
-        return jsonDecode(data);
-      } catch (_) {
-        return data;
-      }
+  /// caso Dio entrega un String; aquí se decodifica de todos modos. Si no es
+  /// JSON válido se devuelve el String tal cual; si no es String, sin cambios.
+  @visibleForTesting
+  static Future<dynamic> decodeResponse(dynamic data) async {
+    if (data is! String) return data;
+    if (data.length < inlineDecodeLimit) return _tryDecode(data);
+    return offMain(() => _tryDecode(data));
+  }
+
+  static dynamic _tryDecode(String data) {
+    try {
+      return jsonDecode(data);
+    } catch (_) {
+      return data;
     }
-    return data;
   }
 }

@@ -6,23 +6,37 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import android.net.Uri
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * Widget de inicio: mensaje del día con su cita, canción del día y «ahora
- * suena» con anterior, reproducir/pausar y siguiente.
+ * Widget de inicio: logotipo, portada, mensaje del día con su cita y «ahora
+ * suena» con anterior, reproducir/pausar y siguiente. Sin nada sonando,
+ * reproducir abre la canción del día.
  *
  * Los datos los deja Flutter en SharedPreferences (`widget_daily` con 7 días
- * y `widget_now`); el widget elige la entrada de hoy, así que cambia de día
- * con `updatePeriodMillis` aunque la app no corra.
+ * y `widget_now`, con la ruta local de la portada en `coverPath`); el widget
+ * elige la entrada de hoy, así que cambia de día con `updatePeriodMillis`
+ * aunque la app no corra. La mascota elegida en Ajustes (`widget_mascot`)
+ * anima el hueco de la portada mientras suena.
  */
 class AcaplayerWidgetProvider : AppWidgetProvider() {
 
@@ -35,8 +49,19 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
         private const val PREFS = "FlutterSharedPreferences"
         private const val KEY_DAILY = "flutter.widget_daily"
         private const val KEY_NOW = "flutter.widget_now"
+        private const val KEY_MASCOT = "flutter.widget_mascot"
+        private const val MASCOT_NONE = "none"
+        private const val MASCOT_RANDOM = "random"
+        private val MASCOTS = listOf("voice", "emblem", "choir")
+
+        /** 0,35 de opacidad: el emblema «apagado» del primer fotograma. */
+        private const val EMBLEM_STILL_ALPHA = 89
         private const val SHARE_URL = "https://acaplayer.info/s/"
         private const val AUDIO_RECEIVER = "com.ryanheise.audioservice.MediaButtonReceiver"
+        private const val TAG = "AcaplayerWidget"
+
+        /** 72dp a ~3x: más no se nota y los RemoteViews tienen límite de memoria. */
+        private const val COVER_PX = 216
 
         /** Vuelve a pintar todos los widgets añadidos (canal `refresh`). */
         fun updateAll(context: Context) {
@@ -54,45 +79,58 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_message, openApp(context))
 
             val today = todayEntry(prefs.getString(KEY_DAILY, null))
+            val now = parseObject(prefs.getString(KEY_NOW, null))?.takeIf { nullableString(it, "title") != null }
+
             if (today == null) {
                 // App nunca abierta (o más de 7 días sin abrir).
                 views.setTextViewText(R.id.widget_message, context.getString(R.string.widget_empty))
                 views.setViewVisibility(R.id.widget_source, View.GONE)
-                views.setViewVisibility(R.id.widget_song, View.GONE)
-                views.setViewVisibility(R.id.widget_now_row, View.GONE)
-                return views
-            }
-            views.setTextViewText(R.id.widget_message, today.optString("text"))
-            val source = today.optString("source")
-            views.setTextViewText(R.id.widget_source, source)
-            views.setViewVisibility(R.id.widget_source, if (source.isEmpty()) View.GONE else View.VISIBLE)
-
-            val songId = nullableString(today, "songId")
-            val songTitle = nullableString(today, "songTitle")
-            if (songId != null && songTitle != null) {
-                views.setTextViewText(R.id.widget_song, context.getString(R.string.widget_song_of_day, songTitle))
-                views.setOnClickPendingIntent(R.id.widget_song, openSong(context, songId))
-                views.setViewVisibility(R.id.widget_song, View.VISIBLE)
             } else {
-                views.setViewVisibility(R.id.widget_song, View.GONE)
+                views.setTextViewText(R.id.widget_message, today.optString("text"))
+                val source = today.optString("source")
+                views.setTextViewText(R.id.widget_source, source)
+                views.setViewVisibility(R.id.widget_source, if (source.isEmpty()) View.GONE else View.VISIBLE)
             }
 
-            bindNow(context, views, parseObject(prefs.getString(KEY_NOW, null)))
+            // Portada: la de lo que suena, si no la de la canción del día, si no el emblema.
+            val coverPath = now?.let { nullableString(it, "coverPath") } ?: today?.let { nullableString(it, "coverPath") }
+            val playing = now?.optBoolean("playing", false) == true
+            val mascot = mascot(prefs.getString(KEY_MASCOT, null), now)
+            if (mascot == MASCOT_NONE) {
+                val cover = cover(context, coverPath, 72)
+                if (cover != null) {
+                    views.setImageViewBitmap(R.id.widget_cover, cover)
+                } else {
+                    views.setImageViewResource(R.id.widget_cover, R.drawable.widget_emblem)
+                }
+                hideMascots(views)
+                views.setViewVisibility(R.id.widget_now_cover, View.GONE)
+                bindNotes(views, playing, cover != null)
+            } else {
+                bindMascot(views, mascot, playing, cover(context, coverPath, 28))
+            }
+
+            if (now != null) {
+                bindNow(context, views, now)
+            } else {
+                bindIdle(context, views, today)
+            }
             return views
         }
 
-        private fun bindNow(context: Context, views: RemoteViews, now: JSONObject?) {
-            val title = now?.let { nullableString(it, "title") }
-            if (now == null || title == null) {
-                views.setViewVisibility(R.id.widget_now_row, View.GONE)
-                return
-            }
+        /** Algo en la sesión: controles multimedia como en la notificación. */
+        private fun bindNow(context: Context, views: RemoteViews, now: JSONObject) {
             val playing = now.optBoolean("playing", false)
-            views.setViewVisibility(R.id.widget_now_row, View.VISIBLE)
-            views.setTextViewText(R.id.widget_now_title, context.getString(R.string.widget_now_playing, title))
+            views.setTextViewText(
+                R.id.widget_now_title,
+                context.getString(R.string.widget_now_playing, nullableString(now, "title")),
+            )
+            views.setOnClickPendingIntent(R.id.widget_now_title, openApp(context))
+            views.setViewVisibility(R.id.widget_prev, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_next, View.VISIBLE)
             views.setImageViewResource(
                 R.id.widget_play_pause,
-                if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+                if (playing) R.drawable.ic_widget_pause_dark else R.drawable.ic_widget_play_dark,
             )
             views.setContentDescription(
                 R.id.widget_play_pause,
@@ -101,6 +139,136 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_prev, mediaButton(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS))
             views.setOnClickPendingIntent(R.id.widget_play_pause, mediaButton(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
             views.setOnClickPendingIntent(R.id.widget_next, mediaButton(context, KeyEvent.KEYCODE_MEDIA_NEXT))
+        }
+
+        /**
+         * Nada sonando: reproducir abre la canción del día (o la app si aún no
+         * hay). Anterior y siguiente quedan INVISIBLE para no mover el botón.
+         */
+        private fun bindIdle(context: Context, views: RemoteViews, today: JSONObject?) {
+            views.setViewVisibility(R.id.widget_prev, View.INVISIBLE)
+            views.setViewVisibility(R.id.widget_next, View.INVISIBLE)
+            views.setImageViewResource(R.id.widget_play_pause, R.drawable.ic_widget_play_dark)
+
+            val songId = today?.let { nullableString(it, "songId") }
+            val songTitle = today?.let { nullableString(it, "songTitle") }
+            if (songId != null && songTitle != null) {
+                val open = openSong(context, songId)
+                views.setTextViewText(R.id.widget_now_title, context.getString(R.string.widget_song_of_day, songTitle))
+                views.setOnClickPendingIntent(R.id.widget_now_title, open)
+                views.setOnClickPendingIntent(R.id.widget_play_pause, open)
+                views.setContentDescription(R.id.widget_play_pause, context.getString(R.string.widget_play_song))
+            } else {
+                views.setTextViewText(R.id.widget_now_title, "")
+                views.setOnClickPendingIntent(R.id.widget_play_pause, openApp(context))
+                views.setContentDescription(R.id.widget_play_pause, context.getString(R.string.widget_open_app))
+            }
+        }
+
+        /**
+         * Notas animadas solo mientras suena: sobre el emblema si no hay
+         * portada, o pequeñas junto al logotipo si la hay. En pausa ambos
+         * ViewFlipper quedan GONE y no animan.
+         */
+        private fun bindNotes(views: RemoteViews, playing: Boolean, hasCover: Boolean) {
+            val big = playing && !hasCover
+            views.setViewVisibility(R.id.widget_notes_big, if (big) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_cover, if (big) View.INVISIBLE else View.VISIBLE)
+            views.setViewVisibility(R.id.widget_notes_small, if (playing && hasCover) View.VISIBLE else View.GONE)
+        }
+
+        /**
+         * Clave guardada por Flutter; nula o desconocida es la voz. Con «al
+         * azar», el título de lo que suena (o el día, sin canto) fija la
+         * mascota, así no cambia entre refrescos del mismo canto.
+         */
+        private fun mascot(saved: String?, now: JSONObject?): String = when (saved) {
+            MASCOT_NONE -> MASCOT_NONE
+            MASCOT_RANDOM -> {
+                val seed = now?.let { nullableString(it, "title") }
+                    ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                MASCOTS[Math.floorMod(seed.hashCode(), MASCOTS.size)]
+            }
+            else -> if (saved != null && saved in MASCOTS) saved else MASCOTS[0]
+        }
+
+        /**
+         * La mascota ocupa el hueco de la portada, que pasa a miniatura junto
+         * al título. Mientras suena anima su ViewFlipper; en pausa o sin canto
+         * queda su primer fotograma fijo (RemoteViews no permite parar un
+         * ViewFlipper, así que se oculta y se muestra widget_mascot_still).
+         */
+        private fun bindMascot(views: RemoteViews, mascot: String, playing: Boolean, thumb: Bitmap?) {
+            views.setViewVisibility(R.id.widget_cover, View.GONE)
+            views.setViewVisibility(R.id.widget_notes_big, View.GONE)
+            views.setViewVisibility(R.id.widget_notes_small, View.GONE)
+            hideMascots(views)
+            if (playing) {
+                views.setViewVisibility(flipperOf(mascot), View.VISIBLE)
+            } else {
+                val (still, alpha) = when (mascot) {
+                    "emblem" -> R.drawable.widget_emblem to EMBLEM_STILL_ALPHA
+                    "choir" -> R.drawable.ic_mascot_choir_1 to 255
+                    else -> R.drawable.ic_mascot_voice_1 to 255
+                }
+                views.setImageViewResource(R.id.widget_mascot_still, still)
+                views.setInt(R.id.widget_mascot_still, "setImageAlpha", alpha)
+                views.setViewVisibility(R.id.widget_mascot_still, View.VISIBLE)
+            }
+            if (thumb != null) {
+                views.setImageViewBitmap(R.id.widget_now_cover, thumb)
+                views.setViewVisibility(R.id.widget_now_cover, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_now_cover, View.GONE)
+            }
+        }
+
+        private fun flipperOf(mascot: String): Int = when (mascot) {
+            "emblem" -> R.id.widget_mascot_emblem
+            "choir" -> R.id.widget_mascot_choir
+            else -> R.id.widget_mascot_voice
+        }
+
+        private fun hideMascots(views: RemoteViews) {
+            for (id in listOf(R.id.widget_mascot_voice, R.id.widget_mascot_emblem, R.id.widget_mascot_choir, R.id.widget_mascot_still)) {
+                views.setViewVisibility(id, View.GONE)
+            }
+        }
+
+        /** Portada cuadrada de [dp] con esquinas redondeadas, a lo sumo [COVER_PX]; `null` sin archivo. */
+        private fun cover(context: Context, path: String?, dp: Int): Bitmap? {
+            val size = min(COVER_PX * dp / 72, (dp * context.resources.displayMetrics.density).roundToInt())
+            val source = path?.let { decodeScaled(it, size) } ?: return null
+            return rounded(source, size, size * 14f / 72f)
+        }
+
+        /** `inSampleSize` para no cargar en memoria una portada grande entera. */
+        private fun decodeScaled(path: String, size: Int): Bitmap? = try {
+            if (!File(path).isFile) {
+                null
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, bounds)
+                var sample = 1
+                while (min(bounds.outWidth, bounds.outHeight) / (sample * 2) >= size) sample *= 2
+                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "portada ilegible: $path", e)
+            null
+        }
+
+        /** Recorta al centro a un cuadrado de [size] con esquinas de [radius]. */
+        private fun rounded(source: Bitmap, size: Int, radius: Float): Bitmap {
+            val side = min(source.width, source.height)
+            val square = Bitmap.createBitmap(source, (source.width - side) / 2, (source.height - side) / 2, side, side)
+            val scaled = Bitmap.createScaledBitmap(square, size, size, true)
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            }
+            Canvas(out).drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
+            return out
         }
 
         /** Entrada cuyo `day` es hoy en la zona local, igual que `dayKey` en Dart. */

@@ -6,17 +6,33 @@ final _edgePunctuation = RegExp(r'^[,.;:\-–—·\s]+|[,.;:\-–—·\s]+$');
 final _spaces = RegExp(r'\s+');
 
 /// Minúsculas y sin acentos, para agrupar y buscar ("Á" cuenta como "a").
+///
+/// Una sola pasada por code units y sin crear un String por carácter: antes
+/// hacía `String.fromCharCode` + `indexOf` por cada letra y, llamado miles de
+/// veces en un frame, disparaba el recolector de basura en el hilo principal.
+/// Si el texto no trae acentos devuelve el mismo String en minúsculas.
 String normalizeName(String s) {
-  const from = 'áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ';
-  const to = 'aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC';
-  final b = StringBuffer();
-  for (final r in s.runes) {
-    final ch = String.fromCharCode(r);
-    final i = from.indexOf(ch);
-    b.write(i >= 0 ? to[i] : ch);
+  StringBuffer? b;
+  for (var i = 0; i < s.length; i++) {
+    final unit = s.codeUnitAt(i);
+    final plain = _accentToPlain[unit];
+    if (plain != null) {
+      b ??= StringBuffer(s.substring(0, i));
+      b.writeCharCode(plain);
+    } else {
+      b?.writeCharCode(unit);
+    }
   }
-  return b.toString().toLowerCase().trim();
+  return (b == null ? s : b.toString()).toLowerCase().trim();
 }
+
+const _accented = 'áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ';
+const _plain = 'aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC';
+
+/// Code unit acentuado → code unit sin acento (todos son del plano básico).
+final Map<int, int> _accentToPlain = {
+  for (var i = 0; i < _accented.length; i++) _accented.codeUnitAt(i): _plain.codeUnitAt(i),
+};
 
 String _trimEdges(String s) => s.replaceAll(_edgePunctuation, '');
 

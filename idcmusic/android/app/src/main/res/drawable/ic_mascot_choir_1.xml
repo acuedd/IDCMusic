@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mascota «coro a capela», fotograma 1 de 4: canta una voz distinta y en el último las tres. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp" android:height="72dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#EDE6DB" android:pathData="M11.94,46a8.06,8.06 0 1,0 16.12,0a8.06,8.06 0 1,0 -16.12,0z" />
+    <path android:fillColor="#EDE6DB" android:pathData="M12.56,57.16H27.44L31.16,75.76H8.84z" />
+    <path android:strokeColor="#EDE6DB" android:strokeWidth="3.1" android:strokeLineCap="round" android:pathData="M27.44,60.88L33.64,69.56" />
+    <path android:strokeColor="#F26B1D" android:strokeWidth="2.17" android:pathData="M10.08,45.38a9.92,9.92 0 0,1 19.84,0" />
+    <path android:fillColor="#F26B1D" android:pathData="M8.22,43.52h4.34v6.82h-4.34z" />
+    <path android:fillColor="#5FB236" android:pathData="M27.44,43.52h4.34v6.82h-4.34z" />
+    <path android:fillColor="#201D23" android:pathData="M17.83,49.1a2.17,1.86 0 1,0 4.34,0a2.17,1.86 0 1,0 -4.34,0z" />
+    <path android:fillColor="#F26B1D" android:pathData="M22.85,16a3.15,2.45 0 1,0 6.3,0a3.15,2.45 0 1,0 -6.3,0z" />
+    <path android:strokeColor="#F26B1D" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M28.38,16V6.2l3.5,2.8" />
+    <path android:fillColor="#EDE6DB" android:pathData="M39.94,46a8.06,8.06 0 1,0 16.12,0a8.06,8.06 0 1,0 -16.12,0z" />
+    <path android:fillColor="#EDE6DB" android:pathData="M40.56,57.16H55.44L59.16,75.76H36.84z" />
+    <path android:strokeColor="#EDE6DB" android:strokeWidth="3.1" android:strokeLineCap="round" android:pathData="M55.44,60.88L61.64,69.56" />
+    <path android:strokeColor="#F26B1D" android:strokeWidth="2.17" android:pathData="M38.08,45.38a9.92,9.92 0 0,1 19.84,0" />
+    <path android:fillColor="#F26B1D" android:pathData="M36.22,43.52h4.34v6.82h-4.34z" />
+    <path android:fillColor="#5FB236" android:pathData="M55.44,43.52h4.34v6.82h-4.34z" />
+    <path android:strokeColor="#201D23" android:strokeWidth="0.99" android:strokeLineCap="round" android:pathData="M46.14,49.1H49.86" />
+    <path android:fillColor="#EDE6DB" android:pathData="M67.94,46a8.06,8.06 0 1,0 16.12,0a8.06,8.06 0 1,0 -16.12,0z" />
+    <path android:fillColor="#EDE6DB" android:pathData="M68.56,57.16H83.44L87.16,75.76H64.84z" />
+    <path android:strokeColor="#EDE6DB" android:strokeWidth="3.1" android:strokeLineCap="round" android:pathData="M83.44,60.88L89.64,69.56" />
+    <path android:strokeColor="#F26B1D" android:strokeWidth="2.17" android:pathData="M66.08,45.38a9.92,9.92 0 0,1 19.84,0" />
+    <path android:fillColor="#F26B1D" android:pathData="M64.22,43.52h4.34v6.82h-4.34z" />
+    <path android:fillColor="#5FB236" android:pathData="M83.44,43.52h4.34v6.82h-4.34z" />
+    <path android:strokeColor="#201D23" android:strokeWidth="0.99" android:strokeLineCap="round" android:pathData="M74.14,49.1H77.86" />
+</vector>
