@@ -276,6 +276,9 @@ class JustAudioEngine implements AudioEngine {
         initialPosition: initialPosition,
         preload: true,
       );
+      // Con aleatorio activo, la cola nueva se baraja con la pista inicial
+      // al frente; si no, el orden barajado sería el que trae por defecto.
+      if (_player.shuffleModeEnabled) await _player.shuffle();
     } catch (e) {
       _errors.add(describe(e));
       rethrow;

@@ -422,7 +422,7 @@ class SongModel with ChangeNotifier {
   /// repetir todo).
   bool get canGoNext {
     if (!hasSongs || practiceLock) return false;
-    if (_isShuffle || _repeat == RepeatMode.all) return _hasOtherPlayable;
+    if (_shuffleEngine || _repeat == RepeatMode.all) return _hasOtherPlayable;
     return _playableIndices.any((i) => i > _currentSongIndex);
   }
 
@@ -431,7 +431,7 @@ class SongModel with ChangeNotifier {
   bool get canGoPrevious {
     if (!hasSongs) return false;
     if (!currentFailed && _position > const Duration(seconds: 3)) return true;
-    if (_isShuffle || _repeat == RepeatMode.all) return _hasOtherPlayable;
+    if (_shuffleEngine || _repeat == RepeatMode.all) return _hasOtherPlayable;
     return _playableIndices.any((i) => i < _currentSongIndex);
   }
 
@@ -925,10 +925,6 @@ class SongModel with ChangeNotifier {
       final n = _nextPlayable(_currentSongIndex);
       if (n != null) return playAt(n);
     }
-    if (_isShuffle) {
-      final others = _playableIndices.where((i) => i != _currentSongIndex).toList();
-      return playAt(others[Random().nextInt(others.length)]);
-    }
     if (currentFailed) {
       final n = _nextPlayable(_currentSongIndex);
       if (n != null) await _openAt(n);
@@ -968,12 +964,16 @@ class SongModel with ChangeNotifier {
   /// Compatibilidad: antes `changeRepeat` alternaba el bucle.
   void changeRepeat() => toggleLoop();
 
-  bool _isShuffle = false;
-  bool get isShuffle => _isShuffle;
-  void changeSuffle() {
-    _isShuffle = !_isShuffle;
-    notifyListeners();
-  }
+  /// Aleatorio del motor: el orden barajado lo lleva el motor, así que
+  /// "siguiente", "anterior" (con historial), el avance al terminar una pista,
+  /// la notificación y Android Auto ven el mismo estado. La cola visible
+  /// conserva el orden original.
+  bool get isShuffle => _shuffleEngine;
+  Future<void> toggleShuffle() => _guard(() => engine.setShuffle(!_shuffleEngine));
+
+  /// Compatibilidad: antes `changeSuffle` alternaba una bandera local que
+  /// solo afectaba a "siguiente".
+  Future<void> changeSuffle() => toggleShuffle();
 
   // ---- estado de UI -------------------------------------------------------
 

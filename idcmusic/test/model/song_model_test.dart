@@ -297,6 +297,46 @@ void main() {
     });
   });
 
+  group('aleatorio', () {
+    test('toggleShuffle enciende y apaga el aleatorio del motor', () async {
+      model.setQueue(songs);
+      await model.open();
+      engine.calls.clear();
+      await model.toggleShuffle();
+      expect(engine.calls, ['shuffle:true']);
+      engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 0, shuffle: true));
+      await tick();
+      expect(model.isShuffle, isTrue);
+      engine.calls.clear();
+      await model.toggleShuffle();
+      expect(engine.calls, ['shuffle:false']);
+    });
+
+    test('isShuffle refleja el motor (p. ej. activado desde Android Auto)', () async {
+      model.setQueue(songs);
+      await model.open();
+      expect(model.isShuffle, isFalse);
+      final before = notifications;
+      engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 0, shuffle: true));
+      await tick();
+      expect(model.isShuffle, isTrue);
+      expect(notifications, greaterThan(before));
+    });
+
+    test('con aleatorio, siguiente y anterior los resuelve el motor', () async {
+      model.setQueue(songs);
+      await model.open(startIndex: 2);
+      engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 2, shuffle: true));
+      await tick();
+      // Última pista de la lista: sin aleatorio no habría siguiente.
+      expect(model.canGoNext, isTrue);
+      engine.calls.clear();
+      await model.next();
+      await model.previous();
+      expect(engine.calls, ['next', 'previous']);
+    });
+  });
+
   test('las notificaciones no se disparan por cada avance de posición', () async {
     model.setQueue(songs);
     await model.open();
