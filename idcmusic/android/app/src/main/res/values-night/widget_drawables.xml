@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Logotipo del widget: letras claras sobre el fondo oscuro. -->
+    <drawable name="widget_wordmark">@drawable/widget_wordmark_dark</drawable>
+</resources>

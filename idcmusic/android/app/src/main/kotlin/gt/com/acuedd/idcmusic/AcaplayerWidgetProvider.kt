@@ -28,7 +28,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Widget de inicio: marca, portada, mensaje del día con su cita y «ahora
+ * Widget de inicio: logotipo, portada, mensaje del día con su cita y «ahora
  * suena» con anterior, reproducir/pausar y siguiente. Sin nada sonando,
  * reproducir abre la canción del día.
  *
@@ -84,9 +84,15 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_source, if (source.isEmpty()) View.GONE else View.VISIBLE)
             }
 
-            // Portada: la de lo que suena, si no la de la canción del día, si no el logo.
+            // Portada: la de lo que suena, si no la de la canción del día, si no el emblema.
             val coverPath = now?.let { nullableString(it, "coverPath") } ?: today?.let { nullableString(it, "coverPath") }
-            views.setImageViewBitmap(R.id.widget_cover, cover(context, coverPath))
+            val cover = cover(context, coverPath)
+            if (cover != null) {
+                views.setImageViewBitmap(R.id.widget_cover, cover)
+            } else {
+                views.setImageViewResource(R.id.widget_cover, R.drawable.widget_emblem)
+            }
+            bindNotes(views, now?.optBoolean("playing", false) == true, cover != null)
 
             if (now != null) {
                 bindNow(context, views, now)
@@ -108,7 +114,7 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
             views.setViewVisibility(R.id.widget_next, View.VISIBLE)
             views.setImageViewResource(
                 R.id.widget_play_pause,
-                if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+                if (playing) R.drawable.ic_widget_pause_dark else R.drawable.ic_widget_play_dark,
             )
             views.setContentDescription(
                 R.id.widget_play_pause,
@@ -126,7 +132,7 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
         private fun bindIdle(context: Context, views: RemoteViews, today: JSONObject?) {
             views.setViewVisibility(R.id.widget_prev, View.INVISIBLE)
             views.setViewVisibility(R.id.widget_next, View.INVISIBLE)
-            views.setImageViewResource(R.id.widget_play_pause, R.drawable.ic_widget_play)
+            views.setImageViewResource(R.id.widget_play_pause, R.drawable.ic_widget_play_dark)
 
             val songId = today?.let { nullableString(it, "songId") }
             val songTitle = today?.let { nullableString(it, "songTitle") }
@@ -143,10 +149,22 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        /** Portada cuadrada con esquinas redondeadas, a lo sumo [COVER_PX]. */
-        private fun cover(context: Context, path: String?): Bitmap {
+        /**
+         * Notas animadas solo mientras suena: sobre el emblema si no hay
+         * portada, o pequeñas junto al logotipo si la hay. En pausa ambos
+         * ViewFlipper quedan GONE y no animan.
+         */
+        private fun bindNotes(views: RemoteViews, playing: Boolean, hasCover: Boolean) {
+            val big = playing && !hasCover
+            views.setViewVisibility(R.id.widget_notes_big, if (big) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_cover, if (big) View.INVISIBLE else View.VISIBLE)
+            views.setViewVisibility(R.id.widget_notes_small, if (playing && hasCover) View.VISIBLE else View.GONE)
+        }
+
+        /** Portada cuadrada con esquinas redondeadas, a lo sumo [COVER_PX]; `null` sin archivo. */
+        private fun cover(context: Context, path: String?): Bitmap? {
             val size = min(COVER_PX, (72 * context.resources.displayMetrics.density).roundToInt())
-            val source = path?.let { decodeScaled(it, size) } ?: logo(context, size)
+            val source = path?.let { decodeScaled(it, size) } ?: return null
             return rounded(source, size, size * 14f / 72f)
         }
 
@@ -164,16 +182,6 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
         } catch (e: Exception) {
             Log.w(TAG, "portada ilegible: $path", e)
             null
-        }
-
-        /** El icono de la app es adaptativo (no un PNG), así que se dibuja. */
-        private fun logo(context: Context, size: Int): Bitmap {
-            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            context.getDrawable(R.mipmap.launcher_icon)?.let {
-                it.setBounds(0, 0, size, size)
-                it.draw(Canvas(bitmap))
-            }
-            return bitmap
         }
 
         /** Recorta al centro a un cuadrado de [size] con esquinas de [radius]. */
