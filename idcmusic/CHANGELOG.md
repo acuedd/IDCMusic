@@ -6,6 +6,10 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 ### Inicio
 * El widget de la pantalla de inicio se rediseñó con la marca de la app: logotipo «AcaPlayer», emblema como marca de agua, portada real del canto en curso o de la canción del día, y notas que se animan mientras suena la música. Los controles de anterior, reproducir/pausar y siguiente se ven siempre sobre un botón naranja; si no hay nada sonando, reproducir arranca la canción del día.
 
+### Rendimiento
+* La respuesta del servidor se decodifica fuera del hilo de la interfaz, como ya ocurría con la caché del catálogo.
+* La normalización de nombres (sin acentos, en minúsculas) recorre el texto una sola vez sin crear un texto por carácter; antes, llamada miles de veces en un mismo cuadro, disparaba el recolector de basura en el hilo principal.
+
 ### Corregido
 * El widget ya no se veía todo negro o todo blanco: ahora guarda una copia local de la portada para mostrarla sin red.
 * Reproducir desde el widget tras cerrar la app retoma la última sesión en vez de quedarse sin responder.
