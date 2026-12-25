@@ -119,7 +119,7 @@ internal class StoryFrameComposer private constructor(
     }
 
     companion object {
-        private const val ZOOM = 0.18f
+        private const val ZOOM = 0.22f
         /** Una vuelta completa del disco cada 8 s. */
         private const val SPIN_MS = 8000L
         /** Agujero central: 7 % del diámetro (radio relativo al radio). */

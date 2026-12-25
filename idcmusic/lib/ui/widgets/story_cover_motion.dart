@@ -19,7 +19,7 @@ class StoryCoverMotion extends StatefulWidget {
   static const zoomPeriod = Duration(seconds: 5);
 
   /// Cuánto se acerca como máximo (igual que el vídeo).
-  static const zoomScale = 1.18;
+  static const zoomScale = 1.22;
 
   @override
   State<StoryCoverMotion> createState() => _StoryCoverMotionState();
