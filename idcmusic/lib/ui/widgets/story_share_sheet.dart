@@ -49,6 +49,8 @@ class StoryShareSheet extends StatefulWidget {
     this.previewPlayer,
     this.mascot,
     this.devotional,
+
+    this.scrollController,
   });
 
   final Song song;
@@ -76,6 +78,9 @@ class StoryShareSheet extends StatefulWidget {
   /// Texto del devocional; con él la hoja ofrece esa plantilla y abre en ella.
   final DevotionalText? devotional;
 
+  /// Controlador de la hoja arrastrable que la contiene.
+  final ScrollController? scrollController;
+
   static Future<void> show(BuildContext context, Song song,
       {StoryShareService? service,
       LyricsCache? lyricsCache,
@@ -91,15 +96,21 @@ class StoryShareSheet extends StatefulWidget {
     final images = service ?? StoryShareService();
     final videoService = video ?? StoryVideoService(images: images, localAudio: storyLocalAudio(context));
     final withVideo = videoSupported ?? videoService.isSupported;
-    final height = math.min(MediaQuery.sizeOf(context).height * 0.88, 680.0);
+    final screen = MediaQuery.sizeOf(context).height;
+    final fraction = math.min(screen * 0.88, 680.0) / screen;
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppPalette.isDark(context) ? AppPalette.surface : AppPalette.surfaceLight,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => SizedBox(
-        height: height,
-        child: StoryShareSheet(
+      // Hoja arrastrable: el contenido desplazable comparte el gesto con la
+      // hoja, así tirar hacia abajo la cierra aunque la vista previa sea alta.
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: fraction,
+        maxChildSize: fraction,
+        minChildSize: fraction * 0.6,
+        builder: (_, controller) => StoryShareSheet(
           song: song,
           service: images,
           lyricsCache: cache,
@@ -109,6 +120,7 @@ class StoryShareSheet extends StatefulWidget {
           previewPlayer: previewPlayer,
           mascot: widgetMascot,
           devotional: devotional,
+          scrollController: controller,
         ),
       ),
     );
@@ -427,6 +439,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, box) => StoryScrollFill(
+                    controller: widget.scrollController,
                     top: StoryStylePicker(
                       song: widget.song,
                       style: _style,
