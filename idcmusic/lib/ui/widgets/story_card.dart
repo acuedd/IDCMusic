@@ -6,6 +6,7 @@ import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/splash_scene.dart';
+import 'package:church_of_christ/ui/widgets/story_cover_motion.dart';
 import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
@@ -38,7 +39,8 @@ class StoryCard extends StatelessWidget {
     this.lyricLines = const [],
     this.mascot,
     this.mascotCorner = MascotCorner.bottomRight,
-    this.roundCover = false,
+    this.coverMotion,
+    this.animateCover = false,
   });
 
   static const Size size = Size(1080, 1920);
@@ -103,8 +105,14 @@ class StoryCard extends StatelessWidget {
   /// Esquina de [mascot].
   final MascotCorner mascotCorner;
 
-  /// Portada en círculo con agujero central, como un disco (vídeo «Girar»).
-  final bool roundCover;
+  /// Movimiento de la portada del vídeo; `null` en modo imagen. Con «Girar»
+  /// la portada va en círculo con aro y agujero, como un disco.
+  final CoverMotion? coverMotion;
+
+  /// Solo en la vista previa: la portada se mueve como lo hará en el vídeo.
+  final bool animateCover;
+
+  bool get roundCover => coverMotion == CoverMotion.spin;
 
   bool get _light => style == StoryStyle.light;
   Color get _text => _light ? AppPalette.textLight : AppPalette.text;
@@ -298,12 +306,17 @@ class StoryCard extends StatelessWidget {
   Widget _cover(double side, double radius) {
     final image = cover;
     final r = roundCover ? side / 2 : radius;
-    final art = image == null
+    Widget art = image == null
         ? CoverArt(label: _coverLabel, seed: _seed, size: side, radius: r)
         : ClipRRect(
             borderRadius: BorderRadius.circular(r),
             child: RawImage(image: image, width: side, height: side, fit: BoxFit.cover),
           );
+    final motion = coverMotion;
+    if (animateCover && motion != null) {
+      // El acercamiento se recorta al cuadro de la portada, como en el vídeo.
+      art = ClipRRect(borderRadius: BorderRadius.circular(r), child: StoryCoverMotion(motion: motion, child: art));
+    }
     if (!roundCover) return art;
     // Aro y agujero del disco: los mismos que dibuja el vídeo al girar.
     const disc = Color(0xFF141216);

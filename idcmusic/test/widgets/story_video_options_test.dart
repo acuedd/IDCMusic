@@ -12,6 +12,7 @@ import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/service/widget_bridge.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/story_cover_motion.dart';
 import 'package:church_of_christ/ui/widgets/story_lyric_blocks.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_video_options.dart';
@@ -216,6 +217,7 @@ void main() {
       final video = _FakeVideo();
       await open(tester, _FakeImages(), video: video, model: model);
       expect(card(tester).mascotCorner, MascotCorner.bottomRight);
+      expect(find.text('Esquina'), findsOneWidget, reason: 'el selector de esquina se explica solo');
       await tapKey(tester, 'story-corner-top_left');
       expect(card(tester).mascotCorner, MascotCorner.topLeft);
       await share(tester);
@@ -254,8 +256,15 @@ void main() {
       await open(tester, _FakeImages(), video: video);
       expect(tester.widget<ChoiceChip>(find.byKey(const ValueKey('story-motion-zoom'))).selected, isTrue);
       expect(card(tester).roundCover, isFalse);
+      expect(card(tester).animateCover, isTrue);
+      expect(tester.widget<StoryCoverMotion>(find.byType(StoryCoverMotion)).motion, CoverMotion.zoom,
+          reason: 'la vista previa se acerca; antes se veía igual que «Fija»');
       await tapKey(tester, 'story-motion-spin');
       expect(card(tester).roundCover, isTrue);
+      expect(tester.widget<StoryCoverMotion>(find.byType(StoryCoverMotion)).motion, CoverMotion.spin);
+      await tapKey(tester, 'story-motion-none');
+      expect(tester.widget<StoryCoverMotion>(find.byType(StoryCoverMotion)).motion, CoverMotion.none);
+      await tapKey(tester, 'story-motion-spin');
       await share(tester);
       expect(video.motions, [CoverMotion.spin]);
       expect(StorageManager.sharedPreferences.getString(kStoryCoverMotion), 'spin');
