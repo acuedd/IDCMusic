@@ -202,6 +202,8 @@ class SongItem extends StatelessWidget{
   @override
   Widget build(BuildContext context) {
     debugOnBuild?.call(song);
-    return _buildSongItem(context);
+    // Capa propia: el avance de descarga o el corazón de una fila no obliga
+    // a rasterizar de nuevo las filas vecinas.
+    return RepaintBoundary(child: _buildSongItem(context));
   }
 }

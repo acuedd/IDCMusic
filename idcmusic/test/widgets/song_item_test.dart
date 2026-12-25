@@ -97,4 +97,10 @@ void main() {
     await tester.pump();
     expect(favorites.isCollect(songs[0]), isFalse);
   });
+
+  testWidgets('cada fila se pinta en su propia capa (RepaintBoundary)', (tester) async {
+    await show(tester);
+    expect(find.descendant(of: find.byType(SongItem).first, matching: find.byType(RepaintBoundary)), findsWidgets);
+  });
+
 }

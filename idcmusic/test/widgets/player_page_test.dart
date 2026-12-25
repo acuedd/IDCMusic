@@ -13,6 +13,7 @@ import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -133,4 +134,28 @@ void main() {
     expect(find.text('Enlace y texto'), findsOneWidget);
     expect(find.text('Como estado'), findsOneWidget);
   });
+
+  testWidgets('la portada de fondo se decodifica al ancho de la pantalla, no a resolución completa', (tester) async {
+    tester.view.physicalSize = const Size(411, 891);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // La portada remota pasa por la caché en disco (path_provider).
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async => Directory.systemTemp.path);
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    engine = FakeEngine();
+    songModel.dispose();
+    songModel = SongModel(engine: engine)
+      ..setQueue([Song(songid: 1, title: 'Con portada', author: 'Coro', url: 'https://x/1.mp3', pic: 'https://x/portada.jpg')]);
+    await show(tester);
+
+    final hero = find.byWidgetPredicate((w) => w is Hero && w.tag == 'now-playing-cover');
+    final image = tester.widget<Image>(find.descendant(of: hero, matching: find.byType(Image)).first);
+    expect(image.image, isA<ResizeImage>());
+    expect((image.image as ResizeImage).width, 411);
+    // La carga de la portada remota deja temporizadores: se desmonta y se agotan.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 30));
+  });
+
 }

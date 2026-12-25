@@ -61,6 +61,7 @@ void main() {
     await show(tester, Catalog(songs: songs));
 
     await tester.enterText(find.byType(TextField), 'coro');
+    await tester.pump(SearchPage.debounce);
     await tester.pumpAndSettle();
 
     expect(find.byType(ListTile).evaluate().length, lessThan(150));
@@ -71,4 +72,42 @@ void main() {
     final list = tester.widget<ListView>(find.byType(ListView));
     expect(list.childrenDelegate, isA<SliverChildBuilderDelegate>());
   });
+
+  testWidgets('teclear no filtra en cada pulsación: espera una pausa corta', (tester) async {
+    var searches = 0;
+    SearchPage.debugOnSearch = () => searches++;
+    addTearDown(() => SearchPage.debugOnSearch = null);
+    final songs = List.generate(50, (i) => Song(songid: i, title: 'Canto $i', author: 'Coro $i'));
+    await show(tester, Catalog(songs: songs));
+    final before = searches;
+
+    await tester.enterText(find.byType(TextField), 'c');
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'co');
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'cor');
+    await tester.pump();
+    expect(searches, before, reason: 'tres teclas seguidas no disparan ninguna búsqueda todavía');
+    expect(find.text('ARTISTAS'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(searches, before + 1, reason: 'tras la pausa se busca una sola vez');
+    expect(find.text('ARTISTAS'), findsOneWidget);
+  });
+
+  testWidgets('un cambio ajeno (reproducción) no vuelve a filtrar el catálogo', (tester) async {
+    var searches = 0;
+    SearchPage.debugOnSearch = () => searches++;
+    addTearDown(() => SearchPage.debugOnSearch = null);
+    final songs = List.generate(50, (i) => Song(songid: i, title: 'Canto $i', author: 'Coro $i'));
+    await show(tester, Catalog(songs: songs));
+    await tester.enterText(find.byType(TextField), 'coro');
+    await tester.pump(const Duration(milliseconds: 400));
+    final after = searches;
+
+    songModel.notifyListeners();
+    await tester.pump();
+    expect(searches, after, reason: 'la página se redibuja pero reutiliza los resultados');
+  });
+
 }

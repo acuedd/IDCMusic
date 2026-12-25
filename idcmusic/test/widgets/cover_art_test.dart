@@ -26,4 +26,19 @@ void main() {
     final image = Utils.image('https://x/a.png', width: 300.0, height: 300.0) as Image;
     expect(image.image, isA<CachedNetworkImageProvider>());
   });
+
+  testWidgets('Utils.coverCachePx convierte un ancho lógico a píxeles físicos con tope', (tester) async {
+    late int px, capped;
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(devicePixelRatio: 3, size: Size(400, 800)),
+      child: Builder(builder: (context) {
+        px = Utils.coverCachePx(context, 200);
+        capped = Utils.coverCachePx(context, 2000);
+        return const SizedBox();
+      }),
+    ));
+    expect(px, 600);
+    expect(capped, 1440, reason: 'nunca más de 1440 px: una portada mayor no se ve y sí pesa en memoria');
+  });
+
 }

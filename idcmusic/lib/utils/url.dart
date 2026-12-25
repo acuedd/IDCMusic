@@ -90,7 +90,11 @@ class Connection {
     "getAnnotations": "0675d959-57c6-11ec-a43c-0242ac190002",
   };
 
-  static const Duration timeout = Duration(seconds: 45);
+  /// Conectar: 10 s bastan para saber que no hay servidor; con 45 s Inicio
+  /// quedaba en esqueletos casi un minuto sin red. Recibir: entre trozos de
+  /// respuesta, holgado para el catálogo completo en redes lentas.
+  static const Duration connectTimeout = Duration(seconds: 10);
+  static const Duration receiveTimeout = Duration(seconds: 30);
 
   /// Registra URL, parámetros y respuesta de cada petición. En release queda
   /// apagado y ni siquiera se convierte la respuesta a texto.
@@ -103,8 +107,8 @@ class Connection {
   Dio _dio() =>
       _client ??
       Dio(BaseOptions(
-        connectTimeout: timeout,
-        receiveTimeout: timeout,
+        connectTimeout: connectTimeout,
+        receiveTimeout: receiveTimeout,
         headers: {"X-Requested-With": "XMLHttpRequest"},
       ));
 

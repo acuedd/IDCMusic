@@ -110,22 +110,37 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
       _plural(songs.length, 'canción', 'canciones'),
       if (dur != null) Catalog.formatDuration(dur),
     ].join(' · ');
+    final muted = AppPalette.mutedOf(context);
     final card = InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumsPage(c))),
       child: SizedBox(
         width: w,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          CoverArt(imageUrl: c.path_image, label: c.name_collection ?? '', seed: c.id, size: w, radius: 16),
+          Stack(children: [
+            CoverArt(imageUrl: c.path_image, label: c.name_collection ?? '', seed: c.id, size: w, radius: 16),
+            // Un álbum vacío se atenúa con un velo del color de fondo: un
+            // Opacity por tarjeta obligaba a una capa extra en cada repintado.
+            if (empty)
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
+          ]),
           const SizedBox(height: 6),
-          Text(c.name_collection ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.M(context)),
+          Text(c.name_collection ?? '',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.M(context).copyWith(color: empty ? muted : null)),
           Text(c.fullname ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.S(context)),
           Text(empty ? 'SIN CANCIONES' : info,
               maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.S(context)),
         ]),
       ),
     );
-    return empty ? Opacity(opacity: 0.45, child: card) : card;
+    return card;
   }
 
   @override
