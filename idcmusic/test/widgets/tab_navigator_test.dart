@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/catalog.dart';
+import 'package:church_of_christ/model/repertoires_model.dart';
 import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
@@ -24,6 +26,30 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/song_model_test.dart' show FakeEngine;
+
+class _LoadedHome extends HomeModel {
+  _LoadedHome(this.catalog);
+  @override
+  final Catalog catalog;
+  @override
+  bool get hasData => true;
+  @override
+  Future<void> ensureLoaded() async {}
+}
+
+/// Descargas falsas: anota lo pedido a [downloadMany].
+class _RecordingDownloads extends DownloadModel {
+  final Set<int> local;
+  final requested = <List<int>>[];
+  _RecordingDownloads(this.local) : super(connectivityProbe: () async => true);
+  @override
+  bool isDownload(Song s) => local.contains(s.songid);
+  @override
+  Future<DownloadBatchResult> downloadMany(List<Song> songs) async {
+    requested.add([for (final s in songs) s.songid as int]);
+    return const DownloadBatchResult();
+  }
+}
 
 /// Permite emitir el mismo aviso que manda cada 2 % de una descarga.
 class _FakeDownloads extends DownloadModel {
@@ -141,5 +167,85 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  group('repertorio compartido', () {
+    List<Song> canto(String title, int base) => [
+          for (final (i, v) in ['Soprano', 'Contralto', 'Tenor', 'Bajo'].indexed)
+            Song(songid: base + i, title: '$v vox estudio - $title', url: 'http://x/${base + i}.mp3'),
+        ];
+
+    late StreamController<Uri> links;
+    late RepertoiresModel repertoires;
+    late _RecordingDownloads dl;
+
+    Widget app() => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
+            ChangeNotifierProvider<SongModel>.value(value: songModel),
+            ChangeNotifierProvider<FavoriteModel>.value(value: favorites),
+            ChangeNotifierProvider<DownloadModel>.value(value: dl),
+            ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel(pick: () async => [])),
+            ChangeNotifierProvider<PlaylistsModel>(create: (_) => PlaylistsModel()),
+            ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()),
+            ChangeNotifierProvider<HomeModel>(
+                create: (_) => _LoadedHome(Catalog(songs: [...canto('Abres caminos', 10), ...canto('Un día iré', 20)]))),
+            ChangeNotifierProvider<RepertoiresModel>.value(value: repertoires),
+            ListenableProvider<DailyMessageModel?>.value(value: null),
+            ListenableProvider<SupportModel?>.value(value: null),
+            Provider<DeepLinkHandler>(
+                create: (_) => DeepLinkHandler(stream: links.stream)..start(), dispose: (_, h) => h.dispose()),
+          ],
+          child: const MaterialApp(home: Tabnavigator()),
+        );
+
+    Future<void> receive(WidgetTester tester, String query) async {
+      links.add(Uri.parse('https://acaplayer.info/s/20,21,22,23,10,11,12,13?l=Navidad&r=1&v=Tenor$query'));
+      await tester.pumpAndSettle();
+      expect(find.text('Importar repertorio «Navidad» (2 cantos)'), findsOneWidget);
+      await tester.tap(find.text('Importar'));
+      await tester.pumpAndSettle();
+    }
+
+    setUp(() {
+      links = StreamController<Uri>();
+      repertoires = RepertoiresModel();
+      dl = _RecordingDownloads({10, 11});
+    });
+    tearDown(() => links.close());
+
+    testWidgets('TC-004 importar y descargar las voces que faltan', (tester) async {
+      await tester.pumpWidget(app());
+      await tester.pump();
+      await receive(tester, '');
+      expect(find.text('Descargar todas las voces (6 pistas)'), findsOneWidget);
+      await tester.tap(find.text('Ahora'));
+      await tester.pumpAndSettle();
+      final r = repertoires.repertoires.single;
+      expect(r.name, 'Navidad');
+      expect(r.voice, 'Tenor');
+      expect(r.songKeys, ['un dia ire', 'abres caminos']);
+      expect(dl.requested.single, [20, 21, 22, 23, 12, 13]);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('TC-005 importar dos veces el mismo enlace no duplica', (tester) async {
+      await tester.pumpWidget(app());
+      await tester.pump();
+      await receive(tester, '');
+      await tester.tap(find.text('Después'));
+      await tester.pumpAndSettle();
+      // Otro parámetro para que el handler no lo tome como repetición del sistema.
+      await receive(tester, '&utm=2');
+      await tester.tap(find.text('Después'));
+      await tester.pumpAndSettle();
+      expect(repertoires.repertoires, hasLength(1));
+      expect(dl.requested, isEmpty);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
   });
 }
