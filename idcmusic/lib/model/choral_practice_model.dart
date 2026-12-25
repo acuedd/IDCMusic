@@ -3,11 +3,16 @@ import 'dart:convert';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
+import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
+import 'package:church_of_christ/player/rehearsal/just_audio_rehearsal_engine.dart';
+import 'package:church_of_christ/player/rehearsal/rehearsal_engine.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+part 'choral_mix.dart';
 
 /// Tramo con nombre de un canto (Intro, Estrofa 1, Coro…).
 class Section {
@@ -28,8 +33,11 @@ class Section {
 
 /// Estado del modo práctica coral de un canto: voz elegida, bucle A–B con
 /// repeticiones, secciones guardadas, tono, velocidad y cuenta de entrada.
-/// Todo el audio pasa por [SongModel]; la posición se sigue con sus
-/// instantáneas (sin temporizadores de sondeo).
+///
+/// Con todas las voces en el teléfono (2 o más) suena la mezcla en un
+/// [RehearsalEngine] y [SongModel] queda en pausa ([mixing]); si falta
+/// alguna, el audio es una voz por [SongModel]. En ambos casos la posición
+/// se sigue con instantáneas (sin temporizadores de sondeo).
 class ChoralPracticeModel extends ChangeNotifier {
   static const kVoicePrefix = 'choral.voice.';
   static const kLastVoiceGroup = 'choral.lastVoiceGroup';
@@ -48,18 +56,40 @@ class ChoralPracticeModel extends ChangeNotifier {
   final ChoralSong song;
   final SharedPreferences? prefs;
   final LocalPathResolver? localPathOf;
+  final RehearsalEngine Function() engineFactory;
+  final DownloadModel? downloads;
 
-  ChoralPracticeModel({required this.songModel, required this.song, this.prefs, this.localPathOf, ChoralTrack? initial})
-      : current = initial ?? song.tracks.first,
+  ChoralPracticeModel({
+    required this.songModel,
+    required this.song,
+    this.prefs,
+    this.localPathOf,
+    ChoralTrack? initial,
+    RehearsalEngine Function()? engineFactory,
+    this.downloads,
+  })  : current = initial ?? song.tracks.first,
         _explicitInitial = initial != null,
-        _previousSpeed = songModel.speed {
+        _previousSpeed = songModel.speed,
+        engineFactory = engineFactory ?? JustAudioRehearsalEngine.new {
     _sections = _loadSections();
+    _levels = ChoralMixLevels(song, prefs);
   }
+
+  late final ChoralMixLevels _levels;
 
   final bool _explicitInitial;
   final double _previousSpeed;
   StreamSubscription<EngineSnapshot>? _sub;
   bool _disposed = false;
+
+  RehearsalEngine? _engine;
+  StreamSubscription<RehearsalSnapshot>? _mixSub;
+
+  /// Suena la mezcla de todas las voces (no una voz por [SongModel]).
+  bool get mixing => _engine != null;
+
+  /// Voces sin descargar (la mezcla las necesita en el teléfono).
+  List<ChoralTrack> missingVoices = const [];
 
   ChoralTrack current;
 
@@ -82,11 +112,18 @@ class ChoralPracticeModel extends ChangeNotifier {
     return current;
   }
 
-  /// Carga la voz inicial y empieza a sonar (si ya sonaba esa pista, sigue).
+  /// Mezcla si están todas las voces en el teléfono; si no, carga la voz
+  /// inicial y empieza a sonar (si ya sonaba esa pista, sigue).
   Future<void> start() async {
     current = _initialTrack();
+    missingVoices = [for (final t in song.tracks) if (localPathOf?.call(t.song) == null) t];
+    if (song.tracks.length >= 2 && missingVoices.isEmpty && await _startMix()) {
+      if (!_disposed) notifyListeners();
+      return;
+    }
     songModel.practiceLock = true;
-    _sub = songModel.snapshots.listen(_onSnapshot);
+    await _sub?.cancel();
+    _sub = songModel.snapshots.listen((s) => _onPosition(s.position, s.isPlaying, s.completed));
     final playingSame = songModel.hasSongs && songModel.currentSongOrNull == current.song && songModel.isPlaying;
     if (!playingSame) {
       songModel.setQueue([current.song], localPathOf: localPathOf);
@@ -97,6 +134,7 @@ class ChoralPracticeModel extends ChangeNotifier {
 
   /// Cambia a [track] en la misma posición y con el mismo estado de
   /// reproducción.
+  /// En mezcla solo cambia la voz marcada (la mezcla no se toca).
   Future<void> selectVoice(ChoralTrack track) async {
     if (_disposed) return;
     final wasPlaying = songModel.isPlaying;
@@ -105,9 +143,75 @@ class ChoralPracticeModel extends ChangeNotifier {
     prefs?.setString('$kVoicePrefix${song.key}', '${track.song.songid}');
     prefs?.setString(kLastVoiceGroup, track.voiceGroup.name);
     notifyListeners();
+    if (mixing) return;
     songModel.setQueue([track.song], localPathOf: localPathOf);
     await songModel.open(startIndex: 0, position: position, autoplay: wasPlaying);
     if (_semitones != 0) await _applyPitch(_semitones);
+  }
+
+  // ---- mezcla --------------------------------------------------------------
+
+  double _mixSpeed = 1.0;
+
+  static String _id(ChoralTrack t) => ChoralMixLevels.idOf(t);
+
+  /// Una fila por voz del canto, en su orden.
+  List<VoiceLevel> get mix => _levels.levels;
+
+  Future<void> _applyAll() async {
+    final e = _engine;
+    if (e == null) return;
+    for (final t in song.tracks) {
+      await e.setVolume(_id(t), _levels.effective(_id(t)));
+    }
+  }
+
+  Future<void> setVolume(ChoralTrack track, double volume) async {
+    _levels.setVolume(_id(track), volume);
+    notifyListeners();
+    await _engine?.setVolume(_id(track), _levels.effective(_id(track)));
+    await _levels.save();
+  }
+
+  /// Solo esta voz (las demás a 0); otra vez sobre la misma lo quita.
+  Future<void> solo(ChoralTrack track) async {
+    _levels.toggleSolo(_id(track));
+    notifyListeners();
+    await _applyAll();
+  }
+
+  /// Silencia o devuelve esta voz.
+  Future<void> mute(ChoralTrack track) async {
+    final id = _id(track);
+    _levels.toggleMute(id);
+    notifyListeners();
+    await _engine?.setVolume(id, _levels.effective(id));
+  }
+
+  /// Desfase de la voz respecto de la maestra, de −200 a +200 ms.
+  Future<void> setOffset(ChoralTrack track, Duration offset) async {
+    final d = _levels.setOffset(_id(track), offset);
+    notifyListeners();
+    await _engine?.setOffset(_id(track), d);
+    await _levels.save();
+  }
+
+  /// Descarga las voces que faltan y, al terminar, vuelve a empezar (en
+  /// mezcla si ya están todas).
+  Future<void> downloadMissing() async {
+    final d = downloads;
+    if (d == null || missingVoices.isEmpty) return;
+    await d.downloadMany([for (final t in missingVoices) t.song]);
+    if (!_disposed) await start();
+  }
+
+  /// Libera el motor de mezcla (al salir de la página).
+  Future<void> end() async {
+    final e = _engine;
+    _engine = null;
+    await _mixSub?.cancel();
+    _mixSub = null;
+    await e?.dispose();
   }
 
   // ---- bucle A–B -----------------------------------------------------------
@@ -132,7 +236,7 @@ class ChoralPracticeModel extends ChangeNotifier {
   Timer? _pauseTimer;
 
   void setA([Duration? at]) {
-    loopA = at ?? songModel.position;
+    loopA = at ?? position;
     if (loopB != null && loopB! <= loopA!) loopB = null;
     _passes = 0;
     _looping = _validLoop;
@@ -140,7 +244,7 @@ class ChoralPracticeModel extends ChangeNotifier {
   }
 
   void setB([Duration? at]) {
-    loopB = at ?? songModel.position;
+    loopB = at ?? position;
     loopA ??= Duration.zero;
     _passes = 0;
     _looping = _validLoop;
@@ -166,40 +270,40 @@ class ChoralPracticeModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _onSnapshot(EngineSnapshot s) {
+  void _onPosition(Duration position, bool playing, bool completed) {
     if (_disposed || !isLooping) return;
-    if (s.position < loopB!) {
+    if (position < loopB!) {
       _wrapping = false;
       return;
     }
     // Una B en el final de la pista llega como «completada» (ya sin sonar).
-    if (_wrapping || (!s.isPlaying && !s.completed)) return;
+    if (_wrapping || (!playing && !completed)) return;
     _wrapping = true;
     _passes++;
     if (_passes >= repeat) {
       _looping = false;
       _passes = 0;
-      songModel.pause();
+      pause();
       notifyListeners();
       return;
     }
     notifyListeners();
     final a = loopA!;
     if (pauseBetween > Duration.zero) {
-      songModel.pause();
+      pause();
       _pauseTimer?.cancel();
       _pauseTimer = Timer(pauseBetween, () async {
         if (_disposed) return;
-        await songModel.seek(a);
+        await seek(a);
         _resume();
       });
     } else {
-      songModel.seek(a).then((_) => _resume());
+      seek(a).then((_) => _resume());
     }
   }
 
   void _resume() {
-    if (!_disposed && !songModel.isPlaying) songModel.playOrPause();
+    if (!_disposed && !isPlaying) playOrPause();
   }
 
   // ---- secciones ----------------------------------------------------------
@@ -237,7 +341,7 @@ class ChoralPracticeModel extends ChangeNotifier {
     _passes = 0;
     _looping = true;
     notifyListeners();
-    await songModel.seek(s.start);
+    await seek(s.start);
   }
 
   Future<void> deleteSection(Section s) async {
@@ -254,7 +358,7 @@ class ChoralPracticeModel extends ChangeNotifier {
 
   Future<bool> _applyPitch(int semitones) async {
     try {
-      await songModel.engine.setPitch(semitones.toDouble());
+      await (_engine?.setPitch(semitones.toDouble()) ?? songModel.engine.setPitch(semitones.toDouble()));
       return true;
     } catch (e) {
       // UnsupportedError / PlatformException: el control se apaga.
@@ -275,7 +379,14 @@ class ChoralPracticeModel extends ChangeNotifier {
     }
   }
 
-  Future<void> setSpeed(double value) => songModel.setSpeed(value.clamp(minSpeed, maxSpeed).toDouble());
+  Future<void> setSpeed(double value) async {
+    final v = value.clamp(minSpeed, maxSpeed).toDouble();
+    final e = _engine;
+    if (e == null) return songModel.setSpeed(v);
+    _mixSpeed = v;
+    notifyListeners();
+    await e.setSpeed(v);
+  }
 
   // ---- cuenta de entrada ------------------------------------------------------
 
@@ -287,8 +398,8 @@ class ChoralPracticeModel extends ChangeNotifier {
   /// desde A (o desde donde está si no hay A).
   void countIn() {
     _countTimer?.cancel();
-    if (songModel.isPlaying) songModel.pause();
-    final ms = (beat.inMilliseconds / songModel.speed).round();
+    if (isPlaying) pause();
+    final ms = (beat.inMilliseconds / speed).round();
     countdown = 1;
     Haptics.medium();
     notifyListeners();
@@ -304,7 +415,7 @@ class ChoralPracticeModel extends ChangeNotifier {
       countdown = null;
       _passes = 0;
       notifyListeners();
-      await songModel.seek(loopA ?? songModel.position);
+      await seek(loopA ?? position);
       _resume();
     });
   }
@@ -315,13 +426,19 @@ class ChoralPracticeModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Al salir: tono original y la velocidad que había antes de entrar.
+  /// Al salir: tono original y la velocidad que había antes de entrar; en
+  /// mezcla se libera el motor y [SongModel] sigue en pausa, sin cambios.
   @override
   void dispose() {
     _disposed = true;
     _sub?.cancel();
     _pauseTimer?.cancel();
     _countTimer?.cancel();
+    if (mixing) {
+      end();
+      super.dispose();
+      return;
+    }
     // Se vuelve al tono que el usuario tiene en el reproductor (0 si no lo cambió).
     final userPitch = songModel.pitch;
     final restorePitch = _semitones != userPitch && pitchAvailable;

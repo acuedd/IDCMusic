@@ -1,0 +1,200 @@
+import 'dart:async';
+
+import 'package:church_of_christ/model/choral_practice.dart';
+import 'package:church_of_christ/model/choral_practice_model.dart';
+import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/player/rehearsal/rehearsal_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'choral_practice_model_test.dart' show ChoralFakeEngine, tick;
+
+/// Motor de mezcla falso: anota órdenes y volúmenes; `seek` emite la posición.
+class FakeRehearsalEngine implements RehearsalEngine {
+  final calls = <String>[];
+  final volumes = <String, double>{};
+  final offsets = <String, Duration>{};
+  List<RehearsalVoice> loaded = const [];
+  final _snaps = StreamController<RehearsalSnapshot>.broadcast();
+  RehearsalSnapshot _current = const RehearsalSnapshot(duration: Duration(minutes: 3));
+  bool disposed = false;
+
+  void emit({bool? playing, Duration? at, bool completed = false}) {
+    _current = RehearsalSnapshot(
+        position: at ?? _current.position,
+        duration: _current.duration,
+        playing: playing ?? _current.playing,
+        speed: _current.speed,
+        completed: completed);
+    _snaps.add(_current);
+  }
+
+  @override
+  Stream<RehearsalSnapshot> get snapshots => _snaps.stream;
+  @override
+  RehearsalSnapshot get current => _current;
+  @override
+  Future<void> load(List<RehearsalVoice> voices) async {
+    for (final v in voices) {
+      if (v.path == null) throw RehearsalSourceMissing(v.id);
+    }
+    loaded = voices;
+  }
+
+  @override
+  Future<void> play() async {
+    calls.add('play');
+    emit(playing: true);
+  }
+
+  @override
+  Future<void> pause() async {
+    calls.add('pause');
+    emit(playing: false);
+  }
+
+  @override
+  Future<void> seek(Duration p) async {
+    calls.add('seek:${p.inSeconds}');
+    emit(at: p);
+  }
+
+  @override
+  Future<void> setSpeed(double s) async => calls.add('speed:$s');
+  @override
+  Future<void> setPitch(double s) async => calls.add('pitch:$s');
+  @override
+  Future<void> setVolume(String id, double v) async => volumes[id] = v;
+  @override
+  Future<void> setOffset(String id, Duration d) async => offsets[id] = d;
+  @override
+  Future<void> dispose() async => disposed = true;
+}
+
+ChoralSong satb() => ChoralSongs.group([
+      for (final (id, voice) in [(1, 'Soprano'), (2, 'Contralto'), (3, 'Tenor'), (4, 'Bajo')])
+        Song(songid: id, title: '$voice vox estudio - Un día iré', idCollection: 113, url: 'u'),
+    ]).single;
+
+void main() {
+  late ChoralFakeEngine songEngine;
+  late SongModel songModel;
+  late SharedPreferences prefs;
+  late FakeRehearsalEngine mixer;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+    songEngine = ChoralFakeEngine();
+    songModel = SongModel(engine: songEngine);
+    mixer = FakeRehearsalEngine();
+  });
+
+  Future<ChoralPracticeModel> started({String? Function(Song)? local}) async {
+    final m = ChoralPracticeModel(
+      songModel: songModel,
+      song: satb(),
+      prefs: prefs,
+      localPathOf: local ?? (s) => '/m/${s.songid}',
+      engineFactory: () => mixer,
+    );
+    await m.start();
+    await tick();
+    return m;
+  }
+
+  ChoralTrack voice(ChoralPracticeModel m, String v) => m.song.tracks.firstWhere((t) => t.voice == v);
+
+  test('TC-005: con las 4 voces locales mezcla, pausa SongModel y carga 4 voces a 1,0', () async {
+    songModel.setQueue([Song(songid: 99, title: 'Otra', url: 'u')]);
+    await songModel.open(startIndex: 0);
+    await tick();
+    expect(songModel.isPlaying, isTrue);
+    final m = await started();
+    expect(m.mixing, isTrue);
+    expect(songModel.isPlaying, isFalse);
+    expect(mixer.loaded.map((v) => v.path), ['/m/1', '/m/2', '/m/3', '/m/4']);
+    expect(m.mix, hasLength(4));
+    expect(m.mix.every((l) => l.volume == 1.0 && !l.muted && !l.soloed), isTrue);
+    expect(mixer.volumes.values, everyElement(1.0));
+    expect(mixer.calls, contains('play'));
+    // Elegir «Tu voz» no toca la mezcla ni SongModel.
+    songEngine.calls.clear();
+    await m.selectVoice(voice(m, 'Tenor'));
+    expect(songEngine.calls, isEmpty);
+    expect(mixer.volumes.values, everyElement(1.0));
+    m.dispose();
+    await tick();
+    expect(mixer.disposed, isTrue);
+  });
+
+  test('TC-006: solo y silenciar', () async {
+    final m = await started();
+    await m.solo(voice(m, 'Tenor'));
+    expect(mixer.volumes, {'1': 0.0, '2': 0.0, '3': 1.0, '4': 0.0});
+    expect(m.mix.firstWhere((l) => l.track.voice == 'Tenor').soloed, isTrue);
+    await m.solo(voice(m, 'Tenor'));
+    expect(mixer.volumes.values, everyElement(1.0));
+    await m.mute(voice(m, 'Bajo'));
+    expect(mixer.volumes['4'], 0.0);
+    expect(m.mix.last.muted, isTrue);
+    expect(mixer.volumes['1'], 1.0);
+    m.dispose();
+  });
+
+  test('TC-007: volumen y desfase se restauran por canto', () async {
+    final m = await started();
+    await m.setVolume(voice(m, 'Bajo'), 0.6);
+    await m.setOffset(voice(m, 'Bajo'), const Duration(milliseconds: 40));
+    await m.setOffset(voice(m, 'Tenor'), const Duration(milliseconds: 900));
+    expect(m.mix[2].offset, const Duration(milliseconds: 200), reason: 'tope ±200 ms');
+    m.dispose();
+    await tick();
+    mixer = FakeRehearsalEngine();
+    final again = await started();
+    expect(again.mix.last.volume, 0.6);
+    expect(again.mix.last.offset, const Duration(milliseconds: 40));
+    expect(mixer.volumes['4'], 0.6);
+    expect(mixer.offsets['4'], const Duration(milliseconds: 40));
+    expect(prefs.getString('choral.mix.un dia ire'), contains('"offsetMs":40'));
+    again.dispose();
+  });
+
+  test('TC-008: falta una voz → una voz por SongModel y missingVoices', () async {
+    final m = await started(local: (s) => s.songid == 2 ? null : '/m/${s.songid}');
+    expect(m.mixing, isFalse);
+    expect(m.missingVoices.map((t) => t.voice), ['Contralto']);
+    expect(mixer.loaded, isEmpty);
+    expect(songModel.songs.map((s) => s.songid), [1]);
+    expect(songEngine.calls, containsAllInOrder(['setQueue:1@0', 'play']));
+    m.dispose();
+  });
+
+  test('TC-009: en mezcla el A–B vuelve a A en el motor', () async {
+    final m = await started();
+    m.repeat = 3;
+    m.pauseBetween = Duration.zero;
+    m.setA(const Duration(seconds: 10));
+    m.setB(const Duration(seconds: 20));
+    mixer.calls.clear();
+    mixer.emit(playing: true, at: const Duration(seconds: 20));
+    await tick();
+    await tick();
+    expect(mixer.calls, ['seek:10']);
+    expect(songEngine.calls.where((c) => c.startsWith('seek')), isEmpty);
+    expect(m.passesDone, 1);
+    m.dispose();
+  });
+
+  test('en mezcla velocidad 0,5–1,5 y tono ±6 van al motor', () async {
+    final m = await started();
+    await m.setSpeed(3);
+    expect(m.speed, 1.5);
+    await m.setSemitones(-9);
+    expect(mixer.calls, containsAll(['speed:1.5', 'pitch:-6.0']));
+    expect(songEngine.calls.where((c) => c.startsWith('speed') || c.startsWith('pitch')), isEmpty);
+    await m.skipBack();
+    expect(mixer.calls.last, 'seek:0');
+    m.dispose();
+  });
+}
