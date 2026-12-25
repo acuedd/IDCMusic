@@ -4,26 +4,25 @@ import 'dart:ui' as ui;
 import 'dart:async';
 
 import 'package:church_of_christ/model/catalog.dart';
-import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/story_preview_player.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
-import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/story_share_deps.dart';
 import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
+import 'package:church_of_christ/ui/widgets/story_lyric_blocks.dart';
+import 'package:church_of_christ/ui/widgets/story_video_options.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+export 'package:church_of_christ/ui/widgets/story_video_options.dart' show kStoryWithMascot;
 
 /// Preferencia con la última posición del interruptor «Con el audio».
 const kStoryWithAudio = 'story_with_audio';
-
-/// Preferencia con la última posición del interruptor «Con la mascota».
-const kStoryWithMascot = 'story_with_mascot';
 
 /// Hoja «Compartir como estado»: vista previa de la tarjeta, elección de
 /// estilo y botón para mandarla a la hoja del sistema.
@@ -33,8 +32,9 @@ const kStoryWithMascot = 'story_with_mascot';
 /// servicio el canto y el estilo. Con [video] (solo Android) ofrece «Con el
 /// audio», y si el vídeo no se puede crear comparte la imagen. Con el audio
 /// activo deja elegir qué fragmento de 20 s se usa sobre la forma de onda
-/// mientras suena en bucle, y con una
-/// [mascot] del widget ofrece «Con la mascota».
+/// mientras suena en bucle, el movimiento de la portada y, con ajustes del
+/// widget ([mascot]), «Con la mascota»: cuál y en qué esquina. «Con letra»
+/// deja elegir el bloque de la letra.
 class StoryShareSheet extends StatefulWidget {
   const StoryShareSheet({
     super.key,
@@ -43,6 +43,7 @@ class StoryShareSheet extends StatefulWidget {
     required this.lyricsCache,
     this.video,
     this.startAt,
+    this.duration,
     this.previewPlayer,
     this.mascot,
   });
@@ -58,11 +59,15 @@ class StoryShareSheet extends StatefulWidget {
   /// reproductor); se recorta al rango válido.
   final Duration? startAt;
 
+  /// Duración ya conocida (la del reproductor); si no, se usa la del
+  /// catálogo y, en último término, se lee del propio audio.
+  final Duration? duration;
+
   /// Fábrica del reproductor de preescucha; se crea solo al pulsar «Escuchar».
   final StoryPreviewPlayer Function()? previewPlayer;
 
-  /// Mascota del widget de inicio; `null` o [WidgetMascot.none] no ofrecen
-  /// el interruptor.
+  /// Mascota del widget de inicio; `null` (sin ajustes del widget) no ofrece
+  /// el interruptor y [WidgetMascot.none] lo ofrece apagado.
   final WidgetMascot? mascot;
 
   static Future<void> show(BuildContext context, Song song,
@@ -71,12 +76,13 @@ class StoryShareSheet extends StatefulWidget {
       StoryVideoService? video,
       bool? videoSupported,
       Duration? startAt,
+      Duration? duration,
       StoryPreviewPlayer Function()? previewPlayer,
       WidgetMascot? mascot}) {
-    final cache = lyricsCache ?? _appLyricsCache(context);
-    final widgetMascot = mascot ?? _widgetMascot(context);
+    final cache = lyricsCache ?? storyAppLyricsCache(context);
+    final widgetMascot = mascot ?? storyWidgetMascot(context);
     final images = service ?? StoryShareService();
-    final videoService = video ?? StoryVideoService(images: images, localAudio: _localAudio(context));
+    final videoService = video ?? StoryVideoService(images: images, localAudio: storyLocalAudio(context));
     final withVideo = videoSupported ?? videoService.isSupported;
     final height = math.min(MediaQuery.sizeOf(context).height * 0.88, 680.0);
     return showModalBottomSheet<void>(
@@ -92,39 +98,12 @@ class StoryShareSheet extends StatefulWidget {
           lyricsCache: cache,
           video: withVideo ? videoService : null,
           startAt: startAt,
+          duration: duration,
           previewPlayer: previewPlayer,
           mascot: widgetMascot,
         ),
       ),
     );
-  }
-
-  /// La mascota elegida para el widget; sin proveedor (tests, iOS), ninguna.
-  static WidgetMascot? _widgetMascot(BuildContext context) {
-    try {
-      return context.read<WidgetSettingsModel>().mascot;
-    } on ProviderNotFoundException {
-      return null;
-    }
-  }
-
-  /// La misma caché de letras que usa el reproductor; sin proveedor (tests)
-  /// una propia sobre el mismo archivo.
-  static LyricsCache _appLyricsCache(BuildContext context) {
-    try {
-      return context.read<LyricsRepository>().cache;
-    } on ProviderNotFoundException {
-      return LyricsCache();
-    }
-  }
-
-  /// Ruta de la descarga del canto, si la hay; sin proveedor (tests), ninguna.
-  static String? Function(Song) _localAudio(BuildContext context) {
-    try {
-      return context.read<DownloadModel>().localPathFor;
-    } on ProviderNotFoundException {
-      return (_) => null;
-    }
   }
 
   @override
@@ -133,11 +112,13 @@ class StoryShareSheet extends StatefulWidget {
 
 class _StoryShareSheetState extends State<StoryShareSheet> {
   StoryStyle _style = StoryStyle.dark;
-  List<String> _lyricLines = const [];
+  List<List<String>> _lyricBlocks = const [];
+  int _block = 0;
+  List<String> get _lyricLines => _lyricBlocks.isEmpty ? const [] : _lyricBlocks[_block];
   ui.Image? _cover;
   bool _busy = false;
   bool _withAudio = false;
-  bool _withMascot = true;
+  StoryVideoChoices _choices = const StoryVideoChoices();
   Duration _start = Duration.zero;
   StoryPreviewPlayer? _preview;
   bool _previewing = false;
@@ -150,8 +131,36 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   List<double>? _waveform;
   bool _waveformAsked = false;
 
-  /// Duración del canto según el catálogo (`lrc` guarda la duración).
-  Duration? get _songDuration => Catalog.parseDuration(widget.song.lrc);
+  /// Duración leída del audio cuando ni el reproductor ni el catálogo la dan.
+  Duration? _probedDuration;
+  bool _probing = false, _probeFailed = false;
+
+  /// Duración del canto: la del reproductor, la del catálogo (`lrc`) o la
+  /// leída del audio.
+  Duration? get _songDuration => widget.duration ?? Catalog.parseDuration(widget.song.lrc) ?? _probedDuration;
+
+  /// Sin duración conocida, carga el audio en el reproductor de preescucha
+  /// solo para leerla; mientras tanto la hoja lo dice.
+  Future<void> _probeDuration() async {
+    if (!_asVideo || _songDuration != null || _probing || _probeFailed) return;
+    final source = widget.video!.previewSourceFor(widget.song);
+    setState(() => _probing = true);
+    Duration? d;
+    try {
+      if (source != null) d = await _player().load(source);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _probing = false;
+      _probedDuration = d;
+      _probeFailed = d == null;
+    });
+    if (d != null) {
+      final max = _maxStart, wanted = widget.startAt;
+      if (max != null && wanted != null) _start = Duration(milliseconds: wanted.inMilliseconds.clamp(0, max.inMilliseconds));
+      _loadWaveform();
+    }
+  }
 
   Duration get _clip => widget.video?.clip ?? const Duration(seconds: 20);
 
@@ -178,11 +187,13 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
 
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
+    final choices = await StoryVideoChoices.load(widget.mascot, widget.song);
     if (!mounted) return;
     setState(() {
       _withAudio = prefs.getBool(kStoryWithAudio) ?? false;
-      _withMascot = prefs.getBool(kStoryWithMascot) ?? true;
+      _choices = choices;
     });
+    _probeDuration();
     _loadWaveform();
   }
 
@@ -195,21 +206,17 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     if (mounted && values != null && values.isNotEmpty) setState(() => _waveform = values);
   }
 
-  void _setWithMascot(bool value) {
-    setState(() => _withMascot = value);
-    SharedPreferences.getInstance().then((p) => p.setBool(kStoryWithMascot, value));
-  }
+  /// Mascota que va en el vídeo y en su vista previa (ya concreta, nunca «Al
+  /// azar»); solo en modo vídeo.
+  WidgetMascot? get _videoMascot => _asVideo ? _choices.videoMascot : null;
 
-  /// Hay mascota que ofrecer (la del widget, si no es «Sin mascota»).
-  bool get _hasMascot => widget.mascot != null && widget.mascot != WidgetMascot.none;
-
-  /// Mascota que va en el vídeo y en su vista previa; solo en modo vídeo.
-  WidgetMascot? get _videoMascot => _asVideo && _hasMascot && _withMascot ? widget.mascot : null;
+  void _setChoices(StoryVideoChoices c) => setState(() => _choices = c);
 
   void _setWithAudio(bool value) {
     if (!value) _stopPreview();
     setState(() => _withAudio = value);
     SharedPreferences.getInstance().then((p) => p.setBool(kStoryWithAudio, value));
+    _probeDuration();
     _loadWaveform();
   }
 
@@ -305,25 +312,14 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     }
   }
 
-  /// La de la vista previa, con «Al azar» ya resuelta como en el vídeo.
-  WidgetMascot? get _previewMascot {
-    final m = _videoMascot;
-    return m == null ? null : StoryVideoService.resolveMascot(m, widget.song);
-  }
-
   Future<void> _loadLyrics() async {
     final id = '${widget.song.songid ?? ''}';
     if (id.isEmpty) return;
     try {
       final data = await widget.lyricsCache.read(id);
       if (data == null) return;
-      final lines = parseLyrics('${data['first_annotation']}')
-          .where((b) => !b.isHeading)
-          .expand((b) => b.lines)
-          .where((l) => l.trim().isNotEmpty)
-          .take(StoryCard.maxLyricLines)
-          .toList();
-      if (mounted) setState(() => _lyricLines = lines);
+      final blocks = storyLyricBlocks('${data['first_annotation']}');
+      if (mounted) setState(() => _lyricBlocks = blocks);
     } catch (_) {
       // Sin letra el chip «Con letra» simplemente no aparece.
     }
@@ -361,9 +357,13 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   /// Vídeo con audio; si no se puede crear, avisa y comparte la imagen.
   Future<void> _shareVideo() async {
     try {
-      await widget.video!
-          .share(widget.song, _style,
-              lyricLines: _lyricLines, withAudio: true, start: _start, mascot: _videoMascot);
+      await widget.video!.share(widget.song, _style,
+          lyricLines: _lyricLines,
+          withAudio: true,
+          start: _start,
+          mascot: _videoMascot,
+          mascotCorner: _choices.corner,
+          coverMotion: _choices.motion);
     } on StoryVideoUnavailable catch (e) {
       debugPrint('StoryShareSheet: $e');
       if (mounted) {
@@ -405,57 +405,77 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
             child: Column(children: [
               Container(
-                  width: 36, height: 4, decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
               const SizedBox(height: 14),
               const Text('Compartir como estado', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(fontSize: 13, color: muted)),
               const SizedBox(height: 16),
+              // Todo desplazable sobre el botón: en vídeo la vista previa cede
+              // alto a sus controles.
               Expanded(
-                child: Center(
-                  child: AspectRatio(
-                    aspectRatio: 9 / 16,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: FittedBox(
-                        child: StoryCard(
-                          song: widget.song,
-                          style: _style,
-                          cover: _cover,
-                          lyricLines: _lyricLines,
-                          mascot: _previewMascot,
+                child: LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    child: Column(children: [
+                      SizedBox(
+                        height: box.maxHeight * (_asVideo ? 0.5 : 0.62),
+                        child: Center(
+                          child: AspectRatio(
+                            aspectRatio: 9 / 16,
+                            child: StoryPreviewTapTarget(
+                              choices: _choices,
+                              onChanged: _videoMascot != null && !_busy ? _setChoices : null,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: FittedBox(
+                                  child: StoryCard(
+                                    song: widget.song,
+                                    style: _style,
+                                    cover: _cover,
+                                    lyricLines: _lyricLines,
+                                    mascot: _videoMascot,
+                                    mascotCorner: _choices.corner,
+                                    coverMotion: _asVideo ? _choices.motion : null,
+                                    animateCover: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
+                        for (final s in styles)
+                          ChoiceChip(
+                            label: Text(s.label),
+                            selected: _style == s,
+                            onSelected: _busy ? null : (_) => setState(() => _style = s),
+                          ),
+                      ]),
+                      if (_style == StoryStyle.lyrics)
+                        StoryLyricBlockPicker(
+                            index: _block,
+                            count: _lyricBlocks.length,
+                            enabled: !_busy,
+                            onChanged: (i) => setState(() => _block = i)),
+                      if (widget.video != null)
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Con el audio (20 s)'),
+                          subtitle: const Text('Vídeo para historias con sonido'),
+                          value: _withAudio,
+                          onChanged: _busy ? null : _setWithAudio,
+                        ),
+                      if (_asVideo && _maxStart != null) _fragmentPicker(),
+                      if (_asVideo && (_probing || _probeFailed)) StoryDurationNote(probing: _probing),
+                      if (_asVideo) StoryVideoOptions(choices: _choices, enabled: !_busy, onChanged: _setChoices),
+                    ]),
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
-                for (final s in styles)
-                  ChoiceChip(
-                    label: Text(s.label),
-                    selected: _style == s,
-                    onSelected: _busy ? null : (_) => setState(() => _style = s),
-                  ),
-              ]),
-              if (widget.video != null)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Con el audio (20 s)'),
-                  subtitle: const Text('Vídeo para historias con sonido'),
-                  value: _withAudio,
-                  onChanged: _busy ? null : _setWithAudio,
-                ),
-              if (_asVideo && _maxStart != null) _fragmentPicker(),
-              if (_asVideo && _hasMascot)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Con la mascota'),
-                  subtitle: Text(widget.mascot!.label),
-                  value: _withMascot,
-                  onChanged: _busy ? null : _setWithMascot,
-                ),
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,

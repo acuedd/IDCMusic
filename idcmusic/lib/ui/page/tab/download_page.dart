@@ -65,7 +65,7 @@ class _MusicPageState extends State<MusicPage>
     super.build(context);
     DownloadModel downloadModel = Provider.of(context);
     SongModel songModel = Provider.of(context);
-    if (songModel.isPlaying) {
+    if (songModel.isPlaying && !MediaQuery.disableAnimationsOf(context)) {
       controllerRecord.forward();
     } else {
       controllerRecord.stop(canceled: false);

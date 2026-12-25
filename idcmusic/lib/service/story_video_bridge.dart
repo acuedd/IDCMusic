@@ -14,6 +14,8 @@ abstract class StoryVideoBridge {
   /// Animación (opcional): [cover] es la portada aparte que se acerca dentro
   /// de [coverRect] (`[x, y, w, h]` en px de tarjeta) con [coverRadius];
   /// [mascot] (`voice`, `emblem`, `choir` o `none`) canta en [mascotRect].
+  /// [coverMotion]: `zoom` (se acerca), `spin` (gira como un disco) o `none`
+  /// (fija).
   Future<String> encode({
     required String png,
     required String audio,
@@ -25,6 +27,7 @@ abstract class StoryVideoBridge {
     int coverRadius = 0,
     String mascot = 'none',
     List<int>? mascotRect,
+    String coverMotion = 'zoom',
   });
 
   /// Forma de onda del audio en [path]: [buckets] valores RMS normalizados
@@ -53,6 +56,7 @@ class MethodChannelStoryVideoBridge implements StoryVideoBridge {
     int coverRadius = 0,
     String mascot = 'none',
     List<int>? mascotRect,
+    String coverMotion = 'zoom',
   }) async {
     final path = await _channel.invokeMethod<String>('encode', {
       'png': png,
@@ -65,6 +69,7 @@ class MethodChannelStoryVideoBridge implements StoryVideoBridge {
       'coverRadius': coverRadius,
       'mascot': mascot,
       'mascotRect': mascotRect,
+      'coverMotion': coverMotion,
     });
     if (path == null) throw PlatformException(code: 'encode_failed', message: 'el codificador no devolvió ruta');
     return path;

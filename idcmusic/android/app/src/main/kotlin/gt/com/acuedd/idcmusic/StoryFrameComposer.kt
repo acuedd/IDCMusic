@@ -24,6 +24,8 @@ class StoryAnimation(
     val coverRadius: Int,
     val mascot: String,
     val mascotRect: IntArray?,
+    /** `zoom` (acercamiento, por defecto), `spin` (gira como un disco) o `none` (fija). */
+    val coverMotion: String = "zoom",
 )
 
 /**
@@ -36,6 +38,7 @@ internal class StoryFrameComposer private constructor(
     private val cover: Bitmap?,
     private val coverRect: RectF?,
     private val coverRadius: Float,
+    private val spin: Boolean,
     private val mascotFrames: List<Drawable>?,
     private val mascotAlphas: IntArray,
     private val mascotRect: Rect?,
@@ -45,8 +48,17 @@ internal class StoryFrameComposer private constructor(
     private val canvas = Canvas(work)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val coverClip: Path? = coverRect?.let { r ->
-        Path().apply { addRoundRect(r, coverRadius, coverRadius, Path.Direction.CW) }
+        Path().apply {
+            if (spin) addCircle(r.centerX(), r.centerY(), min(r.width(), r.height()) / 2, Path.Direction.CW)
+            else addRoundRect(r, coverRadius, coverRadius, Path.Direction.CW)
+        }
     }
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = DISC_DARK
+        strokeWidth = (coverRect?.width() ?: 0f) * RING_WIDTH
+    }
+    private val holePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DISC_DARK }
     private val coverSrc: Rect? = cover?.let { centerCrop(it, coverRect!!) }
     private val mascotBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MASCOT_BG }
     val pixels = IntArray(dirty.width() * dirty.height())
@@ -57,18 +69,7 @@ internal class StoryFrameComposer private constructor(
         canvas.translate(-dirty.left.toFloat(), -dirty.top.toFloat())
         canvas.drawBitmap(base, dirty, dirty, null)
         if (cover != null && coverRect != null && coverSrc != null) {
-            val t = if (total > 1) index.toFloat() / (total - 1) else 0f
-            val scale = 1f + ZOOM * t
-            val w = coverRect.width() * scale
-            val h = coverRect.height() * scale
-            val dst = RectF(
-                coverRect.centerX() - w / 2, coverRect.centerY() - h / 2,
-                coverRect.centerX() + w / 2, coverRect.centerY() + h / 2,
-            )
-            canvas.save()
-            canvas.clipPath(coverClip!!)
-            canvas.drawBitmap(cover, coverSrc, dst, paint)
-            canvas.restore()
+            if (spin) drawDisc(index) else drawZoom(index, total)
         }
         if (mascotFrames != null && mascotRect != null) {
             val frame = ((index * FRAME_MS) / MASCOT_STEP_MS % mascotFrames.size).toInt()
@@ -84,13 +85,47 @@ internal class StoryFrameComposer private constructor(
         return pixels
     }
 
+    /** Acercamiento lento: de 1× a 1 + [ZOOM] a lo largo del vídeo. */
+    private fun drawZoom(index: Int, total: Int) {
+        val r = coverRect!!
+        val t = if (total > 1) index.toFloat() / (total - 1) else 0f
+        val scale = 1f + ZOOM * t
+        val w = r.width() * scale
+        val h = r.height() * scale
+        val dst = RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2)
+        canvas.save()
+        canvas.clipPath(coverClip!!)
+        canvas.drawBitmap(cover!!, coverSrc, dst, paint)
+        canvas.restore()
+    }
+
+    /** Disco: la portada en círculo da una vuelta cada [SPIN_MS], con aro y agujero. */
+    private fun drawDisc(index: Int) {
+        val r = coverRect!!
+        val radius = min(r.width(), r.height()) / 2
+        val angle = 360f * ((index * FRAME_MS) % SPIN_MS) / SPIN_MS
+        canvas.save()
+        canvas.clipPath(coverClip!!)
+        canvas.rotate(angle, r.centerX(), r.centerY())
+        canvas.drawBitmap(cover!!, coverSrc, r, paint)
+        canvas.restore()
+        canvas.drawCircle(r.centerX(), r.centerY(), radius - ringPaint.strokeWidth / 2, ringPaint)
+        canvas.drawCircle(r.centerX(), r.centerY(), radius * HOLE, holePaint)
+    }
+
     fun release() {
         work.recycle()
         cover?.recycle()
     }
 
     companion object {
-        private const val ZOOM = 0.10f
+        private const val ZOOM = 0.22f
+        /** Una vuelta completa del disco cada 8 s. */
+        private const val SPIN_MS = 8000L
+        /** Agujero central: 7 % del diámetro (radio relativo al radio). */
+        private const val HOLE = 0.07f
+        private const val RING_WIDTH = 0.012f
+        private const val DISC_DARK = 0xFF141216.toInt()
         private const val FRAME_MS = 100L
         private const val MASCOT_STEP_MS = 450L
         /** Fondo y radio del recuadro de la mascota, los de `MascotPreview` (20 de 96). */
@@ -103,7 +138,10 @@ internal class StoryFrameComposer private constructor(
         fun create(base: Bitmap, anim: StoryAnimation?): StoryFrameComposer? {
             if (anim == null) return null
             val bounds = Rect(0, 0, base.width, base.height)
-            val coverRect = anim.coverRect?.let(::toRect)?.takeIf { anim.cover != null && Rect.intersects(it, bounds) }
+            // Fija: la portada ya está quieta en la tarjeta base, no hay que redibujarla.
+            val moving = anim.coverMotion != "none"
+            val coverRect = anim.coverRect?.let(::toRect)
+                ?.takeIf { moving && anim.cover != null && Rect.intersects(it, bounds) }
             val cover = coverRect?.let { BitmapFactory.decodeFile(anim.cover) }
             val frames = mascotFrames(anim.context, anim.mascot)
             val mascotRect = anim.mascotRect?.let(::toRect)?.takeIf { frames != null && Rect.intersects(it, bounds) }
@@ -119,6 +157,7 @@ internal class StoryFrameComposer private constructor(
                 min(bounds.right, (dirty.right + 1) and 1.inv()), min(bounds.bottom, (dirty.bottom + 1) and 1.inv()))
             return StoryFrameComposer(
                 base, cover, if (cover != null) RectF(coverRect) else null, anim.coverRadius.toFloat(),
+                anim.coverMotion == "spin",
                 if (mascotRect != null) frames else null,
                 if (anim.mascot == "emblem") EMBLEM_ALPHAS else OPAQUE,
                 mascotRect, dirty,

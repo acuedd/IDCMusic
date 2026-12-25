@@ -12,6 +12,9 @@ class ThemeModel with ChangeNotifier {
   static const kThemeUserDarkMode = 'kThemeUserDarkMode';
   static const kFontIndex = 'kFontIndex';
 
+  /// Animaciones de la interfaz; apagarlas deja el teléfono más ligero.
+  static const kAnimations = 'kAnimations';
+
   /// Índice 0 = fuente del sistema; el resto, fuentes incluidas en assets.
   /// Todas con cobertura completa del español (acentos, ñ, ¿ ¡) y licencia
   /// abierta (Lato y Nunito: SIL OFL).
@@ -20,9 +23,11 @@ class ThemeModel with ChangeNotifier {
   bool _userDarkMode;
   MaterialColor _themeColor;
   int _fontIndex;
+  bool _animations;
 
   ThemeModel()
-      : _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? true,
+      : _animations = StorageManager.sharedPreferences.getBool(kAnimations) ?? true,
+        _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? true,
         _themeColor = _colorFromIndex(StorageManager.sharedPreferences.getInt(kThemeColorIndex) ?? -1),
         _fontIndex = _fontIndexFrom(StorageManager.sharedPreferences.getInt(kFontIndex));
 
@@ -39,6 +44,19 @@ class ThemeModel with ChangeNotifier {
   int get fontIndex => _fontIndex;
   bool get userDarkMode => _userDarkMode;
   MaterialColor get themeColor => _themeColor;
+
+  /// `true` (por defecto): la interfaz se mueve como siempre. `false`: sin
+  /// bucles (pulso del arranque, disco de Descargas, esqueletos, mascota,
+  /// portada del estado) y las pantallas cambian al instante; equivale al
+  /// ajuste «Quitar animaciones» del sistema, que también se respeta.
+  bool get animations => _animations;
+
+  void setAnimations(bool value) {
+    if (value == _animations) return;
+    _animations = value;
+    notifyListeners();
+    StorageManager.sharedPreferences.setBool(kAnimations, value);
+  }
 
   void switchTheme({bool? useDarkMode, MaterialColor? color}) {
     _userDarkMode = useDarkMode ?? _userDarkMode;

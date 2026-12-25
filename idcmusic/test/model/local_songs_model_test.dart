@@ -147,6 +147,21 @@ void main() {
     expect(again.songs, isEmpty);
   });
 
+  test('totalBytes sale de la carga, sin leer el disco en cada consulta', () async {
+    picked = [audio('a.mp3', 1024), audio('b.mp3', 2048)];
+    await newModel().importFiles();
+
+    final again = newModel();
+    expect(again.totalBytes, 0, reason: 'antes de cargar no hay tamaños');
+    await again.load();
+    expect(again.totalBytes, 3072);
+    // Si el archivo cambia por fuera, el total guardado no se entera hasta la próxima carga.
+    File(LocalSongsModel.pathOf(again.songs.first)!).writeAsBytesSync(List.filled(10, 1));
+    expect(again.totalBytes, 3072);
+    await again.remove(again.songs.first);
+    expect(again.totalBytes, 2048);
+  });
+
   test('load quita las canciones cuyo archivo desapareció', () async {
     picked = [audio('a.mp3', 10), audio('b.mp3', 10)];
     final m = newModel();

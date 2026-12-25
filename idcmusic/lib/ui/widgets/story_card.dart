@@ -1,10 +1,12 @@
 import 'dart:ui' as ui;
 
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/story_options.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/splash_scene.dart';
+import 'package:church_of_christ/ui/widgets/story_cover_motion.dart';
 import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
@@ -36,6 +38,9 @@ class StoryCard extends StatelessWidget {
     this.emblem,
     this.lyricLines = const [],
     this.mascot,
+    this.mascotCorner = MascotCorner.bottomRight,
+    this.coverMotion,
+    this.animateCover = false,
   });
 
   static const Size size = Size(1080, 1920);
@@ -69,16 +74,19 @@ class StoryCard extends StatelessWidget {
         StoryStyle.lyrics => 28,
       };
 
-  /// Rect de la mascota: esquina inferior derecha de la portada (dark y
-  /// light) o de la tarjeta sobre el enlace (lyrics).
-  static Rect mascotRectFor(StoryStyle style) {
+  /// Rect de la mascota en [corner]: en la esquina de la portada, metida
+  /// [_mascotOverlap] (dark y light), o de la tarjeta (lyrics: abajo sobre el
+  /// enlace, arriba bajo la cabecera). Por defecto abajo a la derecha.
+  static Rect mascotRectFor(StoryStyle style, [MascotCorner corner = MascotCorner.bottomRight]) {
     if (style == StoryStyle.lyrics) {
-      return Rect.fromLTWH(size.width - _pad.right - mascotSide, size.height - _pad.bottom - mascotSide - 120,
-          mascotSide, mascotSide);
+      final left = corner.isLeft ? _pad.left : size.width - _pad.right - mascotSide;
+      final top = corner.isTop ? _pad.top + _headerHeight + 40 : size.height - _pad.bottom - mascotSide - 120;
+      return Rect.fromLTWH(left, top, mascotSide, mascotSide);
     }
     final cover = coverRectFor(style);
-    return Rect.fromLTWH(cover.right - mascotSide + _mascotOverlap, cover.bottom - mascotSide + _mascotOverlap,
-        mascotSide, mascotSide);
+    final left = corner.isLeft ? cover.left - _mascotOverlap : cover.right - mascotSide + _mascotOverlap;
+    final top = corner.isTop ? cover.top - _mascotOverlap : cover.bottom - mascotSide + _mascotOverlap;
+    return Rect.fromLTWH(left, top, mascotSide, mascotSide);
   }
 
   final Song song;
@@ -93,6 +101,18 @@ class StoryCard extends StatelessWidget {
   /// [WidgetMascot.none] no dibujan nada. `random` llega ya resuelta (si no,
   /// se dibuja la voz).
   final WidgetMascot? mascot;
+
+  /// Esquina de [mascot].
+  final MascotCorner mascotCorner;
+
+  /// Movimiento de la portada del vídeo; `null` en modo imagen. Con «Girar»
+  /// la portada va en círculo con aro y agujero, como un disco.
+  final CoverMotion? coverMotion;
+
+  /// Solo en la vista previa: la portada se mueve como lo hará en el vídeo.
+  final bool animateCover;
+
+  bool get roundCover => coverMotion == CoverMotion.spin;
 
   bool get _light => style == StoryStyle.light;
   Color get _text => _light ? AppPalette.textLight : AppPalette.text;
@@ -145,7 +165,7 @@ class StoryCard extends StatelessWidget {
             Positioned.fill(child: Padding(padding: _pad, child: body)),
             if (mascot != null && mascot != WidgetMascot.none)
               Positioned.fromRect(
-                rect: mascotRectFor(style),
+                rect: mascotRectFor(style, mascotCorner),
                 child: FittedBox(
                   child: MascotPreview(
                       mascot: mascot == WidgetMascot.random ? WidgetMascot.voice : mascot!, animate: false),
@@ -285,13 +305,31 @@ class StoryCard extends StatelessWidget {
 
   Widget _cover(double side, double radius) {
     final image = cover;
-    if (image == null) {
-      return CoverArt(label: _coverLabel, seed: _seed, size: side, radius: radius);
+    final r = roundCover ? side / 2 : radius;
+    Widget art = image == null
+        ? CoverArt(label: _coverLabel, seed: _seed, size: side, radius: r)
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(r),
+            child: RawImage(image: image, width: side, height: side, fit: BoxFit.cover),
+          );
+    final motion = coverMotion;
+    if (animateCover && motion != null) {
+      // El acercamiento se recorta al cuadro de la portada, como en el vídeo.
+      art = ClipRRect(borderRadius: BorderRadius.circular(r), child: StoryCoverMotion(motion: motion, child: art));
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: RawImage(image: image, width: side, height: side, fit: BoxFit.cover),
-    );
+    if (!roundCover) return art;
+    // Aro y agujero del disco: los mismos que dibuja el vídeo al girar.
+    const disc = Color(0xFF141216);
+    return Stack(alignment: Alignment.center, children: [
+      art,
+      Container(
+        width: side,
+        height: side,
+        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: disc, width: side * 0.012)),
+      ),
+      Container(
+          width: side * 0.14, height: side * 0.14, decoration: const BoxDecoration(shape: BoxShape.circle, color: disc)),
+    ]);
   }
 
   Widget _title(double size, {bool center = false}) => Text(song.title ?? '',

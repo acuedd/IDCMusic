@@ -1,147 +1,89 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 
-class Loader extends StatefulWidget{
+/// Rueda de carga: ocho puntos que giran y se abren y cierran. Se redibuja
+/// desde el controlador, sin `setState` por fotograma; sin animaciones
+/// (Ajustes o sistema) se queda quieta y abierta.
+class Loader extends StatefulWidget {
   const Loader({super.key});
 
   @override
-  _LoaderState createState() => _LoaderState();
+  State<Loader> createState() => _LoaderState();
 }
 
-class _LoaderState extends State<Loader> with SingleTickerProviderStateMixin{
-  
-  late AnimationController controller;
-  late Animation<double> animation_rotation;
-  late Animation<double> animation_radius_in;
-  late Animation<double> animation_radius_out;
+class _LoaderState extends State<Loader> with SingleTickerProviderStateMixin {
+  static const _initialRadius = 30.0;
+  static const _colors = [
+    Colors.redAccent,
+    Colors.blueAccent,
+    Colors.purple,
+    Colors.amberAccent,
+    Colors.blue,
+    Colors.orangeAccent,
+    Colors.greenAccent,
+    Colors.lightGreenAccent,
+  ];
 
-  final double initialRadius = 30.0;
-  double radius = 0.0;
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(seconds: 5));
+  late final Animation<double> _radiusIn = Tween<double>(begin: 1, end: 0)
+      .animate(CurvedAnimation(parent: _controller, curve: const Interval(0.75, 1, curve: Curves.elasticIn)));
+  late final Animation<double> _radiusOut = Tween<double>(begin: 0, end: 1)
+      .animate(CurvedAnimation(parent: _controller, curve: const Interval(0, 0.25, curve: Curves.elasticIn)));
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = 0.5;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
 
-    controller = AnimationController(vsync: this, duration: Duration(seconds: 5));
-    animation_rotation = Tween<double>(  
-      begin: 0.0, 
-      end: 1.0, 
-    ).animate(CurvedAnimation(parent: controller, curve: Interval(0.0, 1.0, curve: Curves.linear)));
-    
-    animation_radius_in = Tween<double>( 
-      begin: 1.0, 
-      end: 0.0,
-    ).animate(CurvedAnimation(parent: controller, curve: Interval(  
-      0.75, 1.0, curve: Curves.elasticIn
-    )));
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
-    animation_radius_out = Tween<double>( 
-      begin: 0.0, 
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: controller, curve: Interval(  
-      0.0, 0.25, curve: Curves.elasticIn
-    )));
-
-    controller.addListener(() {
-      setState(() {
-        if(controller.value >= 0.75 && controller.value <= 1.0){
-          radius = animation_radius_in.value * initialRadius;
-        }
-        else if(controller.value >= 0.0 && controller.value <= 0.25){
-          radius = animation_radius_out.value * initialRadius;
-        }
-      });
-    });
-    controller.repeat();
+  double get _radius {
+    final v = _controller.value;
+    if (v >= 0.75) return _radiusIn.value * _initialRadius;
+    if (v <= 0.25) return _radiusOut.value * _initialRadius;
+    return _initialRadius;
   }
 
   @override
   Widget build(BuildContext context) {
-    
-    return Container(
-      width: 100.0,
-      height: 100.0,
-      child: Center( 
+    return SizedBox(
+      width: 100,
+      height: 100,
+      child: Center(
         child: RotationTransition(
-          turns: animation_rotation,
-          child: Stack( 
-            children: <Widget>[
-              Dot( 
-                radius: 30,
-                color: Colors.black12,
-              ), 
-              Transform.translate(
-                offset: Offset(radius* cos(pi / 4), radius * sin(pi / 4)),
-                child: Dot( 
-                  radius: 5.0,
-                  color: Colors.redAccent,
-                ),
-              ),              
-              Transform.translate(
-                offset: Offset(radius* cos(2*pi/4), radius * sin(2*pi/4)),
-                child: Dot(
-                  radius: 5.0,
-                  color: Colors.blueAccent,
-                ),
-              ),
-              Transform.translate(
-                offset: Offset(radius* cos(3*pi/4), radius * sin(3*pi/4)),
-                child: Dot(
-                  radius: 5.0,
-                  color: Colors.purple,
-                ),
-              ),
-              Transform.translate(
-                offset: Offset(radius* cos(4*pi/4), radius * sin(4*pi/4)),
-                child: Dot(
-                  radius: 5.0,
-                  color: Colors.amberAccent,
-                ),
-              ),
-              Transform.translate(
-                offset: Offset(radius* cos(5*pi/4), radius * sin(5*pi/4)),
-                child: Dot(
-                  radius: 5.0,
-                  color: Colors.blue,
-                ),
-              ),
-              Transform.translate(
-                offset: Offset(radius* cos(6*pi/4), radius * sin(6*pi/4)),
-                child: Dot(
-                  radius: 5.0,
-                  color: Colors.orangeAccent,
-                ),
-              ),
-              Transform.translate(
-                offset: Offset(radius* cos(7*pi/4), radius * sin(7*pi/4)),
-                child: Dot(
-                  radius: 5.0,
-                  color: Colors.greenAccent,
-                ),
-              ),
-              Transform.translate(
-                offset: Offset(radius* cos(8*pi/4), radius * sin(8*pi/4)),
-                child: Dot(
-                  radius: 5.0,
-                  color: Colors.lightGreenAccent,
-                ),
-              ),
-            ],
+          turns: _controller,
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (_, __) {
+              final r = _radius;
+              return Stack(children: [
+                const Dot(radius: 30, color: Colors.black12),
+                for (var i = 0; i < _colors.length; i++)
+                  Transform.translate(
+                    offset: Offset(r * cos((i + 1) * pi / 4), r * sin((i + 1) * pi / 4)),
+                    child: Dot(radius: 5, color: _colors[i]),
+                  ),
+              ]);
+            },
           ),
         ),
       ),
     );
   }
-
-  @override
-  void dispose() {    
-    controller.dispose();
-    super.dispose();
-  }
 }
 
-class Dot extends StatelessWidget{
-
+class Dot extends StatelessWidget {
   final double radius;
   final Color color;
 
@@ -150,13 +92,10 @@ class Dot extends StatelessWidget{
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Container( 
-        width: this.radius,
-        height: this.radius,
-        decoration: BoxDecoration(  
-          color: this.color, 
-          shape: BoxShape.circle,
-        ),
+      child: Container(
+        width: radius,
+        height: radius,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
     );
   }

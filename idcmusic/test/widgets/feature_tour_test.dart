@@ -1,20 +1,33 @@
+import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/support_model.dart';
+import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/page/feature_tour_page.dart';
+import 'package:church_of_christ/ui/page/settings/appearance_settings_page.dart';
+import 'package:church_of_christ/ui/page/settings/home_settings_page.dart';
+import 'package:church_of_christ/ui/page/settings/rehearsal_settings_page.dart';
+import 'package:church_of_christ/ui/widgets/coffee_sheet.dart';
 import 'package:church_of_christ/utils/feature_tour.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../model/song_model_test.dart' show FakeEngine;
+import '../model/support_model_test.dart' show FakeCoffeeStore;
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('el contenido cubre la versión y cada parada tiene pasos', () {
-    expect(kFeatureTour.length, greaterThanOrEqualTo(8));
+    expect(kFeatureTour.length, greaterThanOrEqualTo(10));
     for (final s in kFeatureTour) {
-      expect(s.steps, isNotEmpty, reason: s.title);
+      expect(s.steps.length, inInclusiveRange(2, 5), reason: s.title);
+      expect(s.color.a, 1, reason: '${s.title}: color opaco');
       expect(s.title.trim(), isNotEmpty);
     }
-    expect(kFeatureTour.first.title, 'Android Auto');
-    expect(kFeatureTour.map((s) => s.title), contains('Mensaje de hoy'));
+    expect(kFeatureTour.first.title, 'Modo ensayo');
+    expect(kFeatureTour.map((s) => s.title), containsAll(['Mensaje de hoy', 'Invítame un café']));
     expect(kFeatureTour.map((s) => s.title).toSet().length, kFeatureTour.length);
   });
 
@@ -59,15 +72,74 @@ void main() {
     expect(find.text('abrir'), findsOneWidget);
   });
 
-  testWidgets('en pantalla pequeña no desborda', (tester) async {
-    tester.view.physicalSize = const Size(320, 540);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(const MaterialApp(home: FeatureTourPage()));
+  for (final (size, scale) in const [(Size(320, 540), 1.0), (Size(360, 640), 1.0), (Size(411, 891), 1.5)]) {
+    testWidgets('sin desbordes en ${size.width.toInt()}×${size.height.toInt()} con texto a $scale×', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: const FeatureTourPage(),
+      ));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < kFeatureTour.length; i++) {
+        expect(tester.takeException(), isNull, reason: kFeatureTour[i].title);
+        if (i == kFeatureTour.length - 1) break;
+        await tester.tap(find.widgetWithText(FilledButton, 'Siguiente'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Listo'), findsOneWidget);
+    });
+  }
+
+  testWidgets('sin animaciones, Siguiente cambia de parada y de color al instante', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
+      home: const FeatureTourPage(),
+    ));
+    await tester.tap(find.widgetWithText(FilledButton, 'Siguiente'));
     await tester.pump();
-    expect(tester.takeException(), isNull);
-    expect(find.text('Siguiente'), findsOneWidget);
+    await tester.pump();
+    expect(find.text(kFeatureTour[1].title), findsOneWidget);
+    expect(find.text(kFeatureTour.first.title), findsNothing);
+    final next = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Siguiente'));
+    expect(next.style!.backgroundColor!.resolve({}), kFeatureTour[1].color);
+    expect(next.style!.animationDuration, Duration.zero);
   });
+
+  for (final (action, page) in const [
+    (TourAction.rehearsalSettings, RehearsalSettingsPage),
+    (TourAction.homeSettings, HomeSettingsPage),
+    (TourAction.appearanceSettings, AppearanceSettingsPage),
+    (TourAction.coffee, CoffeeSheet),
+  ]) {
+    testWidgets('«Abrir ahora» con ${action.name} abre $page', (tester) async {
+      StorageManager.sharedPreferences = await SharedPreferences.getInstance();
+      final songs = SongModel(engine: FakeEngine());
+      addTearDown(songs.dispose);
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
+          ChangeNotifierProvider<SongModel>.value(value: songs),
+          ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel(store: FakeCoffeeStore())),
+        ],
+        child: MaterialApp(home: FeatureTourPage(stops: [kFeatureTour.singleWhere((s) => s.action == action)])),
+      ));
+      await tester.ensureVisible(find.text('Abrir ahora'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abrir ahora'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(page), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('showIfPending abre una sola vez por versión y no si hay otra pantalla encima', (tester) async {
     late BuildContext ctx;

@@ -24,7 +24,10 @@ import '../model/choral_practice_model_test.dart' show ChoralFakeEngine;
 class FakeDownloads extends DownloadModel {
   final Set<int> local;
   final requested = <List<int>>[];
-  FakeDownloads(this.local) : super(connectivityProbe: () async => true);
+
+  /// `true` simula «sin wifi»: con wifiOnly activo el lote sale bloqueado.
+  final bool offWifi;
+  FakeDownloads(this.local, {this.offWifi = false}) : super(connectivityProbe: () async => !offWifi);
   @override
   bool isDownload(Song s) => local.contains(s.songid);
   @override
@@ -32,6 +35,7 @@ class FakeDownloads extends DownloadModel {
   @override
   Future<DownloadBatchResult> downloadMany(List<Song> songs) async {
     requested.add([for (final s in songs) s.songid as int]);
+    if (!await canDownloadNow()) return DownloadBatchResult(skipped: 0, blocked: true);
     return const DownloadBatchResult();
   }
 }
@@ -171,6 +175,39 @@ void main() {
     songModel.dispose();
   });
 
+  testWidgets('en mezcla: «Tu voz» se resalta y «Sin mi voz» / «Todas» cambian la mezcla', (tester) async {
+    final mixer = FakeRehearsalEngine();
+    await mount(tester, trio, FakeDownloads({11, 12, 13}), mixer);
+    expect(find.byType(SegmentedButton<ListenMode>), findsOneWidget);
+    expect(find.textContaining('Tu voz', findRichText: true), findsNWidgets(2),
+        reason: 'la pista bajo los chips y la marca en la fila de Soprano');
+    expect(find.textContaining('se resalta en la mezcla'), findsOneWidget);
+
+    await tester.tap(find.text('Sin mi voz'));
+    await tester.pump();
+    expect(mixer.volumes, {'11': 0.0, '12': 1.0, '13': 1.0});
+
+    // La fila resaltada sigue a «Tu voz»: ahora Contralto, y «Sin mi voz» la sigue.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Contralto'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(mixer.volumes, {'11': 1.0, '12': 0.0, '13': 1.0});
+
+    // Un solo a mano deja la mezcla personalizada; «Todas» lo deshace.
+    await tester.tap(find.byTooltip('Solo esta voz').last);
+    await tester.pump();
+    expect(find.textContaining('Mezcla personalizada'), findsOneWidget);
+    expect(find.byTooltip('Quitar solo'), findsOneWidget);
+    await tester.tap(find.text('Todas'));
+    await tester.pump();
+    expect(mixer.volumes.values, everyElement(1.0));
+    expect(find.textContaining('Mezcla personalizada'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    songModel.dispose();
+  });
+
   testWidgets('TC-011: faltan 2 voces → «Descargar todas las voces» las pide', (tester) async {
     final mixer = FakeRehearsalEngine();
     final downloads = FakeDownloads({11});
@@ -185,6 +222,30 @@ void main() {
     expect(downloads.requested, [
       [12, 13]
     ]);
+
+    await tester.pumpWidget(const SizedBox());
+    songModel.dispose();
+  });
+
+  testWidgets('«Solo con wifi» sin wifi: avisa y «Usar datos» apaga la preferencia y reintenta', (tester) async {
+    final mixer = FakeRehearsalEngine();
+    final downloads = FakeDownloads({11}, offWifi: true);
+    downloads.wifiOnly = true;
+    await mount(tester, trio, downloads, mixer);
+
+    await tester.tap(find.text('Descargar todas las voces'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(downloads.requested.length, 1);
+    expect(find.text(const DownloadBlocked().message), findsOneWidget, reason: 'antes no avisaba nada');
+    expect(find.text('Usar datos'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400)); // el snackbar termina de entrar
+
+    await tester.tap(find.text('Usar datos'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(downloads.wifiOnly, isFalse);
+    expect(downloads.requested.length, 2, reason: 'reintenta con datos');
 
     await tester.pumpWidget(const SizedBox());
     songModel.dispose();

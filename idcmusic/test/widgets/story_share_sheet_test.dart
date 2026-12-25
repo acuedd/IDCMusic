@@ -9,6 +9,7 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/story_options.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/widget_bridge.dart';
 import 'package:church_of_christ/service/story_preview_player.dart';
@@ -71,7 +72,9 @@ class _FakeVideoService extends StoryVideoService {
       {List<String> lyricLines = const [],
       bool withAudio = true,
       Duration start = Duration.zero,
-      WidgetMascot? mascot}) async {
+      WidgetMascot? mascot,
+      MascotCorner mascotCorner = MascotCorner.bottomRight,
+      CoverMotion coverMotion = CoverMotion.zoom}) async {
     calls.add((song, style, withAudio));
     starts.add(start);
     mascots.add(mascot);
@@ -82,12 +85,22 @@ class _FakeVideoService extends StoryVideoService {
 
 /// Preescucha que solo anota lo que se le pide; el test empuja posiciones.
 class _FakePreview implements StoryPreviewPlayer {
+  /// Duración que devuelve [load]; `null` simula que no se pudo leer.
+  final Duration? duration;
+  final loads = <String>[];
+  _FakePreview({this.duration});
   final plays = <(String, Duration)>[];
   final seeks = <Duration>[];
   int stops = 0;
   bool disposed = false;
   final positions = StreamController<Duration>.broadcast();
   final playing = StreamController<bool>.broadcast();
+
+  @override
+  Future<Duration?> load(String source) async {
+    loads.add(source);
+    return duration;
+  }
 
   @override
   Future<void> play(String source, Duration from) async => plays.add((source, from));
@@ -131,6 +144,7 @@ void main() {
       bool? videoSupported,
       Song? which,
       Duration? startAt,
+      Duration? duration,
       StoryPreviewPlayer Function()? previewPlayer,
       WidgetSettingsModel? widgets}) async {
     tester.view.physicalSize = const Size(411, 891);
@@ -146,12 +160,16 @@ void main() {
                 video: video,
                 videoSupported: videoSupported,
                 startAt: startAt,
+                duration: duration,
                 previewPlayer: previewPlayer),
             child: const Text('abrir'),
           ),
         ),
       ),
     );
+    // La vista previa anima la portada sin fin; con «quitar animaciones» pumpAndSettle termina.
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(widgets == null
         ? app
         : ChangeNotifierProvider<WidgetSettingsModel>.value(value: widgets, child: app));
@@ -252,7 +270,7 @@ void main() {
     final images = _FakeService();
     final gate = Completer<void>();
     final video = _FakeVideoService(gate: gate);
-    await open(tester, images, emptyCache(), video: video, videoSupported: true);
+    await open(tester, images, emptyCache(), video: video, videoSupported: true, previewPlayer: _FakePreview.new);
     await tester.tap(find.text('Con el audio (20 s)'));
     await tester.pump();
     await tester.tap(find.text('Compartir estado'));
@@ -269,7 +287,7 @@ void main() {
   testWidgets('TC-010 si el vídeo no se puede crear avisa y comparte la imagen', (tester) async {
     final images = _FakeService();
     final video = _FakeVideoService(fail: true);
-    await open(tester, images, emptyCache(), video: video, videoSupported: true);
+    await open(tester, images, emptyCache(), video: video, videoSupported: true, previewPlayer: _FakePreview.new);
     await tester.tap(find.text('Con el audio (20 s)'));
     await tester.pump();
     await tester.tap(find.text('Compartir estado'));
@@ -283,7 +301,8 @@ void main() {
   testWidgets('TC-011 con story_with_audio guardado el interruptor abre activo', (tester) async {
     SharedPreferences.setMockInitialValues({'story_with_audio': true});
     StorageManager.sharedPreferences = await SharedPreferences.getInstance();
-    await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true);
+    await open(tester, _FakeService(), emptyCache(),
+        video: _FakeVideoService(), videoSupported: true, previewPlayer: _FakePreview.new);
     expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Con el audio (20 s)')).value, isTrue);
   });
 
@@ -291,12 +310,13 @@ void main() {
     final strip = find.byKey(const ValueKey('story-fragment-strip'));
 
     Future<void> openAudio(WidgetTester tester,
-        {_FakeVideoService? video, Song? which, Duration? startAt, _FakePreview? preview}) async {
+        {_FakeVideoService? video, Song? which, Duration? startAt, Duration? duration, _FakePreview? preview}) async {
       await open(tester, _FakeService(), emptyCache(),
           video: video ?? _FakeVideoService(),
           videoSupported: true,
           which: which ?? longSong,
           startAt: startAt,
+          duration: duration,
           previewPlayer: preview == null ? null : () => preview);
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
@@ -311,6 +331,37 @@ void main() {
       await tester.pump();
       expect(find.text('Fragmento: 0:00 – 0:20'), findsOneWidget);
       expect(picker(tester).total, const Duration(minutes: 3, seconds: 40));
+    });
+
+    testWidgets('sin duración en el catálogo, la del reproductor habilita el selector', (tester) async {
+      await openAudio(tester, which: song, duration: const Duration(minutes: 2), startAt: const Duration(seconds: 30));
+      expect(find.text('Fragmento: 0:30 – 0:50'), findsOneWidget);
+      expect(picker(tester).total, const Duration(minutes: 2));
+    });
+
+    testWidgets('sin duración conocida se lee del audio y aparece el selector', (tester) async {
+      final preview = _FakePreview(duration: const Duration(minutes: 3));
+      await open(tester, _FakeService(), emptyCache(),
+          video: _FakeVideoService(), videoSupported: true, which: song, previewPlayer: () => preview);
+      expect(find.byType(StoryFragmentPicker), findsNothing);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      await tester.pump();
+      expect(preview.loads, ['https://x/9.mp3']);
+      expect(find.byType(StoryFragmentPicker), findsOneWidget);
+      expect(picker(tester).total, const Duration(minutes: 3));
+      expect(find.text('Leyendo la duración del canto…'), findsNothing);
+    });
+
+    testWidgets('si el audio no da duración lo dice y comparte los primeros 20 s', (tester) async {
+      final video = _FakeVideoService();
+      await openAudio(tester, which: song, video: video, preview: _FakePreview());
+      await tester.pump();
+      expect(find.byType(StoryFragmentPicker), findsNothing);
+      expect(find.text('No se pudo leer la duración: irán los primeros 20 s'), findsOneWidget);
+      await tester.tap(find.text('Compartir estado'));
+      await tester.pumpAndSettle();
+      expect(video.starts, [Duration.zero]);
     });
 
     testWidgets('un canto de menos de 20 s no ofrece selector', (tester) async {
@@ -433,7 +484,7 @@ void main() {
     testWidgets('TC-009 con el audio y el coro aparece «Con la mascota» activo y la vista previa la dibuja',
         (tester) async {
       final model = await widgets(tester, 'choir');
-      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model);
+      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model, previewPlayer: _FakePreview.new);
       expect(tile(), findsNothing);
       expect(find.byType(MascotPreview), findsNothing);
       await tester.tap(find.text('Con el audio (20 s)'));
@@ -445,17 +496,17 @@ void main() {
       expect(tester.widget<StoryCard>(find.byType(StoryCard)).mascot, WidgetMascot.choir);
     });
 
-    testWidgets('TC-009 con «Sin mascota» no hay interruptor', (tester) async {
+    testWidgets('con «Sin mascota» en el widget el interruptor aparece apagado', (tester) async {
       final model = await widgets(tester, 'none');
-      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model);
+      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model, previewPlayer: _FakePreview.new);
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
-      expect(tile(), findsNothing);
+      expect(tester.widget<SwitchListTile>(tile()).value, isFalse);
       expect(find.byType(MascotPreview), findsNothing);
     });
 
     testWidgets('sin WidgetSettingsModel en el árbol no hay interruptor', (tester) async {
-      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true);
+      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, previewPlayer: _FakePreview.new);
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
       expect(tile(), findsNothing);
@@ -464,7 +515,7 @@ void main() {
     testWidgets('TC-010 activo: el servicio recibe la mascota', (tester) async {
       final model = await widgets(tester, 'choir');
       final video = _FakeVideoService();
-      await open(tester, _FakeService(), emptyCache(), video: video, videoSupported: true, widgets: model);
+      await open(tester, _FakeService(), emptyCache(), video: video, videoSupported: true, widgets: model, previewPlayer: _FakePreview.new);
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
       await tester.tap(find.text('Compartir estado'));
@@ -476,9 +527,10 @@ void main() {
         (tester) async {
       final model = await widgets(tester, 'choir');
       final video = _FakeVideoService();
-      await open(tester, _FakeService(), emptyCache(), video: video, videoSupported: true, widgets: model);
+      await open(tester, _FakeService(), emptyCache(), video: video, videoSupported: true, widgets: model, previewPlayer: _FakePreview.new);
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
+      await tester.ensureVisible(tile());
       await tester.tap(tile());
       await tester.pump();
       expect(find.byType(MascotPreview), findsNothing);
@@ -490,7 +542,7 @@ void main() {
 
     testWidgets('TC-011 con story_with_mascot: false guardado el interruptor abre apagado', (tester) async {
       final model = await widgets(tester, 'choir', extra: {'story_with_mascot': false});
-      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model);
+      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model, previewPlayer: _FakePreview.new);
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
       expect(tester.widget<SwitchListTile>(tile()).value, isFalse);
@@ -499,7 +551,7 @@ void main() {
     testWidgets('en modo imagen la mascota nunca va', (tester) async {
       final model = await widgets(tester, 'choir');
       final images = _FakeService();
-      await open(tester, images, emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model);
+      await open(tester, images, emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model, previewPlayer: _FakePreview.new);
       expect(find.byType(MascotPreview), findsNothing);
       expect(tester.widget<StoryCard>(find.byType(StoryCard)).mascot, isNull);
       await tester.tap(find.text('Compartir estado'));

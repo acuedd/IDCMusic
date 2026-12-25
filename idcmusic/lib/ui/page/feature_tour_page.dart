@@ -1,6 +1,12 @@
 import 'package:church_of_christ/ui/page/equalizer_page.dart';
 import 'package:church_of_christ/ui/page/saved_messages_page.dart';
+import 'package:church_of_christ/ui/page/settings/appearance_settings_page.dart';
+import 'package:church_of_christ/ui/page/settings/home_settings_page.dart';
+import 'package:church_of_christ/ui/page/settings/rehearsal_settings_page.dart';
 import 'package:church_of_christ/ui/page/stats_page.dart';
+import 'package:church_of_christ/ui/widgets/coffee_sheet.dart';
+import 'package:church_of_christ/ui/widgets/splash_scene.dart';
+import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/feature_tour.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -8,7 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Recorrido por las novedades de la versión, parada por parada, con los
 /// pasos para llegar a cada función. Se abre solo una vez tras actualizar
-/// ([showIfPending]) y siempre desde General › Acerca de ([open]).
+/// ([showIfPending]) y siempre desde Ajustes › Acerca de ([open]).
 class FeatureTourPage extends StatefulWidget {
   final List<TourStop> stops;
   const FeatureTourPage({super.key, this.stops = kFeatureTour});
@@ -65,6 +71,10 @@ class _FeatureTourPageState extends State<FeatureTourPage> {
       Navigator.of(context).pop();
       return;
     }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.jumpToPage(_page + 1);
+      return;
+    }
     _controller.nextPage(duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
   }
 
@@ -76,16 +86,28 @@ class _FeatureTourPageState extends State<FeatureTourPage> {
         EqualizerPage.open(context);
       case TourAction.savedMessages:
         SavedMessagesPage.open(context);
+      case TourAction.rehearsalSettings:
+        _push(const RehearsalSettingsPage());
+      case TourAction.homeSettings:
+        _push(const HomeSettingsPage());
+      case TourAction.appearanceSettings:
+        _push(const AppearanceSettingsPage());
+      case TourAction.coffee:
+        CoffeeSheet.show(context);
       case TourAction.none:
         break;
     }
   }
+
+  void _push(Widget page) => Navigator.of(context).push(SlideLeftRouteBuilder(page));
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = AppPalette.mutedOf(context);
     final n = widget.stops.length;
+    final color = widget.stops[_page].color;
+    final duration = _colorDuration(context);
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
@@ -96,8 +118,23 @@ class _FeatureTourPageState extends State<FeatureTourPage> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('NOVEDADES $kFeatureTourVersion · ${_page + 1} DE $n',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: muted)),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedContainer(
+                        duration: duration,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text('NOVEDADES $kFeatureTourVersion · ${_page + 1} DE $n',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.8,
+                                color: _readable(color, theme.scaffoldBackgroundColor))),
+                      ),
+                    ),
                   ),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
@@ -115,23 +152,25 @@ class _FeatureTourPageState extends State<FeatureTourPage> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
               child: Column(
                 children: [
-                  _Dots(count: n, current: _page),
+                  _Dots(count: n, current: _page, color: color),
                   const SizedBox(height: 14),
                   SizedBox(
                     width: double.infinity,
-                    height: 50,
                     child: FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: theme.colorScheme.secondary,
-                        foregroundColor: theme.colorScheme.onSecondary,
+                        minimumSize: const Size.fromHeight(50),
+                        animationDuration: duration,
+                        backgroundColor: color,
+                        foregroundColor: _onColor(color),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                       ),
                       onPressed: _next,
-                      child: Text(_last ? 'Listo' : 'Siguiente'),
+                      // El estilo va en el texto para heredar la tipografía elegida.
+                      child: Text(_last ? 'Listo' : 'Siguiente',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ],
@@ -144,6 +183,31 @@ class _FeatureTourPageState extends State<FeatureTourPage> {
   }
 }
 
+/// Duración de los cambios de color entre paradas; cero sin animaciones.
+Duration _colorDuration(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220);
+
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  return la > lb ? (la + 0.05) / (lb + 0.05) : (lb + 0.05) / (la + 0.05);
+}
+
+/// Texto o icono sobre un relleno de [color]: blanco si se lee, si no tinta
+/// oscura (ámbar, verde y azul claro).
+Color _onColor(Color color) => _contrast(Colors.white, color) >= 3 ? Colors.white : AppPalette.textLight;
+
+/// [color] como texto pequeño sobre su propio tinte al 15 % en [background]:
+/// se oscurece o aclara lo justo para que se lea.
+Color _readable(Color color, Color background) {
+  final bg = Color.alphaBlend(color.withValues(alpha: 0.15), background);
+  final towards = bg.computeLuminance() > 0.4 ? Colors.black : Colors.white;
+  var ink = color;
+  for (var t = 0.1; t < 1 && _contrast(ink, bg) < 4.5; t += 0.1) {
+    ink = Color.lerp(color, towards, t)!;
+  }
+  return ink;
+}
+
 class _StopView extends StatelessWidget {
   final TourStop stop;
   final void Function(TourAction) onAction;
@@ -152,50 +216,47 @@ class _StopView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent = AppPalette.accentOnOf(context);
     final muted = AppPalette.mutedOf(context);
+    final badge = MediaQuery.textScalerOf(context).scale(22);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(color: accent.withValues(alpha: 0.14), shape: BoxShape.circle),
-            child: Icon(stop.icon, color: accent, size: 32),
-          ),
+          _Hero(stop: stop),
           const SizedBox(height: 16),
-          Text(stop.title, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface)),
-          const SizedBox(height: 8),
-          Text(stop.body, style: TextStyle(fontSize: 15, height: 1.45, color: muted)),
-          const SizedBox(height: 18),
+          Text(stop.body, style: TextStyle(fontSize: 15, height: 1.45, color: theme.colorScheme.onSurface)),
+          const SizedBox(height: 16),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            decoration: BoxDecoration(color: AppPalette.surface2Of(context), borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(
+              color: AppPalette.isDark(context) ? AppPalette.surface2 : AppPalette.surfaceLight,
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('CÓMO LLEGAR', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: muted)),
+                Text('CÓMO LLEGAR',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: muted)),
                 const SizedBox(height: 8),
-                for (var i = 0; i < stop.steps.length; i++)
+                for (final (i, step) in stop.steps.indexed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
-                          width: 22,
-                          height: 22,
+                          width: badge,
+                          height: badge,
                           alignment: Alignment.center,
-                          decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                          decoration: BoxDecoration(color: stop.color, shape: BoxShape.circle),
                           child: Text('${i + 1}',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: theme.colorScheme.onSecondary)),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _onColor(stop.color))),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(stop.steps[i],
+                          child: Text(step,
                               style: TextStyle(fontSize: 14.5, height: 1.4, color: theme.colorScheme.onSurface)),
                         ),
                       ],
@@ -206,16 +267,75 @@ class _StopView extends StatelessWidget {
           ),
           if (stop.action != TourAction.none) ...[
             const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(foregroundColor: accent, side: BorderSide(color: accent)),
-                onPressed: () => onAction(stop.action),
-                icon: const Icon(Icons.open_in_new, size: 18),
-                label: const Text('Abrir ahora'),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: stop.color,
+                foregroundColor: _onColor(stop.color),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
+              onPressed: () => onAction(stop.action),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Abrir ahora'),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Panel de apertura: degradado del color de la parada, icono y título, con el
+/// emblema de la app como marca de agua.
+class _Hero extends StatelessWidget {
+  final TourStop stop;
+  const _Hero({required this.stop});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        // Llega al tono oscuro antes del título, para que el blanco se lea.
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0, 0.6],
+          colors: [stop.color, Color.lerp(stop.color, Colors.black, 0.25)!],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: 12,
+            right: 12,
+            child: Image.asset(
+              SplashScene.emblemAsset(true),
+              width: 84,
+              cacheWidth: (84 * MediaQuery.devicePixelRatioOf(context)).round(),
+              opacity: const AlwaysStoppedAnimation(0.12),
+              excludeFromSemantics: true,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), shape: BoxShape.circle),
+                  child: Icon(stop.icon, color: Colors.white, size: 38),
+                ),
+                const SizedBox(height: 16),
+                Text(stop.title,
+                    style: const TextStyle(
+                        fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: Colors.white)),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -225,22 +345,22 @@ class _StopView extends StatelessWidget {
 class _Dots extends StatelessWidget {
   final int count;
   final int current;
-  const _Dots({required this.count, required this.current});
+  final Color color;
+  const _Dots({required this.count, required this.current, required this.color});
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppPalette.accentOnOf(context);
     final off = AppPalette.isDark(context) ? AppPalette.divider : AppPalette.dividerLight;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         for (var i = 0; i < count; i++)
           AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: _colorDuration(context),
             margin: const EdgeInsets.symmetric(horizontal: 3),
             width: i == current ? 18 : 6,
             height: 6,
-            decoration: BoxDecoration(color: i == current ? accent : off, borderRadius: BorderRadius.circular(3)),
+            decoration: BoxDecoration(color: i == current ? color : off, borderRadius: BorderRadius.circular(3)),
           ),
       ],
     );

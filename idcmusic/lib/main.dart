@@ -258,7 +258,7 @@ class _MyAppState extends State<MyApp> {
         // Estado de los controles de reproducción y acceso a los ajustes del
         // sistema que los activan (Ajustes › Reproducción).
         Provider<PlaybackControlsService>.value(value: _controls),
-        // Modo clásico / ensayo (Ajustes › Reproducción) y lo del modo ensayo.
+        // Modo clásico / ensayo (Ajustes › Modo ensayo) y lo del modo ensayo.
         ChangeNotifierProvider<AppModeModel>(create: (_) => AppModeModel()),
         ...rehearsalProviders(),
         // Repertorios del modo ensayo (Listas y enlaces compartidos).
@@ -282,9 +282,13 @@ class _MyAppState extends State<MyApp> {
               // fichas, botones y cabeceras dejan de caber en un teléfono.
               builder: (context, child) => MediaQuery.withClampedTextScaling(
                 maxScaleFactor: kMaxTextScale,
-                child: AnnotatedRegion<SystemUiOverlayStyle>(
-                  value: systemUiOverlayStyleFor(Theme.of(context).brightness),
-                  child: child ?? const SizedBox.shrink(),
+                // «Animaciones» apagado en Ajustes vale lo mismo que «Quitar
+                // animaciones» del sistema: todo widget que lo consulta se queda quieto.
+                child: _withoutAnimationsIf(!themeModel.animations,
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: systemUiOverlayStyleFor(Theme.of(context).brightness),
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),
@@ -293,6 +297,17 @@ class _MyAppState extends State<MyApp> {
       ),
     );
   }
+}
+
+/// Marca `disableAnimations` en el MediaQuery cuando [off] es verdadero.
+Widget _withoutAnimationsIf(bool off, {required Widget child}) {
+  if (!off) return child;
+  return Builder(
+    builder: (context) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: child,
+    ),
+  );
 }
 
 Future<Uri?> _copyLogoForArtwork() async {

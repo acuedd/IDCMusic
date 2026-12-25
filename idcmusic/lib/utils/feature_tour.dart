@@ -3,20 +3,33 @@
 /// tras actualizar y queda disponible en Ajustes › Acerca de.
 library;
 
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 
 /// Versión que describe la guía. Al cambiarla, la guía vuelve a mostrarse
 /// una vez a quien actualice.
-const kFeatureTourVersion = '4.0.0';
+const kFeatureTourVersion = '4.3.0';
 
 /// Clave de preferencias: última versión cuya guía se dio por vista.
 const kFeatureTourSeen = 'featureTourSeen';
 
 /// Acción directa opcional al final de una parada («Abrir ahora»).
-enum TourAction { none, stats, equalizer, savedMessages }
+enum TourAction {
+  none,
+  stats,
+  equalizer,
+  savedMessages,
+  rehearsalSettings,
+  homeSettings,
+  appearanceSettings,
+  coffee,
+}
 
 class TourStop {
   final IconData icon;
+
+  /// Color propio de la parada: panel, pasos, puntos y botones.
+  final Color color;
   final String title;
   final String body;
 
@@ -26,6 +39,7 @@ class TourStop {
 
   const TourStop({
     required this.icon,
+    required this.color,
     required this.title,
     required this.body,
     required this.steps,
@@ -33,11 +47,77 @@ class TourStop {
   });
 }
 
+// Colores de los iconos de Ajustes (`LeadIcon`), para que cada tema se reconozca.
+const _teal = Color(0xFF00897B);
+const _blue = Color(0xFF42A5F5);
+const _violet = Color(0xFF7E57C2);
+const _amber = Color(0xFFFFA726);
+const _coral = Color(0xFFEF5350);
+const _indigo = Color(0xFF5C6BC0);
+const _copper = Color(0xFFE08A3C);
+
+// Las rutas empiezan en la pestaña General, que es donde está Ajustes.
 const List<TourStop> kFeatureTour = [
   TourStop(
+    icon: Icons.mic,
+    color: _teal,
+    title: 'Modo ensayo',
+    body: 'Pensado para coros, cuartetos y agrupaciones: escucha todas las voces de un canto a la vez y practica la tuya.',
+    steps: [
+      'En la pestaña General: Ajustes › Modo ensayo, y activa el interruptor. La pestaña Inicio pasa a llamarse «Ensayo».',
+      'En «Ensayo» abre un canto y toca «Descargar todas las voces» para poder mezclarlas.',
+      'En la mezcla elige «Todas», «Mi voz» o «Sin mi voz», o cambia el volumen, deja sola o silencia cada voz.',
+      'El icono «Planes» de «Ensayo» organiza los cantos por ensayar; tu progreso se guarda por canto y voz.',
+      'En Listas armas repertorios para compartir por enlace, y desde la práctica agregas la partitura.',
+    ],
+    action: TourAction.rehearsalSettings,
+  ),
+  TourStop(
+    icon: Icons.auto_awesome_motion,
+    color: AppPalette.accent,
+    title: 'Compartir como estado',
+    body: 'Crea una imagen o un vídeo vertical con el canto, listo para tus estados de WhatsApp, Instagram o Facebook.',
+    steps: [
+      'Mantén pulsada una canción y elige «Compartir como estado», o en el reproductor toca Compartir › «Como estado».',
+      'Elige el estilo: Oscuro, Claro o Con letra; con letra puedes escoger qué bloque aparece.',
+      'Activa «Con el audio (20 s)» y desliza la onda para elegir el fragmento.',
+      'En el vídeo, la portada puede ir en Acercar, Girar o Fija, y la mascota en la esquina que quieras.',
+      'Toca «Compartir estado» y elige la app.',
+    ],
+  ),
+  TourStop(
+    icon: Icons.widgets_outlined,
+    color: AppPalette.success,
+    title: 'Widget de inicio',
+    body: 'Acaplayer en la pantalla de inicio del teléfono, con la portada, los controles y una mascota que canta contigo.',
+    steps: [
+      'En la pestaña General: Ajustes › Inicio y widget.',
+      'Toca «Agregar a la pantalla de inicio» y confirma dónde ponerlo.',
+      'En «Mascota» elige quién acompaña los cantos, o ninguna.',
+      'Desde el widget puedes reproducir, pausar y cambiar de canción.',
+    ],
+    action: TourAction.homeSettings,
+  ),
+  TourStop(
+    icon: Icons.wb_sunny_outlined,
+    color: _amber,
+    title: 'Mensaje de hoy',
+    body: 'Cada día un versículo o una frase de ánimo en Inicio, con una canción que va con el mensaje. '
+        'Funciona sin conexión.',
+    steps: [
+      'En Inicio, la tarjeta «Mensaje de hoy» está debajo del buscador.',
+      'Toca el marcador para guardarlo; «Guardados» abre tu colección.',
+      'Toca ▶ para oír la canción sugerida o el icono de compartir para enviar mensaje y canción.',
+      'Mantén pulsado el texto para copiarlo.',
+      'En la pestaña General: Ajustes › Inicio y widget eliges la hora de la notificación diaria o la apagas.',
+    ],
+    action: TourAction.savedMessages,
+  ),
+  TourStop(
     icon: Icons.directions_car_outlined,
+    color: _blue,
     title: 'Android Auto',
-    body: 'Acaplayer ya aparece entre las apps de música del coche: tus listas, favoritas y el catálogo '
+    body: 'Acaplayer aparece entre las apps de música del coche: tus listas, favoritas y el catálogo '
         'en la pantalla del auto, con búsqueda por voz.',
     steps: [
       'Conecta el teléfono al coche como siempre (cable o inalámbrico).',
@@ -47,133 +127,77 @@ const List<TourStop> kFeatureTour = [
     ],
   ),
   TourStop(
-    icon: Icons.wb_sunny_outlined,
-    title: 'Mensaje de hoy',
-    body: 'Cada día un versículo o una frase de ánimo en Inicio, con una canción que va con el mensaje. '
-        'Funciona sin conexión.',
+    icon: Icons.touch_app_outlined,
+    color: _violet,
+    title: 'Reproductor y gestos',
+    body: 'La portada ocupa toda la pantalla y casi todo se maneja con el dedo.',
     steps: [
-      'En Inicio, la tarjeta «Mensaje de hoy» está debajo del buscador.',
-      'Toca el marcador para guardarlo; «Guardados» abre tu colección.',
-      'Toca ▶ para oír la canción sugerida o el icono de compartir para enviar mensaje y canción.',
-      'Mantén pulsado el texto para copiarlo.',
-      'En General › Inicio eliges la hora de la notificación diaria o la apagas.',
-    ],
-    action: TourAction.savedMessages,
-  ),
-  TourStop(
-    icon: Icons.edit_note,
-    title: 'Mis notas por canción',
-    body: 'Tu cuaderno de coro: estrellas, tono, la voz que cantas y un apunte libre. '
-        'Las estrellas se ven en las listas y todo entra en el respaldo.',
-    steps: [
-      'Abre una canción en el reproductor y toca el icono de notas, el último de la fila junto a compartir.',
-      'O arrastra la portada hacia arriba: debajo de los controles están las tarjetas de letra y «Mis notas».',
-      'O mantén pulsada una canción en cualquier lista y elige «Mis notas».',
-      'Elige las estrellas, escribe el tono y marca Soprano, Contralto, Tenor o Bajo.',
-      'Se guarda al cerrar la hoja.',
+      'Desliza la portada a los lados para cambiar de canción; tócala dos veces para marcarla favorita.',
+      'Los botones ⟲10 y ⟳10 retroceden o adelantan 10 segundos.',
+      'Arrastra el reproductor hacia abajo para cerrarlo.',
+      'En el mini reproductor: desliza arriba para abrirlo, a los lados para cambiar y abajo para detener.',
+      'Mantén pulsada una canción en una lista para ver su menú.',
     ],
   ),
   TourStop(
-    icon: Icons.replay_10,
-    title: 'Para ensayar',
-    body: 'Repite un pasaje, cambia la velocidad sin alterar el tono y encadena las canciones con un fundido suave.',
+    icon: Icons.speed,
+    color: _coral,
+    title: 'Para ensayar a solas',
+    body: 'Baja la velocidad sin cambiar el tono, une las canciones con un fundido suave y ajusta el sonido a tu gusto.',
     steps: [
-      'En el reproductor, los botones ⟲10 y ⟳10 están debajo de reproducir.',
-      'Toca ⋮ arriba a la derecha › «Velocidad» para ir de 0.5× a 2× en pasos de 0.05.',
-      'General › Reproducción › «Fundido entre canciones» para elegir 2, 4 o 6 segundos.',
-    ],
-  ),
-  TourStop(
-    icon: Icons.equalizer,
-    title: 'Ecualizador',
-    body: 'Ajustes Plano, Voces, Graves, Agudos y Coro, o cada banda a mano. Se recuerda al volver a abrir la app.',
-    steps: [
-      'En el reproductor toca ⋮ › «Ecualizador».',
-      'O en General › Reproducción › «Ecualizador».',
-      'Actívalo con el interruptor y elige un ajuste.',
+      'En el reproductor toca ⋮ › «Velocidad» para ir de 0.5× a 2×; ahí mismo puedes subir o bajar el tono.',
+      'En ⋮ › «Repetir tramo A–B» marcas el pasaje que quieres repetir.',
+      'En ⋮ › «Ecualizador» actívalo y elige Plano, Voces, Graves, Agudos o Coro.',
+      'En la pestaña General: Ajustes › Reproducción › «Fundido entre canciones».',
     ],
     action: TourAction.equalizer,
   ),
   TourStop(
-    icon: Icons.insights,
-    title: 'Estadísticas de escucha',
-    body: 'Minutos por semana, racha de días seguidos y tus canciones y artistas más escuchados. Todo se calcula en el teléfono.',
+    icon: Icons.auto_awesome_outlined,
+    color: _indigo,
+    title: 'Tu biblioteca, más lista',
+    body: 'Listas que se arman solas, filtros que se recuerdan, una búsqueda que perdona errores y tus estadísticas.',
     steps: [
-      'En Biblioteca toca el icono de estadísticas, arriba a la derecha.',
-      'O en General › Reproducción › «Estadísticas de escucha».',
-      'Cambia entre 7 días, 30 días o siempre.',
+      'En la pestaña Listas, mira «Listas inteligentes»: más escuchadas, nunca escuchadas y otras.',
+      'En una lista de canciones, ordena con «Predeterminado» o filtra por «Descargadas» y «Favoritas».',
+      'En el buscador escribe sin acentos o con un error; «Buscar en letras» busca también en las letras guardadas.',
+      'En Biblioteca, el icono de arriba a la derecha abre tus estadísticas.',
     ],
     action: TourAction.stats,
   ),
   TourStop(
-    icon: Icons.auto_awesome_outlined,
-    title: 'Listas inteligentes',
-    body: 'Listas que se arman solas: Más escuchadas, Nunca escuchadas, Añadidas recientemente, '
-        'Descargadas sin escuchar y Favoritas de cada artista.',
-    steps: [
-      'Abre la pestaña Listas.',
-      'Están en la sección «Listas inteligentes», encima de tus listas.',
-      'Se reproducen como cualquier lista y se actualizan solas.',
-    ],
-  ),
-  TourStop(
-    icon: Icons.filter_list,
-    title: 'Orden y filtros',
-    body: 'En cualquier lista de canciones puedes ordenar y ver solo las descargadas o las favoritas. '
-        'Cada pantalla recuerda tu elección.',
-    steps: [
-      'Abre un tema, un artista, Favoritas, Descargas o una de tus listas.',
-      'Toca «Predeterminado» para ordenar por título, artista o lo más reciente.',
-      'Toca «Descargadas» o «Favoritas» para filtrar.',
-    ],
-  ),
-  TourStop(
-    icon: Icons.search,
-    title: 'Búsqueda que perdona',
-    body: 'Escribe sin acentos o con un error y la encuentra igual. También busca dentro de las letras guardadas.',
-    steps: [
-      'Toca el buscador de Inicio.',
-      'Al abrirlo verás tus últimas búsquedas; puedes borrarlas una a una.',
-      'Activa «Buscar en letras» para buscar también en las letras descargadas.',
-    ],
-  ),
-  TourStop(
     icon: Icons.cloud_download_outlined,
-    title: 'Sin conexión y respaldo',
-    body: 'Las letras se guardan junto con la descarga, puedes descargar listas completas y llevarte tus datos a otro teléfono.',
+    color: _teal,
+    title: 'Sin conexión, respaldo y enlaces',
+    body: 'Lleva tus cantos y sus letras sin internet, pasa tus datos a otro teléfono y comparte con un enlace.',
     steps: [
       'En una lista, el botón de descarga de arriba baja todas sus canciones con sus letras.',
-      'General › Datos › «Exportar respaldo» guarda favoritas, listas, notas y mensajes en un archivo.',
-      'En el otro teléfono, «Importar respaldo» y elige combinar o reemplazar.',
+      'En la pestaña General: Ajustes › Historial y respaldo › «Exportar respaldo» guarda tus datos en un archivo.',
+      'En el otro teléfono, «Importar respaldo» en el mismo lugar.',
+      'En el menú de una canción toca «Compartir»; en una de tus listas, ⋮ › «Compartir lista».',
     ],
   ),
   TourStop(
-    icon: Icons.share_outlined,
-    title: 'Compartir con enlace',
-    body: 'Comparte una canción o una lista completa. Quien tiene la app la abre directo; quien no, llega a la tienda.',
+    icon: Icons.tune,
+    color: _blue,
+    title: 'Ajustes a tu medida',
+    body: 'Los ajustes ahora están ordenados por temas, y debajo de cada uno se lee cómo está.',
     steps: [
-      'En el reproductor o en el menú de una canción toca «Compartir».',
-      'En una de tus listas, el menú ⋮ › «Compartir lista» envía hasta 200 canciones en un enlace.',
+      'En la pestaña General, toca un tema de Ajustes para ver sus opciones.',
+      'En Ajustes › Apariencia, apaga «Animaciones» si el teléfono va lento.',
+      'Ahí mismo eliges el modo oscuro, el «Color de acento» y la «Tipografía».',
     ],
-  ),
-  TourStop(
-    icon: Icons.touch_app_outlined,
-    title: 'Gestos',
-    body: 'Atajos con el dedo para moverte más rápido.',
-    steps: [
-      'Arrastra el reproductor hacia abajo para cerrarlo.',
-      'Desliza la portada a los lados para cambiar de canción; tócala dos veces para marcarla favorita.',
-      'En el mini reproductor: desliza arriba para abrirlo, a los lados para cambiar y abajo para detener.',
-      'Mantén pulsada una canción para ver su menú.',
-    ],
+    action: TourAction.appearanceSettings,
   ),
   TourStop(
     icon: Icons.coffee_outlined,
+    color: _copper,
     title: 'Invítame un café',
     body: 'Si Acaplayer te sirve, puedes colaborar con un pago único por Google Play. No es suscripción y no desbloquea nada: ayuda a pagar los servidores.',
     steps: [
-      'General › «Apoya Acaplayer».',
+      'En la pestaña General, toca la tarjeta «Invítame un café».',
       'Elige 1, 3 o 5 cafés y confirma con Google Play.',
     ],
+    action: TourAction.coffee,
   ),
 ];

@@ -421,7 +421,8 @@ class _Overlay extends StatelessWidget {
                 icon: Icon(Icons.share_rounded, size: 25.0, color: AppPalette.mutedOf(context)),
                 onSelected: (kind) => switch (kind) {
                   _ShareKind.link => Utils.share(song),
-                  _ShareKind.story => StoryShareSheet.show(context, song, startAt: context.read<SongModel>().position),
+                  _ShareKind.story => StoryShareSheet.show(context, song,
+                      startAt: context.read<SongModel>().position, duration: context.read<SongModel>().duration),
                 },
                 itemBuilder: (_) => const [
                   PopupMenuItem(
