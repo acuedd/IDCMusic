@@ -1,6 +1,12 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [4.4.1] - 25 de diciembre de 2026
+La Guía de novedades se pone al día con el devocional y las pantallas vacías de la biblioteca.
+
+### Ajustes
+* La Guía de novedades (Ajustes › Acerca de) estrena la parada «Devocional musical», con «Abrir ahora» que lleva al devocional del día, y «Empezar es más fácil» sobre las pantallas vacías de la biblioteca; vuelve a mostrarse una vez tras actualizar.
+
 ## [4.4.0] - 25 de diciembre de 2026
 Llega el Devocional musical con su propia plantilla para compartir, y las pantallas vacías de la biblioteca ahora ayudan a empezar.
 
