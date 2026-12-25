@@ -48,6 +48,23 @@ class MainActivity : AudioServiceActivity() {
         }
         // Estado con audio: el MP4 se codifica en un hilo propio y la respuesta vuelve al principal.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, STORY_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "waveform") {
+                val path = call.argument<String>("path")
+                val buckets = call.argument<Number>("buckets")?.toInt() ?: 240
+                if (path == null) {
+                    result.error("waveform", "falta la ruta", null)
+                    return@setMethodCallHandler
+                }
+                thread(name = "story-waveform") {
+                    try {
+                        val values = AudioWaveform.compute(path, buckets)
+                        runOnUiThread { result.success(values) }
+                    } catch (e: Exception) {
+                        runOnUiThread { result.error("waveform", e.message ?: e.javaClass.simpleName, null) }
+                    }
+                }
+                return@setMethodCallHandler
+            }
             if (call.method != "encode") {
                 result.notImplemented()
                 return@setMethodCallHandler

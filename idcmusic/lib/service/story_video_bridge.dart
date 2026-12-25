@@ -26,6 +26,10 @@ abstract class StoryVideoBridge {
     String mascot = 'none',
     List<int>? mascotRect,
   });
+
+  /// Forma de onda del audio en [path]: [buckets] valores RMS normalizados
+  /// a 0..1 sobre toda la duración; `null` si no se puede calcular.
+  Future<List<double>?> waveform(String path, int buckets);
 }
 
 /// Puente real (canal `gt.com.acuedd.idcmusic/story`, `StoryVideoEncoder.kt`).
@@ -64,5 +68,17 @@ class MethodChannelStoryVideoBridge implements StoryVideoBridge {
     });
     if (path == null) throw PlatformException(code: 'encode_failed', message: 'el codificador no devolvió ruta');
     return path;
+  }
+
+  @override
+  Future<List<double>?> waveform(String path, int buckets) async {
+    try {
+      final values = await _channel.invokeListMethod<num>('waveform', {'path': path, 'buckets': buckets});
+      return values?.map((v) => v.toDouble()).toList();
+    } on PlatformException catch (_) {
+      return null;
+    } on MissingPluginException catch (_) {
+      return null;
+    }
   }
 }

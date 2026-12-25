@@ -138,6 +138,19 @@ class StoryVideoService {
     return url.startsWith('http') ? url : null;
   }
 
+  /// Forma de onda de la descarga local del canto ([buckets] valores 0..1);
+  /// `null` sin descarga (la URL no se decodifica) o si el nativo falla.
+  Future<List<double>?> waveformFor(Song song, {int buckets = 240}) async {
+    final local = _localAudio(song);
+    if (local == null || !File(local).existsSync()) return null;
+    try {
+      return await _bridge.waveform(local, buckets);
+    } catch (e) {
+      debugPrint('StoryVideoService: forma de onda ($e)');
+      return null;
+    }
+  }
+
   /// Descarga local si existe; si no, el archivo del canto por la caché con
   /// tope [audioTimeout].
   Future<String> _audioFor(Song song) async {
