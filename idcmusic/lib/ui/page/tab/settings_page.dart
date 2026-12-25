@@ -6,7 +6,7 @@ import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
-import 'package:church_of_christ/ui/page/settings/about_settings_page.dart';
+import 'package:church_of_christ/ui/page/feature_tour_page.dart';
 import 'package:church_of_christ/ui/page/settings/appearance_settings_page.dart';
 import 'package:church_of_christ/ui/page/settings/data_settings_page.dart';
 import 'package:church_of_christ/ui/page/settings/home_settings_page.dart';
@@ -81,8 +81,28 @@ class _SettingsPageState extends State<SettingsPage>
                   StorageSettingsPage()),
               const _Entry('data', 'Historial y respaldo', Icons.history,
                   Color(0xFF7E57C2), _data, DataSettingsPage()),
-              const _Entry('about', 'Acerca de', Icons.info_outline,
-                  Color(0xFF5C6BC0), _about, AboutSettingsPage()),
+            ]),
+            // Sin página intermedia: cada fila ya abre otra pantalla.
+            SettingsGroup(title: 'Acerca de', children: [
+              ListTile(
+                leading: const LeadIcon(Icons.info_outline, Color(0xFF42A5F5)),
+                title: const Text('Información de la app'),
+                trailing: Icon(Icons.chevron_right, color: muted),
+                onTap: () => Navigator.of(context).pushNamed('/about'),
+              ),
+              ListTile(
+                leading: const LeadIcon(Icons.explore_outlined, Color(0xFFFFA726)),
+                title: const Text('Guía de novedades'),
+                subtitle: const Text('Qué hay de nuevo y cómo llegar a cada función'),
+                trailing: Icon(Icons.chevron_right, color: muted),
+                onTap: () => FeatureTourPage.open(context),
+              ),
+              ListTile(
+                leading: const LeadIcon(Icons.new_releases_outlined, Color(0xFFEF5350)),
+                title: const Text('Novedades de esta versión'),
+                trailing: Icon(Icons.chevron_right, color: muted),
+                onTap: () => Navigator.of(context).pushNamed('/changelog'),
+              ),
             ]),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
@@ -172,4 +192,3 @@ String _data(BuildContext context) {
   return '$n ${n == 1 ? 'canción escuchada' : 'canciones escuchadas'}';
 }
 
-String _about(BuildContext context) => 'Información y novedades';

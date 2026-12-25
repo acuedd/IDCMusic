@@ -59,6 +59,10 @@ class LocalSongsModel with ChangeNotifier {
 
   bool _loaded = false;
 
+  /// Tamaño de cada archivo por `songid`, leído una vez al cargar o importar;
+  /// así [totalBytes] no toca el disco en cada build.
+  final Map<String, int> _bytes = {};
+
   Directory get _dir => Directory('${StorageManager.documentsDirectory.path}/local');
 
   Future<void> load() async {
@@ -66,12 +70,21 @@ class LocalSongsModel with ChangeNotifier {
     final items = await StorageManager.readList(kLocalSongs);
     _songs = items.map(Song.fromJsonMap).toList();
     _loaded = true;
-    // Si el archivo ya no existe, se quita para no ofrecer algo que no suena.
+    // Una sola pasada asíncrona por archivo: si ya no existe se quita para no
+    // ofrecer algo que no suena, y si existe se guarda su tamaño.
     final before = _songs.length;
-    _songs.removeWhere((s) {
+    final kept = <Song>[];
+    for (final s in _songs) {
       final p = pathOf(s);
-      return p == null || !File(p).existsSync();
-    });
+      if (p == null) continue;
+      try {
+        final stat = await File(p).stat();
+        if (stat.type == FileSystemEntityType.notFound) continue;
+        _bytes['${s.songid}'] = stat.size;
+        kept.add(s);
+      } catch (_) {}
+    }
+    _songs = kept;
     if (_songs.length != before) await _save();
     notifyListeners();
   }
@@ -87,18 +100,8 @@ class LocalSongsModel with ChangeNotifier {
     }
   }
 
-  /// Espacio que ocupan los archivos importados.
-  int get totalBytes {
-    var bytes = 0;
-    for (final s in _songs) {
-      final p = pathOf(s);
-      if (p == null) continue;
-      try {
-        bytes += File(p).lengthSync();
-      } catch (_) {}
-    }
-    return bytes;
-  }
+  /// Espacio que ocupan los archivos importados (suma de tamaños ya leídos).
+  int get totalBytes => _bytes.values.fold(0, (a, b) => a + b);
 
   /// Abre el selector y copia los audios elegidos. Si se cancela, devuelve
   /// un resultado vacío.
@@ -130,6 +133,7 @@ class LocalSongsModel with ChangeNotifier {
           final target = _freeTarget(_sanitize(p.name));
           await source.copy(target.path);
           _songs.add(_songFor(p.name, id, target));
+          _bytes[id] = size;
           added++;
         } catch (e) {
           debugPrint('LocalSongsModel: no se pudo importar ${p.name}: $e');
@@ -161,6 +165,7 @@ class LocalSongsModel with ChangeNotifier {
       }
     }
     _songs.removeWhere((s) => ids.contains('${s.songid}'));
+    _bytes.removeWhere((id, _) => ids.contains(id));
     await _save();
     notifyListeners();
   }

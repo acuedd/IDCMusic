@@ -46,7 +46,6 @@ const topics = {
   'home': 'Inicio y widget',
   'storage': 'Descargas y archivos',
   'data': 'Historial y respaldo',
-  'about': 'Acerca de',
 };
 
 void main() {
@@ -262,7 +261,6 @@ void main() {
       'home': ['Mensaje del día en Inicio', 'Mensajes guardados', 'Notificación diaria', 'Hora del aviso'],
       'storage': ['Canciones descargadas', 'Archivos locales', 'Solo con wifi'],
       'data': ['Estadísticas de escucha', 'Borrar historial de escucha', 'Exportar respaldo', 'Importar respaldo'],
-      'about': ['Información de la app', 'Guía de novedades', 'Novedades de esta versión'],
     };
     for (final MapEntry(key: slug, value: title) in topics.entries) {
       await openTopic(tester, slug);
@@ -274,6 +272,11 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Invítame un café'), findsOneWidget);
+    }
+    // «Acerca de» va directo en la portada: sus filas ya abren otra pantalla.
+    expect(find.text('ACERCA DE'), findsOneWidget);
+    for (final row in ['Información de la app', 'Guía de novedades', 'Novedades de esta versión']) {
+      expect(find.text(row), findsOneWidget, reason: row);
     }
   });
 }
