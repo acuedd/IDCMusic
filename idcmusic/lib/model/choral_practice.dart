@@ -142,20 +142,46 @@ class ChoralSongs {
   ChoralSongs._();
 
   /// Clave del canto: el nombre tras el guion, normalizado (minúsculas, sin
-  /// acentos, espacios colapsados). No se usa `id_collection`: un álbum
-  /// puede traer varios cantos y un canto puede estar en varios álbumes.
+  /// acentos, espacios colapsados). `id_collection` solo une erratas (ver
+  /// [_keys]): un álbum puede traer varios cantos y un canto estar en varios.
   static String keyOf(Song song, ChoralTrack track) {
     final k = normalize(track.songTitle);
     return k.isNotEmpty ? k : 'song:${song.songid}';
   }
 
+  /// Claves de [tracks] con las erratas unidas: dentro de una misma
+  /// `id_collection` con 2 o más voces, una pista cuya clave se parece
+  /// (distancia ≤ 3) a la mayoritaria, y es minoría, toma esa clave. Las claves de los
+  /// cantos bien escritos no cambian (voz y secciones guardadas por clave).
+  static Map<ChoralTrack, String> _keys(Iterable<ChoralTrack> tracks) {
+    final keys = <ChoralTrack, String>{for (final t in tracks) t: keyOf(t.song, t)};
+    final byCollection = <Object, List<ChoralTrack>>{};
+    for (final t in keys.keys) {
+      final c = t.song.idCollection;
+      if (c != null) byCollection.putIfAbsent('$c', () => []).add(t);
+    }
+    for (final group in byCollection.values) {
+      if (group.length < 2) continue;
+      final counts = <String, int>{};
+      for (final t in group) {
+        counts[keys[t]!] = (counts[keys[t]!] ?? 0) + 1;
+      }
+      final major = counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+      for (final t in group) {
+        final k = keys[t]!;
+        // Solo hacia una mayoría clara: «Canto A» y «Canto B» (1 y 1) no se unen.
+        if (k != major && counts[k]! < counts[major]! && _editDistance(k, major) <= 3) keys[t] = major;
+      }
+    }
+    return keys;
+  }
+
   /// Une las pistas vox estudio de [songs] por canto, ordenados por título.
   static List<ChoralSong> group(List<Song> songs) {
+    final keys = _keys([for (final s in songs) if (s.choralTrack case final ChoralTrack t) t]);
     final byKey = <String, List<ChoralTrack>>{};
-    for (final s in songs) {
-      final t = s.choralTrack;
-      if (t == null) continue;
-      byKey.putIfAbsent(keyOf(s, t), () => []).add(t);
+    for (final e in keys.entries) {
+      byKey.putIfAbsent(e.value, () => []).add(e.key);
     }
     final out = [for (final e in byKey.entries) _build(e.key, e.value)];
     out.sort((a, b) => Catalog.normalize(a.title).compareTo(Catalog.normalize(b.title)));
@@ -167,13 +193,14 @@ class ChoralSongs {
   static ChoralSong? of(Song song, List<Song> catalog) {
     final t = song.choralTrack;
     if (t == null) return null;
-    final key = keyOf(song, t);
-    final same = [
-      for (final s in catalog)
-        if (s.choralTrack case final ChoralTrack x when keyOf(s, x) == key) x
-    ];
-    if (!same.any((x) => x.song == song)) same.add(t);
-    return _build(key, same);
+    final all = [for (final s in catalog) if (s.choralTrack case final ChoralTrack x) x];
+    // La canción puede ser otra instancia (cola, enlace): se usa la pista del
+    // catálogo con el mismo songid, porque [_keys] se indexa por instancia.
+    final own = all.where((x) => x.song.songid == song.songid).firstOrNull;
+    if (own == null) all.add(t);
+    final keys = _keys(all);
+    final key = keys[own ?? t]!;
+    return _build(key, [for (final x in all) if (keys[x] == key) x]);
   }
 
   static ChoralSong _build(String key, List<ChoralTrack> tracks) {

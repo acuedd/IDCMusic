@@ -1,5 +1,7 @@
+import 'package:church_of_christ/config/rehearsal_providers.dart';
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/changelog_model.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
@@ -10,6 +12,7 @@ import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
+import 'package:church_of_christ/model/repertoires_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
@@ -255,6 +258,11 @@ class _MyAppState extends State<MyApp> {
         // Estado de los controles de reproducción y acceso a los ajustes del
         // sistema que los activan (Ajustes › Reproducción).
         Provider<PlaybackControlsService>.value(value: _controls),
+        // Modo clásico / ensayo (Ajustes › Reproducción) y lo del modo ensayo.
+        ChangeNotifierProvider<AppModeModel>(create: (_) => AppModeModel()),
+        ...rehearsalProviders(),
+        // Repertorios del modo ensayo (Listas y enlaces compartidos).
+        ChangeNotifierProvider<RepertoiresModel>(create: (_) => RepertoiresModel()..load()),
       ],
       child: Consumer<ThemeModel>(
         builder: (context, themeModel, child) {

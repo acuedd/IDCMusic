@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/app_mode_model.dart';
+import 'package:church_of_christ/model/repertoires_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
@@ -95,5 +97,27 @@ void main() {
   testWidgets('lista eliminada mientras está abierta muestra aviso', (tester) async {
     await tester.pumpWidget(wrap(const PlaylistPage(playlistId: 'nope')));
     expect(find.text('Esta lista ya no existe'), findsOneWidget);
+  });
+
+  testWidgets('TC-006 la sección Repertorios aparece solo en modo ensayo', (tester) async {
+    final reps = RepertoiresModel();
+    await reps.create('Navidad');
+    final mode = AppModeModel(prefs: StorageManager.sharedPreferences);
+    await mode.setMode(AppMode.rehearsal);
+    Widget page() => MultiProvider(providers: [
+          ChangeNotifierProvider<AppModeModel>.value(value: mode),
+          ChangeNotifierProvider<RepertoiresModel>.value(value: reps),
+        ], child: wrap(const PlaylistsPage()));
+    await tester.pumpWidget(page());
+    expect(find.text('REPERTORIOS'), findsOneWidget);
+    expect(find.text('Navidad'), findsOneWidget);
+    expect(find.text('0 cantos'), findsOneWidget);
+    expect(find.text('Nuevo repertorio'), findsOneWidget);
+
+    await mode.setMode(AppMode.classic);
+    await tester.pump();
+    expect(find.text('REPERTORIOS'), findsNothing);
+    expect(find.text('Navidad'), findsNothing);
+    expect(find.textContaining('Crea una con el botón'), findsOneWidget);
   });
 }
