@@ -1,5 +1,7 @@
+import 'package:church_of_christ/config/rehearsal_providers.dart';
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/changelog_model.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
@@ -255,6 +257,9 @@ class _MyAppState extends State<MyApp> {
         // Estado de los controles de reproducción y acceso a los ajustes del
         // sistema que los activan (Ajustes › Reproducción).
         Provider<PlaybackControlsService>.value(value: _controls),
+        // Modo clásico / ensayo (Ajustes › Reproducción) y lo del modo ensayo.
+        ChangeNotifierProvider<AppModeModel>(create: (_) => AppModeModel()),
+        ...rehearsalProviders(),
       ],
       child: Consumer<ThemeModel>(
         builder: (context, themeModel, child) {

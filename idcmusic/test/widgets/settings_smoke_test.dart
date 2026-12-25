@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
@@ -64,6 +65,33 @@ void main() {
     expect(find.text('REPRODUCCIÓN'), findsOneWidget);
     expect(find.text('ACERCA DE'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('el interruptor «Modo ensayo» cambia el modo de la app', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final mode = AppModeModel(prefs: StorageManager.sharedPreferences);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
+        ChangeNotifierProvider<AppModeModel>.value(value: mode),
+        ChangeNotifierProvider<SongModel>.value(value: songModel),
+        ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
+        ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel(pick: () async => [])),
+        ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel(store: FakeCoffeeStore())),
+        ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()),
+      ],
+      child: const MaterialApp(home: SettingsPage()),
+    ));
+    final tile = find.widgetWithText(SwitchListTile, 'Modo ensayo');
+    expect(tile, findsOneWidget);
+    expect(find.text('El inicio pasa a ser el repertorio coral con mezcla de voces'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+    await tester.tap(tile);
+    await tester.pump();
+    expect(mode.mode, AppMode.rehearsal);
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
   });
 
   testWidgets('con la fuente del sistema a 1.7× nada desborda en General', (tester) async {
