@@ -1,7 +1,11 @@
+import 'dart:ui' as ui;
+
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/splash_scene.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,4 +61,57 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('geometría del vídeo animado', () {
+    Future<ui.Image> image(WidgetTester tester) async => (await tester.runAsync(() {
+          final recorder = ui.PictureRecorder();
+          Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 8, 6), Paint()..color = const Color(0xFF336699));
+          return recorder.endRecording().toImage(8, 6);
+        }))!;
+
+    for (final style in StoryStyle.values) {
+      testWidgets('TC-001 coverRectFor coincide con la portada real (${style.name})', (tester) async {
+        final cover = await image(tester);
+        await mount(tester, StoryCard(song: song, style: style, cover: cover, lyricLines: const ['Verso uno']));
+        final clip = find.descendant(of: find.byType(StoryCard), matching: find.byType(ClipRRect));
+        expect(clip, findsOneWidget);
+        expect(tester.getRect(clip), StoryCard.coverRectFor(style));
+        expect(tester.widget<ClipRRect>(clip).borderRadius, BorderRadius.circular(StoryCard.coverRadiusFor(style)));
+        final mascot = StoryCard.mascotRectFor(style);
+        expect(mascot.size, const Size(StoryCard.mascotSide, StoryCard.mascotSide));
+        expect(mascot.left >= 0 && mascot.top >= 0 && mascot.right <= 1080 && mascot.bottom <= 1920, isTrue);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    test('la mascota solapa 40 px la esquina de la portada (dark y light)', () {
+      for (final style in [StoryStyle.dark, StoryStyle.light]) {
+        final c = StoryCard.coverRectFor(style);
+        final m = StoryCard.mascotRectFor(style);
+        expect(m.left, c.right - 220);
+        expect(m.top, c.bottom - 220);
+      }
+    });
+
+    for (final style in StoryStyle.values) {
+      testWidgets('TC-002 con mascota hay un MascotPreview quieto en su rect (${style.name})', (tester) async {
+        await mount(tester, StoryCard(song: song, style: style, mascot: WidgetMascot.choir));
+        final preview = find.byType(MascotPreview);
+        expect(preview, findsOneWidget);
+        final widget = tester.widget<MascotPreview>(preview);
+        expect(widget.animate, isFalse);
+        expect(widget.mascot, WidgetMascot.choir);
+        final box = find.ancestor(of: preview, matching: find.byType(FittedBox)).first;
+        expect(tester.getRect(box), StoryCard.mascotRectFor(style));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('TC-002 sin mascota (none o null) no hay MascotPreview', (tester) async {
+      await mount(tester, StoryCard(song: song, style: StoryStyle.dark, mascot: WidgetMascot.none));
+      expect(find.byType(MascotPreview), findsNothing);
+      await mount(tester, StoryCard(song: song, style: StoryStyle.dark));
+      expect(find.byType(MascotPreview), findsNothing);
+    });
+  });
 }

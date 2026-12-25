@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'dart:ui' as ui;
+
+import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus/share_plus.dart';
@@ -20,6 +23,15 @@ class _FakeCache extends Fake implements BaseCacheManager {
     if (hang) return Completer<Never>().future;
     return Future.error(const SocketException('sin red'));
   }
+}
+
+/// Servicio cuya portada llega de [image] sin red.
+class _CoverService extends StoryShareService {
+  _CoverService(this.image, Directory dir) : super(cache: _FakeCache(), tempDir: dir);
+  final Future<ui.Image?> Function() image;
+
+  @override
+  Future<ui.Image?> loadCover(Song song) => image();
 }
 
 int _be32(List<int> b, int at) => (b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3];
@@ -77,5 +89,26 @@ void main() {
     expect(got!.text, contains('play.google.com'));
     expect(got!.text, isNot(contains('acaplayer.info/s/')));
     expect(got!.files!.single.path, endsWith('estado_cancion.png'));
+  });
+
+  testWidgets('buildCoverFile guarda portada_<id>.png con la portada decodificada', (tester) async {
+    Future<ui.Image?> img() {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 12, 10), Paint()..color = const Color(0xFF884422));
+      return recorder.endRecording().toImage(12, 10);
+    }
+
+    final file = await tester.runAsync(() => _CoverService(img, dir).buildCoverFile(song));
+    expect(file!.path, '${dir.path}/portada_7.png');
+    final bytes = file.readAsBytesSync();
+    expect(String.fromCharCodes(bytes.sublist(12, 16)), 'IHDR');
+    expect(_be32(bytes, 16), 12);
+    expect(_be32(bytes, 20), 10);
+  });
+
+  testWidgets('buildCoverFile sin portada devuelve null', (tester) async {
+    final file = await tester.runAsync(() => _CoverService(() async => null, dir).buildCoverFile(song));
+    expect(file, isNull);
+    expect(File('${dir.path}/portada_7.png').existsSync(), isFalse);
   });
 }

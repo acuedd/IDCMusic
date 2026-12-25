@@ -10,12 +10,21 @@ abstract class StoryVideoBridge {
 
   /// Escribe el MP4 en [out] y devuelve su ruta. Los errores del nativo se
   /// propagan (`PlatformException`, `MissingPluginException`).
+  ///
+  /// Animación (opcional): [cover] es la portada aparte que se acerca dentro
+  /// de [coverRect] (`[x, y, w, h]` en px de tarjeta) con [coverRadius];
+  /// [mascot] (`voice`, `emblem`, `choir` o `none`) canta en [mascotRect].
   Future<String> encode({
     required String png,
     required String audio,
     required int startMs,
     required int durationMs,
     required String out,
+    String? cover,
+    List<int>? coverRect,
+    int coverRadius = 0,
+    String mascot = 'none',
+    List<int>? mascotRect,
   });
 }
 
@@ -35,6 +44,11 @@ class MethodChannelStoryVideoBridge implements StoryVideoBridge {
     required int startMs,
     required int durationMs,
     required String out,
+    String? cover,
+    List<int>? coverRect,
+    int coverRadius = 0,
+    String mascot = 'none',
+    List<int>? mascotRect,
   }) async {
     final path = await _channel.invokeMethod<String>('encode', {
       'png': png,
@@ -42,6 +56,11 @@ class MethodChannelStoryVideoBridge implements StoryVideoBridge {
       'startMs': startMs,
       'durationMs': durationMs,
       'out': out,
+      'cover': cover,
+      'coverRect': coverRect,
+      'coverRadius': coverRadius,
+      'mascot': mascot,
+      'mascotRect': mascotRect,
     });
     if (path == null) throw PlatformException(code: 'encode_failed', message: 'el codificador no devolvió ruta');
     return path;
