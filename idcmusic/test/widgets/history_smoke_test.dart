@@ -96,6 +96,8 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(wrap(const SettingsPage()));
+    await tester.tap(find.byKey(const ValueKey('settings-data')));
+    await tester.pumpAndSettle();
     final tile = find.widgetWithText(ListTile, 'Borrar historial de escucha');
     expect(tester.widget<ListTile>(tile).enabled, isFalse, reason: 'sin historial está deshabilitado');
 

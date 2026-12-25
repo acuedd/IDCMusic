@@ -56,7 +56,7 @@ const List<TourStop> kFeatureTour = [
       'Toca el marcador para guardarlo; «Guardados» abre tu colección.',
       'Toca ▶ para oír la canción sugerida o el icono de compartir para enviar mensaje y canción.',
       'Mantén pulsado el texto para copiarlo.',
-      'En General › Inicio eliges la hora de la notificación diaria o la apagas.',
+      'En General › Inicio y widget eliges la hora de la notificación diaria o la apagas.',
     ],
     action: TourAction.savedMessages,
   ),
@@ -100,7 +100,7 @@ const List<TourStop> kFeatureTour = [
     body: 'Minutos por semana, racha de días seguidos y tus canciones y artistas más escuchados. Todo se calcula en el teléfono.',
     steps: [
       'En Biblioteca toca el icono de estadísticas, arriba a la derecha.',
-      'O en General › Reproducción › «Estadísticas de escucha».',
+      'O en General › Historial y respaldo › «Estadísticas de escucha».',
       'Cambia entre 7 días, 30 días o siempre.',
     ],
     action: TourAction.stats,
@@ -143,7 +143,7 @@ const List<TourStop> kFeatureTour = [
     body: 'Las letras se guardan junto con la descarga, puedes descargar listas completas y llevarte tus datos a otro teléfono.',
     steps: [
       'En una lista, el botón de descarga de arriba baja todas sus canciones con sus letras.',
-      'General › Datos › «Exportar respaldo» guarda favoritas, listas, notas y mensajes en un archivo.',
+      'General › Historial y respaldo › «Exportar respaldo» guarda favoritas, listas, notas y mensajes en un archivo.',
       'En el otro teléfono, «Importar respaldo» y elige combinar o reemplazar.',
     ],
   ),

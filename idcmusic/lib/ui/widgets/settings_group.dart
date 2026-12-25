@@ -3,19 +3,24 @@ import 'package:flutter/material.dart';
 
 /// Grupo de filas con etiqueta en mayúsculas y tarjeta redondeada, como en Ajustes.
 class SettingsGroup extends StatelessWidget {
-  final String title;
+  /// Sin título solo queda la tarjeta (páginas que ya lo llevan en la barra).
+  final String? title;
   final List<Widget> children;
-  const SettingsGroup({super.key, required this.title, required this.children});
+  const SettingsGroup({super.key, this.title, required this.children});
 
   @override
   Widget build(BuildContext context) {
+    final title = this.title;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
-        child: Text(title.toUpperCase(),
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppPalette.mutedOf(context))),
-      ),
+      if (title == null)
+        const SizedBox(height: 16)
+      else
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
+          child: Text(title.toUpperCase(),
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppPalette.mutedOf(context))),
+        ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Material(

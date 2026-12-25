@@ -258,7 +258,7 @@ class _MyAppState extends State<MyApp> {
         // Estado de los controles de reproducción y acceso a los ajustes del
         // sistema que los activan (Ajustes › Reproducción).
         Provider<PlaybackControlsService>.value(value: _controls),
-        // Modo clásico / ensayo (Ajustes › Reproducción) y lo del modo ensayo.
+        // Modo clásico / ensayo (Ajustes › Modo ensayo) y lo del modo ensayo.
         ChangeNotifierProvider<AppModeModel>(create: (_) => AppModeModel()),
         ...rehearsalProviders(),
         // Repertorios del modo ensayo (Listas y enlaces compartidos).

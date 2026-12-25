@@ -51,7 +51,7 @@ class BackupFlow {
       await SharePlus.instance.share(ShareParams(
         subject: 'Respaldo de Acaplayer',
         text: 'Respaldo de Acaplayer: ${_count(nf, 'favorita', 'favoritas')} y '
-            '${_count(nl, 'lista', 'listas')}. Ábrelo desde Ajustes > Importar respaldo.',
+            '${_count(nl, 'lista', 'listas')}. Ábrelo desde General › Historial y respaldo › Importar respaldo.',
         files: [XFile(file.path, mimeType: 'application/json')],
       ));
     } catch (e) {

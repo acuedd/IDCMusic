@@ -25,7 +25,7 @@ class WelcomeScreen extends StatelessWidget {
       icon: Icons.flag_outlined,
       title: '¿Algo no debería estar aquí?',
       body: 'Si una canción infringe derechos de autor o no tiene permiso para '
-          'compartirse, repórtala desde General › Información de la app y la retiraremos.',
+          'compartirse, repórtala desde General › Acerca de › Información de la app y la retiraremos.',
     ),
   ];
 
