@@ -22,7 +22,10 @@ class EmptyState extends StatefulWidget {
 
   /// Ida y vuelta completa de la respiración del icono.
   static const breathPeriod = Duration(milliseconds: 2400);
-  static const breathScale = 1.06;
+  static const breathScale = 1.12;
+
+  /// Cuánto crece el anillo que se expande desde el círculo en cada latido.
+  static const ringGrowth = 36.0;
 
   @override
   State<EmptyState> createState() => _EmptyStateState();
@@ -79,13 +82,36 @@ class _EmptyStateState extends State<EmptyState> with TickerProviderStateMixin {
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               _enter(Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 88,
-                  height: 88,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: accent.withValues(alpha: .12)),
-                  // Aísla el repintado del bucle al icono.
-                  child: RepaintBoundary(
-                    child: ScaleTransition(scale: _scale, child: Icon(widget.icon, size: 40, color: accent)),
+                // Latido visible: el icono crece, el círculo se enciende y un
+                // anillo se expande y se desvanece. RepaintBoundary aísla el bucle.
+                RepaintBoundary(
+                  child: SizedBox(
+                    width: 88 + EmptyState.ringGrowth,
+                    height: 88 + EmptyState.ringGrowth,
+                    child: AnimatedBuilder(
+                      animation: _breath,
+                      child: ScaleTransition(scale: _scale, child: Icon(widget.icon, size: 40, color: accent)),
+                      builder: (_, icon) {
+                        final t = Curves.easeInOut.transform(_breath.value);
+                        return Stack(alignment: Alignment.center, children: [
+                          Container(
+                            width: 88 + EmptyState.ringGrowth * t,
+                            height: 88 + EmptyState.ringGrowth * t,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: accent.withValues(alpha: .35 * (1 - t)), width: 2),
+                            ),
+                          ),
+                          Container(
+                            width: 88,
+                            height: 88,
+                            decoration: BoxDecoration(
+                                shape: BoxShape.circle, color: accent.withValues(alpha: .12 + .10 * t)),
+                            child: icon,
+                          ),
+                        ]);
+                      },
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
