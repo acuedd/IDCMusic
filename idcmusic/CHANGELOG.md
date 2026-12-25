@@ -9,6 +9,14 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * En el estado con audio se puede elegir qué 20 s del canto van en el vídeo, con un deslizador y preescucha; desde el reproductor arranca en el punto que se está escuchando.
 * En el estado con audio la portada se acerca despacio durante el vídeo y puede ir la mascota del widget cantando en una esquina: el interruptor «Con la mascota» (con el nombre de la mascota elegida en Ajustes) la incluye o la quita, y la vista previa la muestra; con «Sin mascota» en Ajustes no aparece. La app recuerda la última elección.
 
+### Modo ensayo
+* Nuevo «Modo ensayo» en Ajustes, pensado para coros, cuartetos y agrupaciones: la pestaña de inicio pasa a ser «Ensayo», con los cantos que tienen voces separadas y cuántas voces hay descargadas. El modo clásico sigue igual.
+* Mezcla de voces en la práctica coral: con todas las voces de un canto descargadas, suenan a la vez y sincronizadas, con volumen por voz, «Solo» y «Silenciar», desfase fino por voz y los mandos de siempre (velocidad, tono, A-B, cuenta) aplicados a todas. Si falta alguna voz, «Descargar todas las voces».
+* Planes de ensayo: listas de cantos con la voz a trabajar y sus secciones; «Comenzar» abre la práctica de cada pendiente y lo marca hecho al volver.
+* Progreso de aprendizaje por canto y voz: sesiones, tiempo practicado, última vez y secciones marcadas como dominadas desde la práctica.
+* Repertorios compartidos: en Listas (modo ensayo) se arman repertorios con voz sugerida y se comparten por enlace de acaplayer.info; quien lo abre lo importa y puede descargar todas las voces de una vez. Van en el respaldo.
+* Partituras: desde la práctica se importa un PDF o imagen del teléfono y queda asociada al canto; las imágenes se ven con zoom en la app y los PDF con el visor del sistema.
+
 ## [4.2.0] - 24 de diciembre de 2026
 El widget de inicio estrena marca, portada y una mascota animada que se elige desde Ajustes.
 
