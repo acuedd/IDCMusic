@@ -1,9 +1,13 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'dart:async';
+
+import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/service/story_preview_player.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
@@ -22,10 +26,18 @@ const kStoryWithAudio = 'story_with_audio';
 /// Es la única pieza que conecta la UI con [StoryShareService] y
 /// [StoryVideoService]: lee la letra guardada una vez al abrir y pasa al
 /// servicio el canto y el estilo. Con [video] (solo Android) ofrece «Con el
-/// audio», y si el vídeo no se puede crear comparte la imagen.
+/// audio», y si el vídeo no se puede crear comparte la imagen. Con el audio
+/// activo deja elegir qué fragmento de 20 s se usa y preescucharlo.
 class StoryShareSheet extends StatefulWidget {
-  const StoryShareSheet(
-      {super.key, required this.song, required this.service, required this.lyricsCache, this.video});
+  const StoryShareSheet({
+    super.key,
+    required this.song,
+    required this.service,
+    required this.lyricsCache,
+    this.video,
+    this.startAt,
+    this.previewPlayer,
+  });
 
   final Song song;
   final StoryShareService service;
@@ -34,8 +46,20 @@ class StoryShareSheet extends StatefulWidget {
   /// Servicio de vídeo; `null` cuando la plataforma no puede crearlo.
   final StoryVideoService? video;
 
+  /// Punto inicial propuesto para el fragmento (p. ej. la posición del
+  /// reproductor); se recorta al rango válido.
+  final Duration? startAt;
+
+  /// Fábrica del reproductor de preescucha; se crea solo al pulsar «Escuchar».
+  final StoryPreviewPlayer Function()? previewPlayer;
+
   static Future<void> show(BuildContext context, Song song,
-      {StoryShareService? service, LyricsCache? lyricsCache, StoryVideoService? video, bool? videoSupported}) {
+      {StoryShareService? service,
+      LyricsCache? lyricsCache,
+      StoryVideoService? video,
+      bool? videoSupported,
+      Duration? startAt,
+      StoryPreviewPlayer Function()? previewPlayer}) {
     final cache = lyricsCache ?? _appLyricsCache(context);
     final images = service ?? StoryShareService();
     final videoService = video ?? StoryVideoService(images: images, localAudio: _localAudio(context));
@@ -49,7 +73,13 @@ class StoryShareSheet extends StatefulWidget {
       builder: (_) => SizedBox(
         height: height,
         child: StoryShareSheet(
-            song: song, service: images, lyricsCache: cache, video: withVideo ? videoService : null),
+          song: song,
+          service: images,
+          lyricsCache: cache,
+          video: withVideo ? videoService : null,
+          startAt: startAt,
+          previewPlayer: previewPlayer,
+        ),
       ),
     );
   }
@@ -83,6 +113,23 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   ui.Image? _cover;
   bool _busy = false;
   bool _withAudio = false;
+  Duration _start = Duration.zero;
+  StoryPreviewPlayer? _preview;
+  bool _previewing = false;
+  Timer? _previewTimer;
+
+  /// Duración del canto según el catálogo (`lrc` guarda la duración).
+  Duration? get _songDuration => Catalog.parseDuration(widget.song.lrc);
+
+  Duration get _clip => widget.video?.clip ?? const Duration(seconds: 20);
+
+  /// Último inicio posible para que quepa el fragmento entero; `null` si el
+  /// canto no llega a un fragmento (o no se sabe cuánto dura).
+  Duration? get _maxStart {
+    final total = _songDuration;
+    if (total == null || total <= _clip) return null;
+    return total - _clip;
+  }
 
   @override
   void initState() {
@@ -90,6 +137,11 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     _loadLyrics();
     _loadCover();
     if (widget.video != null) _loadWithAudio();
+    final max = _maxStart;
+    final wanted = widget.startAt;
+    if (max != null && wanted != null) {
+      _start = Duration(milliseconds: wanted.inMilliseconds.clamp(0, max.inMilliseconds));
+    }
   }
 
   Future<void> _loadWithAudio() async {
@@ -106,9 +158,46 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
 
   @override
   void dispose() {
+    _previewTimer?.cancel();
+    _preview?.dispose();
     _cover?.dispose();
     super.dispose();
   }
+
+  void _setStart(double seconds) {
+    _stopPreview();
+    setState(() => _start = Duration(seconds: seconds.round()));
+  }
+
+  /// Reproduce el fragmento elegido con un reproductor propio; se detiene
+  /// solo al acabar el fragmento.
+  Future<void> _togglePreview() async {
+    if (_previewing) return _stopPreview();
+    final source = widget.video?.previewSourceFor(widget.song);
+    if (source == null) return;
+    final player = _preview ??= (widget.previewPlayer ?? JustAudioPreviewPlayer.new)();
+    setState(() => _previewing = true);
+    try {
+      await player.play(source, _start);
+    } catch (e) {
+      debugPrint('StoryShareSheet: preescucha ($e)');
+      if (mounted) setState(() => _previewing = false);
+      return;
+    }
+    _previewTimer?.cancel();
+    _previewTimer = Timer(_clip, _stopPreview);
+  }
+
+  void _stopPreview() {
+    _previewTimer?.cancel();
+    _previewTimer = null;
+    if (!_previewing) return;
+    _preview?.stop();
+    if (mounted) setState(() => _previewing = false);
+  }
+
+  static String _mmss(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
   Future<void> _loadLyrics() async {
     final id = '${widget.song.songid ?? ''}';
@@ -138,6 +227,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   }
 
   Future<void> _share() async {
+    _stopPreview();
     setState(() => _busy = true);
     try {
       if (_asVideo) {
@@ -159,7 +249,8 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   /// Vídeo con audio; si no se puede crear, avisa y comparte la imagen.
   Future<void> _shareVideo() async {
     try {
-      await widget.video!.share(widget.song, _style, lyricLines: _lyricLines, withAudio: true);
+      await widget.video!
+          .share(widget.song, _style, lyricLines: _lyricLines, withAudio: true, start: _start);
     } on StoryVideoUnavailable catch (e) {
       debugPrint('StoryShareSheet: $e');
       if (mounted) {
@@ -169,6 +260,29 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
       }
       await widget.service.share(widget.song, _style, lyricLines: _lyricLines);
     }
+  }
+
+  /// Deslizador de ventana fija de [_clip] sobre el canto y botón de
+  /// preescucha.
+  Widget _fragmentRow(Color muted) {
+    final max = _maxStart!;
+    return Row(children: [
+      IconButton(
+        tooltip: _previewing ? 'Detener' : 'Escuchar fragmento',
+        onPressed: _busy ? null : _togglePreview,
+        icon: Icon(_previewing ? Icons.stop_circle_outlined : Icons.play_circle_outline_rounded),
+      ),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text('Fragmento: ${_mmss(_start)} – ${_mmss(_start + _clip)}', style: TextStyle(fontSize: 13, color: muted)),
+          Slider(
+            value: _start.inSeconds.toDouble().clamp(0, max.inSeconds.toDouble()),
+            max: max.inSeconds.toDouble(),
+            onChanged: _busy ? null : _setStart,
+          ),
+        ]),
+      ),
+    ]);
   }
 
   @override
@@ -221,6 +335,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                   value: _withAudio,
                   onChanged: _busy ? null : _setWithAudio,
                 ),
+              if (_asVideo && _maxStart != null) _fragmentRow(muted),
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,

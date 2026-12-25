@@ -87,6 +87,28 @@ void main() {
     expect(shared!.subject, 'Acaplayer');
   });
 
+  test('con start el puente recibe ese startMs y la misma duración', () async {
+    final bridge = _FakeBridge();
+    await StoryVideoService(
+      images: _FakeImages(dir),
+      bridge: bridge,
+      audioLoader: _FakeLoader().call,
+      tempDir: dir,
+      localAudio: (_) => local.path,
+      sharer: (_) async {},
+    ).share(song, StoryStyle.dark, withAudio: true, start: const Duration(seconds: 65));
+    expect(bridge.calls.single['startMs'], 65000);
+    expect(bridge.calls.single['durationMs'], 20000);
+  });
+
+  test('previewSourceFor prefiere la descarga local y si no la URL', () {
+    final service = StoryVideoService(images: _FakeImages(dir), localAudio: (_) => local.path);
+    expect(service.previewSourceFor(song), local.path);
+    final remote = StoryVideoService(images: _FakeImages(dir));
+    expect(remote.previewSourceFor(song), 'https://x/7.mp3');
+    expect(remote.previewSourceFor(Song(songid: 1)), isNull);
+  });
+
   test('TC-004 sin descarga local usa el archivo de la caché', () async {
     final remote = File('${dir.path}/remoto.mp3')..writeAsBytesSync([0]);
     final loader = _FakeLoader(path: remote.path);

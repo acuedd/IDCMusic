@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -69,7 +70,11 @@ class StoryVideoService {
   ///
   /// Lanza [StoryVideoUnavailable] si no hay codificador, no hay audio o el
   /// codificador falla.
-  Future<void> share(Song song, StoryStyle style, {List<String> lyricLines = const [], bool withAudio = true}) async {
+  ///
+  /// [start] es el punto del canto donde empieza el fragmento de [clip];
+  /// por defecto el inicio.
+  Future<void> share(Song song, StoryStyle style,
+      {List<String> lyricLines = const [], bool withAudio = true, Duration start = Duration.zero}) async {
     if (!withAudio) return _images.share(song, style, lyricLines: lyricLines);
     if (!_bridge.isSupported) throw const StoryVideoUnavailable('sin soporte');
     final audio = await _audioFor(song);
@@ -80,7 +85,7 @@ class StoryVideoService {
           .encode(
             png: png.path,
             audio: audio,
-            startMs: 0,
+            startMs: math.max(0, start.inMilliseconds),
             durationMs: clip.inMilliseconds,
             out: '${_dir.path}/${fileNameFor(song)}',
           )
@@ -97,6 +102,15 @@ class StoryVideoService {
       text: Utils.songShareText(song),
       files: [XFile(out, mimeType: 'video/mp4')],
     ));
+  }
+
+  /// Fuente para preescuchar sin descargar: la descarga local si existe o, si
+  /// no, la URL del canto; `null` cuando no hay ninguna.
+  String? previewSourceFor(Song song) {
+    final local = _localAudio(song);
+    if (local != null && File(local).existsSync()) return local;
+    final url = song.url ?? '';
+    return url.startsWith('http') ? url : null;
   }
 
   /// Descarga local si existe; si no, el archivo del canto por la caché con

@@ -9,6 +9,7 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/service/story_preview_player.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
@@ -44,20 +45,46 @@ class _FakeVideoService extends StoryVideoService {
   final bool fail;
   final Completer<void>? gate;
   final calls = <(Song, StoryStyle, bool)>[];
+  final starts = <Duration>[];
 
   @override
   bool get isSupported => true;
 
   @override
-  Future<void> share(Song song, StoryStyle style, {List<String> lyricLines = const [], bool withAudio = true}) async {
+  String? previewSourceFor(Song song) => song.url;
+
+  @override
+  Future<void> share(Song song, StoryStyle style,
+      {List<String> lyricLines = const [], bool withAudio = true, Duration start = Duration.zero}) async {
     calls.add((song, style, withAudio));
+    starts.add(start);
     if (gate != null) await gate!.future;
     if (fail) throw const StoryVideoUnavailable('sin códec');
   }
 }
 
+/// Preescucha que solo anota lo que se le pide.
+class _FakePreview implements StoryPreviewPlayer {
+  final plays = <(String, Duration)>[];
+  int stops = 0;
+  bool disposed = false;
+
+  @override
+  Future<void> play(String source, Duration from) async => plays.add((source, from));
+
+  @override
+  Future<void> stop() async => stops++;
+
+  @override
+  Future<void> dispose() async => disposed = true;
+}
+
 void main() {
   final song = Song(songid: 9, title: 'Cuán grande es Él', author: 'Coro', name_collection: 'Himnos', url: 'https://x/9.mp3');
+  final longSong = Song(
+      songid: 9, title: 'Cuán grande es Él', author: 'Coro', name_collection: 'Himnos', url: 'https://x/9.mp3', lrc: '3:40');
+  final shortSong =
+      Song(songid: 9, title: 'Corto', author: 'Coro', name_collection: 'Himnos', url: 'https://x/9.mp3', lrc: '0:12');
   late Directory dir;
 
   setUp(() async {
@@ -71,7 +98,11 @@ void main() {
 
   /// Abre la hoja con un botón y deja que la letra llegue del disco.
   Future<void> open(WidgetTester tester, _FakeService service, LyricsCache cache,
-      {StoryVideoService? video, bool? videoSupported}) async {
+      {StoryVideoService? video,
+      bool? videoSupported,
+      Song? which,
+      Duration? startAt,
+      StoryPreviewPlayer Function()? previewPlayer}) async {
     tester.view.physicalSize = const Size(411, 891);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -79,8 +110,13 @@ void main() {
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
-            onPressed: () => StoryShareSheet.show(context, song,
-                service: service, lyricsCache: cache, video: video, videoSupported: videoSupported),
+            onPressed: () => StoryShareSheet.show(context, which ?? song,
+                service: service,
+                lyricsCache: cache,
+                video: video,
+                videoSupported: videoSupported,
+                startAt: startAt,
+                previewPlayer: previewPlayer),
             child: const Text('abrir'),
           ),
         ),
@@ -216,5 +252,82 @@ void main() {
     StorageManager.sharedPreferences = await SharedPreferences.getInstance();
     await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true);
     expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Con el audio (20 s)')).value, isTrue);
+  });
+
+  group('fragmento del audio', () {
+    testWidgets('con el audio activo y canto largo aparece el deslizador en 0:00 – 0:20', (tester) async {
+      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, which: longSong);
+      expect(find.byType(Slider), findsNothing);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      expect(find.text('Fragmento: 0:00 – 0:20'), findsOneWidget);
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.max, 200);
+    });
+
+    testWidgets('un canto de menos de 20 s no ofrece deslizador', (tester) async {
+      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, which: shortSong);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      expect(find.byType(Slider), findsNothing);
+      expect(find.textContaining('Fragmento:'), findsNothing);
+    });
+
+    testWidgets('mover el deslizador cambia el rótulo y el inicio que recibe el servicio', (tester) async {
+      final video = _FakeVideoService();
+      await open(tester, _FakeService(), emptyCache(), video: video, videoSupported: true, which: longSong);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(65);
+      await tester.pump();
+      expect(find.text('Fragmento: 1:05 – 1:25'), findsOneWidget);
+      await tester.tap(find.text('Compartir estado'));
+      await tester.pumpAndSettle();
+      expect(video.starts, [const Duration(seconds: 65)]);
+    });
+
+    testWidgets('startAt del reproductor fija el inicio, recortado al máximo', (tester) async {
+      await open(tester, _FakeService(), emptyCache(),
+          video: _FakeVideoService(), videoSupported: true, which: longSong, startAt: const Duration(minutes: 9));
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      expect(find.text('Fragmento: 3:20 – 3:40'), findsOneWidget);
+    });
+
+    testWidgets('la preescucha reproduce desde el inicio elegido, se detiene al tocar de nuevo y se desecha al cerrar',
+        (tester) async {
+      final preview = _FakePreview();
+      await open(tester, _FakeService(), emptyCache(),
+          video: _FakeVideoService(), videoSupported: true, which: longSong, previewPlayer: () => preview);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(30);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Escuchar fragmento'));
+      await tester.pump();
+      expect(preview.plays, [('https://x/9.mp3', const Duration(seconds: 30))]);
+      expect(find.byTooltip('Detener'), findsOneWidget);
+      await tester.tap(find.byTooltip('Detener'));
+      await tester.pump();
+      expect(preview.stops, 1);
+      expect(find.byTooltip('Escuchar fragmento'), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(StoryShareSheet), findsNothing);
+      expect(preview.disposed, isTrue);
+    });
+
+    testWidgets('la preescucha se detiene sola al acabar el fragmento', (tester) async {
+      final preview = _FakePreview();
+      await open(tester, _FakeService(), emptyCache(),
+          video: _FakeVideoService(), videoSupported: true, which: longSong, previewPlayer: () => preview);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Escuchar fragmento'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 21));
+      expect(preview.stops, 1);
+      expect(find.byTooltip('Escuchar fragmento'), findsOneWidget);
+    });
   });
 }
