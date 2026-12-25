@@ -1,0 +1,154 @@
+import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/ui/page/settings/settings_scaffold.dart';
+import 'package:church_of_christ/ui/widgets/settings_group.dart';
+import 'package:church_of_christ/utils/palette.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+/// Ajustes › Apariencia: modo oscuro, animaciones, color de acento y tipografía.
+class AppearanceSettingsPage extends StatelessWidget {
+  const AppearanceSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeModel>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SettingsScaffold(title: 'Apariencia', children: [
+      SettingsGroup(children: [
+        SwitchListTile(
+          secondary: LeadIcon(isDark ? Icons.dark_mode : Icons.light_mode,
+              const Color(0xFF6C7BD9)),
+          title: const Text('Modo oscuro'),
+          subtitle:
+              MediaQuery.platformBrightnessOf(context) == Brightness.dark
+                  ? const Text('Sigue el modo oscuro del teléfono')
+                  : null,
+          value: isDark,
+          onChanged:
+              MediaQuery.platformBrightnessOf(context) == Brightness.dark
+                  ? null
+                  : (v) => theme.switchTheme(useDarkMode: v),
+        ),
+        SwitchListTile(
+          key: const ValueKey('settings-animations'),
+          secondary: const LeadIcon(Icons.animation_rounded, Color(0xFF2EA8A0)),
+          title: const Text('Animaciones'),
+          subtitle: Text(theme.animations
+              ? 'Desactívalas si el teléfono va lento'
+              : 'Sin movimiento: las pantallas cambian al instante'),
+          value: theme.animations,
+          onChanged: theme.setAnimations,
+        ),
+        // Plegado: la paleta ocupa media pantalla y se cambia una vez.
+        ExpansionTile(
+          leading:
+              const LeadIcon(Icons.palette_outlined, AppPalette.accent),
+          title: const Text('Color de acento'),
+          subtitle: Text(_Swatch.nameOf(theme.themeColor)),
+          trailing: Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+                color: theme.themeColor, shape: BoxShape.circle),
+          ),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          children: [
+            Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final c in ThemeModel.accentChoices)
+                _Swatch(
+                  color: c,
+                  selected: theme.themeColor == c,
+                  onTap: () => theme.switchTheme(color: c),
+                ),
+            ]),
+          ],
+        ),
+        const ListTile(
+          leading: LeadIcon(Icons.text_fields, Color(0xFF26A69A)),
+          title: Text('Tipografía'),
+        ),
+        // Debajo del título y a todo el ancho: como trailing, con la
+        // fuente del sistema agrandada aplastaba el título en vertical.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: [
+                for (var i = 0; i < ThemeModel.fontValueList.length; i++)
+                  ButtonSegment(
+                      value: i,
+                      label: Text(ThemeModel.fontName(i, context))),
+              ],
+              selected: {theme.fontIndex},
+              onSelectionChanged: (s) => theme.switchFont(s.first),
+            ),
+          ),
+        ),
+      ]),
+    ]);
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  final MaterialColor color;
+  final bool selected;
+  final VoidCallback onTap;
+  const _Swatch(
+      {required this.color, required this.selected, required this.onTap});
+
+  static const _names = <int, String>{
+    0xFFF26B1D: 'Naranja Acaplayer',
+    0xFFF44336: 'Rojo',
+    0xFFE91E63: 'Rosa',
+    0xFF9C27B0: 'Morado',
+    0xFF673AB7: 'Violeta',
+    0xFF3F51B5: 'Índigo',
+    0xFF2196F3: 'Azul',
+    0xFF03A9F4: 'Azul claro',
+    0xFF00BCD4: 'Cian',
+    0xFF009688: 'Verde azulado',
+    0xFF4CAF50: 'Verde',
+    0xFF8BC34A: 'Verde claro',
+    0xFFCDDC39: 'Lima',
+    0xFFFFEB3B: 'Amarillo',
+    0xFFFFC107: 'Ámbar',
+    0xFFFF9800: 'Naranja',
+    0xFFFF5722: 'Naranja oscuro',
+    0xFF795548: 'Marrón',
+    0xFF607D8B: 'Gris azulado',
+  };
+
+  /// Nombre legible del color, para el subtítulo del ajuste y el lector de
+  /// pantalla.
+  static String nameOf(MaterialColor color) => _names[color.toARGB32()] ?? 'Color';
+
+  @override
+  Widget build(BuildContext context) {
+    final name = nameOf(color);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: name,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: selected ? Border.all(color: Colors.white, width: 3) : null,
+          ),
+          child: selected
+              ? const Icon(Icons.check, size: 18, color: Colors.white)
+              : null,
+        ),
+      ),
+    );
+  }
+}

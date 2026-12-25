@@ -1,7 +1,8 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## [Sin publicar]
+## [4.3.0] - 25 de diciembre de 2026
+Llega el Modo ensayo para coros, el estado con vídeo, mascota y portada animada, y unos Ajustes reorganizados en siete temas con un interruptor para teléfonos lentos.
 
 ### Inicio
 * Devocional musical: al tocar el «Mensaje de hoy» (o la notificación diaria) se abre el devocional del día, con una tira de los últimos 7 días, el versículo, una reflexión y una oración breves, y el canto del día elegido para ese pasaje; desde ahí se reproduce, se guarda o se comparte. La tarjeta de inicio ofrece «Leer devocional ›» y mantener pulsado copia el mensaje.
@@ -19,6 +20,15 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * El fragmento del estado con audio se elige como en las historias: la forma de onda del canto se desliza bajo un marco fijo de 20 s y el audio sigue sonando en bucle mientras se arrastra, con un cursor que marca lo que se oye; sin descarga la tira muestra barras planas.
 * En el estado con audio la portada se acerca despacio durante el vídeo y puede ir la mascota del widget cantando en una esquina: el interruptor «Con la mascota» (con el nombre de la mascota elegida en Ajustes) la incluye o la quita, y la vista previa la muestra; con «Sin mascota» en Ajustes no aparece. La app recuerda la última elección.
 * El selector del fragmento de audio ya aparece aunque el catálogo no traiga la duración del canto: se usa la del reproductor o se lee del propio audio; si no se puede leer, la hoja lo dice y van los primeros 20 s.
+* En el estado con audio se elige qué mascota canta (Una voz con audífonos, El emblema o Coro a capela) y en qué esquina va, con una cuadrícula de cuatro esquinas o tocando ese cuadrante en la vista previa; con «Sin mascota» en Ajustes el interruptor aparece apagado. La portada puede acercarse, girar como un disco o quedarse fija. La app recuerda cada elección.
+* Con el estilo «Con letra» (imagen o vídeo) se elige qué bloque de la letra va en la tarjeta con las flechas «bloque 1 de N»: cada estrofa es un bloque y las largas, o una letra sin estrofas, se parten en bloques de cuatro líneas. La letra guardada no trae tiempos, así que el bloque no sigue al fragmento de audio.
+* La vista previa del estado con audio ya muestra el movimiento de la portada: con «Acercar» se acerca y vuelve despacio, con «Girar» da vueltas como un disco; antes «Acercar» se veía igual que «Fija». El acercamiento del vídeo es más marcado (22 %), y con «Quitar animaciones» del sistema la vista previa queda quieta. El selector de esquina de la mascota pasa a ser un marco con un punto por esquina y la etiqueta «Esquina», en lugar de cuatro flechas que parecían un botón de ampliar.
+
+### Ajustes
+* La pestaña General ahora es una portada corta con siete temas: Apariencia, Reproducción, Modo ensayo, Inicio y widget, Descargas y archivos, e Historial y respaldo; «Acerca de» se queda en la portada porque sus filas ya abren otra pantalla. Debajo de cada uno se lee cómo está ahora (por ejemplo, «Oscuro · Lato» o «12 canciones · 48 MB») y al tocarlo se abre su propia página. Están todas las opciones de antes y se conserva lo que ya tenías elegido. «Invítame un café» sigue en la portada, ahora con la firma «Hecho con ♥ por Ed Acu» al pie de la tarjeta.
+* Nuevo interruptor «Animaciones» en Apariencia, activado por defecto. Apagado, la app queda más ligera en teléfonos lentos: las pantallas cambian al instante, y dejan de moverse el pulso del arranque, el disco de Descargas, los esqueletos de carga, la rueda de carga, la mascota y la portada del estado. El ajuste «Quitar animaciones» del teléfono se respeta igual. La rueda de carga ya no redibuja la pantalla en cada fotograma.
+* «Descargas y archivos» y la pestaña de archivos locales ya no leen el tamaño de cada archivo del disco al dibujarse: se lee una vez al cargar o importar, así la pantalla abre sin tirones.
+* La Guía de novedades se renovó con las funciones de esta versión y un diseño con un color por tema. Se abre una vez tras actualizar y siempre está en Ajustes › Acerca de.
 
 ### Modo ensayo
 * En la mezcla hay un modo de escucha «Todas · Mi voz · Sin mi voz» que sigue a la voz marcada en «Tu voz», y esa voz se resalta en su fila; con solo o silencios puestos a mano, «Todas» vuelve a oírlo todo.

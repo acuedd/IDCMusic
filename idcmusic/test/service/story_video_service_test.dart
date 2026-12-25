@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/story_options.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_bridge.dart';
@@ -17,12 +18,20 @@ class _FakeImages extends StoryShareService {
   _FakeImages(this.dir);
   final Directory dir;
   final mascots = <WidgetMascot?>[];
+  final corners = <MascotCorner>[];
+  final rounds = <bool>[];
   final devotionals = <DevotionalText?>[];
 
   @override
   Future<File> buildFile(Song song, StoryStyle style,
-      {List<String> lyricLines = const [], WidgetMascot? mascot, DevotionalText? devotional}) async {
+      {List<String> lyricLines = const [],
+      WidgetMascot? mascot,
+      MascotCorner mascotCorner = MascotCorner.bottomRight,
+      bool roundCover = false,
+      DevotionalText? devotional}) async {
     mascots.add(mascot);
+    corners.add(mascotCorner);
+    rounds.add(roundCover);
     devotionals.add(devotional);
     return File('${dir.path}/${StoryShareService.fileNameFor(song)}')..writeAsBytesSync([1]);
   }
@@ -59,7 +68,8 @@ class _FakeBridge implements StoryVideoBridge {
       List<int>? coverRect,
       int coverRadius = 0,
       String mascot = 'none',
-      List<int>? mascotRect}) async {
+      List<int>? mascotRect,
+      String coverMotion = 'zoom'}) async {
     calls.add({'png': png, 'audio': audio, 'startMs': startMs, 'durationMs': durationMs, 'out': out});
     anims.add({
       'cover': cover,
@@ -67,6 +77,7 @@ class _FakeBridge implements StoryVideoBridge {
       'coverRadius': coverRadius,
       'mascot': mascot,
       'mascotRect': mascotRect,
+      'coverMotion': coverMotion,
     });
     if (error != null) throw error!;
     return out;
@@ -290,6 +301,40 @@ void main() {
       await service(images, bridge).share(withPic, StoryStyle.dark, mascot: WidgetMascot.none);
       expect(bridge.anims.last['mascot'], 'none');
       expect(images.mascots.last, isNull);
+    });
+
+    test('mascotCorner: el rect va en esa esquina, dentro de la tarjeta, y la tarjeta la dibuja ahí', () async {
+      for (final style in StoryStyle.values) {
+        for (final corner in MascotCorner.values) {
+          final images = _FakeImages(dir);
+          final bridge = _FakeBridge();
+          await service(images, bridge)
+              .share(withPic, style, mascot: WidgetMascot.choir, mascotCorner: corner);
+          final r = bridge.anims.single['mascotRect']! as List<int>;
+          expect(r, ints(StoryCard.mascotRectFor(style, corner)));
+          expect(r[2], StoryCard.mascotSide.round());
+          expect(r[0] >= 0 && r[1] >= 0 && r[0] + r[2] <= 1080 && r[1] + r[3] <= 1920, isTrue, reason: '$style $corner');
+          expect(images.corners.single, corner);
+        }
+      }
+      final cover = StoryCard.coverRectFor(StoryStyle.dark);
+      final tl = StoryCard.mascotRectFor(StoryStyle.dark, MascotCorner.topLeft);
+      final br = StoryCard.mascotRectFor(StoryStyle.dark, MascotCorner.bottomRight);
+      // Mismo margen (40 px metida en la portada) en las dos esquinas opuestas.
+      expect(cover.left - tl.left, br.right - cover.right);
+      expect(cover.top - tl.top, br.bottom - cover.bottom);
+      expect(StoryCard.mascotRectFor(StoryStyle.dark), br);
+    });
+
+    test('coverMotion va al puente (zoom por defecto) y «Girar» dibuja la portada en disco', () async {
+      final images = _FakeImages(dir);
+      final bridge = _FakeBridge();
+      final s = service(images, bridge);
+      await s.share(withPic, StoryStyle.dark);
+      await s.share(withPic, StoryStyle.dark, coverMotion: CoverMotion.spin);
+      await s.share(withPic, StoryStyle.dark, coverMotion: CoverMotion.none);
+      expect(bridge.anims.map((a) => a['coverMotion']), ['zoom', 'spin', 'none']);
+      expect(images.rounds, [false, true, false]);
     });
 
     test('resolveMascot deja pasar las mascotas concretas', () {

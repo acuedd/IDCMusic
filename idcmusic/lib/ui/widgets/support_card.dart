@@ -6,6 +6,9 @@ import 'package:provider/provider.dart';
 
 /// Tarjeta «Invítame un café» de Ajustes: explica por qué y abre la hoja.
 class SupportCard extends StatelessWidget {
+  /// Firma del autor, al pie de la tarjeta.
+  static const signature = 'Hecho con ♥ por Ed Acu 👽';
+
   const SupportCard({super.key});
 
   @override
@@ -77,6 +80,19 @@ class SupportCard extends StatelessWidget {
                     ]),
                   ),
                 ]),
+                // Firma del autor: la tarjeta es donde él habla en primera persona.
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Divider(height: 1, color: muted.withValues(alpha: 0.35)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Center(
+                    // Centrado y con salto de línea: con letra grande no desborda.
+                    child: Text(SupportCard.signature,
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: muted)),
+                  ),
+                ),
               ]),
             ),
           ),

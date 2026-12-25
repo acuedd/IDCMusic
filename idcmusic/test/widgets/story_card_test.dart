@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/story_options.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/splash_scene.dart';
@@ -134,6 +135,34 @@ void main() {
         expect(bounds.expandToInclude(r), bounds);
       }
       expect(cover.overlaps(mascot), isFalse);
+    });
+
+    test('en cada esquina la mascota deja libres la portada y el enlace', () {
+      final cover = StoryCard.coverRectFor(StoryStyle.devotional);
+      final rects = [for (final c in MascotCorner.values) StoryCard.mascotRectFor(StoryStyle.devotional, c)];
+      expect(rects.toSet(), hasLength(4));
+      for (final r in rects) {
+        expect(r.overlaps(cover), isFalse, reason: '$r');
+        expect(r.bottom, lessThanOrEqualTo(1520));
+      }
+    });
+
+    testWidgets('en cada esquina la mascota no tapa el versículo ni el título', (tester) async {
+      for (final corner in MascotCorner.values) {
+        await mount(
+            tester,
+            StoryCard(
+                song: song,
+                style: StoryStyle.devotional,
+                devotional: devotional,
+                mascot: WidgetMascot.choir,
+                mascotCorner: corner));
+        final mascot = tester.getRect(find.byType(MascotPreview));
+        for (final text in [devotional.text, song.title!]) {
+          expect(mascot.overlaps(tester.getRect(find.text(text))), isFalse, reason: '$corner $text');
+        }
+        expect(tester.takeException(), isNull, reason: '$corner');
+      }
     });
 
     test('TC-002 sin devotional falla el assert', () {
