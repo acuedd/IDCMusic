@@ -15,6 +15,7 @@ library;
 
 import 'daily_messages_phrases.dart';
 import 'daily_messages_verses.dart';
+import 'devotionals.dart';
 
 class DailyMessage {
   final String text;
@@ -25,6 +26,9 @@ class DailyMessage {
 
   /// Las frases propias llevan la firma de la app; el resto son versículos.
   bool get isVerse => source != kOwnMessageSource;
+
+  /// Devocional del versículo, si tiene uno escrito.
+  Devotional? get devotional => kDevotionals[source];
 }
 
 const kOwnMessageSource = 'Acaplayer';
