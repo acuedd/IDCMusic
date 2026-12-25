@@ -5,9 +5,13 @@ import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/model/choral_practice.dart';
+import 'package:church_of_christ/model/rehearsal_plans_model.dart';
+import 'package:church_of_christ/model/rehearsal_progress_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_home_page.dart';
+import 'package:church_of_christ/ui/page/rehearsal/rehearsal_plans_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -109,6 +113,33 @@ void main() {
     ));
     await tester.pump();
     expect(find.text('Aún no hay cantos con voces separadas'), findsOneWidget);
+    songModel.dispose();
+  });
+
+  testWidgets('TC-007: con 3 sesiones en un canto, su fila dice «3 sesiones»; «Planes» abre los planes', (tester) async {
+    final songs = canto('Abres caminos', 10);
+    final key = ChoralSongs.group(songs).single.key;
+    final progress = RehearsalProgressModel(prefs: StorageManager.sharedPreferences, now: () => DateTime(2026, 12, 20));
+    for (var i = 0; i < 3; i++) {
+      await progress.recordSession(key, 'Tenor', const Duration(minutes: 2));
+    }
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<HomeModel>(create: (_) => _LoadedHomeModel(Catalog(songs: songs))),
+        ChangeNotifierProvider<DownloadModel>.value(value: _Downloads({})),
+        ChangeNotifierProvider<RehearsalProgressModel>.value(value: progress),
+        ChangeNotifierProvider<RehearsalPlansModel>(
+            create: (_) => RehearsalPlansModel(prefs: StorageManager.sharedPreferences)),
+      ],
+      child: const MaterialApp(home: RehearsalHomePage()),
+    ));
+    await tester.pump();
+    expect(find.textContaining('3 sesiones'), findsOneWidget);
+    expect(find.textContaining('última: 20/12'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Planes'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RehearsalPlansPage), findsOneWidget);
     songModel.dispose();
   });
 }

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
+import 'package:church_of_christ/model/practice_clock.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/rehearsal/just_audio_rehearsal_engine.dart';
@@ -92,6 +93,11 @@ class ChoralPracticeModel extends ChangeNotifier {
   List<ChoralTrack> missingVoices = const [];
 
   ChoralTrack current;
+
+  /// Al cerrar la práctica: la voz elegida y el tiempo reproducido.
+  void Function(String voice, Duration practiced)? onSessionEnd;
+  final _clock = PracticeClock();
+  bool _reported = false;
 
   // ---- voz ---------------------------------------------------------------
 
@@ -205,8 +211,12 @@ class ChoralPracticeModel extends ChangeNotifier {
     if (!_disposed) await start();
   }
 
-  /// Libera el motor de mezcla (al salir de la página).
+  /// Reporta la sesión ([onSessionEnd], una vez) y libera el motor de mezcla.
   Future<void> end() async {
+    if (!_reported) {
+      _reported = true;
+      onSessionEnd?.call(current.voice, _clock.practiced);
+    }
     final e = _engine;
     _engine = null;
     await _mixSub?.cancel();
@@ -271,6 +281,7 @@ class ChoralPracticeModel extends ChangeNotifier {
   }
 
   void _onPosition(Duration position, bool playing, bool completed) {
+    _clock.update(position, playing);
     if (_disposed || !isLooping) return;
     if (position < loopB!) {
       _wrapping = false;
@@ -443,7 +454,7 @@ class ChoralPracticeModel extends ChangeNotifier {
     _sub?.cancel();
     _pauseTimer?.cancel();
     _countTimer?.cancel();
-    if (mixing) end();
+    end();
     // Se vuelve al tono que el usuario tiene en el reproductor (0 si no lo
     // cambió). La mezcla no toca SongModel; solo lo que se hizo antes en una voz.
     final userPitch = songModel.pitch;
