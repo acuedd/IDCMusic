@@ -13,12 +13,14 @@ import androidx.core.app.NotificationManagerCompat
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import kotlin.concurrent.thread
 
 class MainActivity : AudioServiceActivity() {
 
     companion object {
         private const val CHANNEL = "gt.com.acuedd.idcmusic/playback_controls"
         private const val WIDGET_CHANNEL = "gt.com.acuedd.idcmusic/widget"
+        private const val STORY_CHANNEL = "gt.com.acuedd.idcmusic/story"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -42,6 +44,30 @@ class MainActivity : AudioServiceActivity() {
                 "canPin" -> result.success(canPinWidget())
                 "pin" -> result.success(pinWidget())
                 else -> result.notImplemented()
+            }
+        }
+        // Estado con audio: el MP4 se codifica en un hilo propio y la respuesta vuelve al principal.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, STORY_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method != "encode") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val png = call.argument<String>("png")
+            val audio = call.argument<String>("audio")
+            val out = call.argument<String>("out")
+            val startMs = call.argument<Number>("startMs")?.toLong() ?: 0L
+            val durationMs = call.argument<Number>("durationMs")?.toLong() ?: 0L
+            if (png == null || audio == null || out == null) {
+                result.error("encode_failed", "faltan argumentos", null)
+                return@setMethodCallHandler
+            }
+            thread(name = "story-video") {
+                try {
+                    val path = StoryVideoEncoder.encode(png, audio, startMs, durationMs, out)
+                    runOnUiThread { result.success(path) }
+                } catch (e: Exception) {
+                    runOnUiThread { result.error("encode_failed", e.message ?: e.javaClass.simpleName, null) }
+                }
             }
         }
     }
