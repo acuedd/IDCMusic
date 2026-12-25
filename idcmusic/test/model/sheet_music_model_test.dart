@@ -29,7 +29,7 @@ void main() {
         return PlatformFile(name: name, size: size ?? bytes, path: f.path);
       };
 
-  SheetMusicModel model() => SheetMusicModel(prefs: prefs, documents: docs);
+  SheetMusicModel model() => SheetMusicModel(prefs: prefs, root: docs);
 
   test('TC-001: importar copia a partituras/<clave>.png, lo asocia y persiste', () async {
     final m = model();
@@ -37,7 +37,8 @@ void main() {
 
     final copy = File('${docs.path}/partituras/c:101.png');
     expect(copy.existsSync(), isTrue);
-    expect(sheet!.path, copy.path);
+    expect(sheet!.path, startsWith('${docs.path}/partituras/'), reason: 'raíz inyectada + partituras/');
+    expect(sheet.path, copy.path);
     expect(sheet.kind, SheetKind.image);
     expect(sheet.name, 'foto.png');
     expect(m.of('c:101')?.kind, SheetKind.image);
@@ -91,5 +92,11 @@ void main() {
     final sheet = await m.importFor('cerca de ti/2', picker: pick('a.jpg'));
     expect(sheet!.path, '${docs.path}/partituras/cerca_de_ti_2.jpg');
     expect(File(sheet.path).existsSync(), isTrue);
+  });
+
+  test('el FileProvider comparte files/partituras/, donde se guardan (filesDir = support dir)', () {
+    final xml = File('android/app/src/main/res/xml/file_paths.xml').readAsStringSync();
+    expect(xml, matches(RegExp(r'<files-path[^>]*path="partituras/"')));
+    expect(xml, isNot(contains('app_flutter')));
   });
 }

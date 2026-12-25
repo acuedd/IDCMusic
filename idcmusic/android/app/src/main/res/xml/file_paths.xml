@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Partituras importadas: path_provider guarda los documentos en files/app_flutter/. -->
+<!-- Partituras importadas: SheetMusicModel las copia a getApplicationSupportDirectory()
+     (en Android, filesDir) + partituras/. -->
 <paths>
-    <files-path name="docs" path="app_flutter/" />
+    <files-path name="partituras" path="partituras/" />
 </paths>

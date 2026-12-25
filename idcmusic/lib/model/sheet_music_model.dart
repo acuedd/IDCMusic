@@ -49,7 +49,9 @@ class SheetMusicTooLarge implements Exception {
 
 typedef SheetPicker = Future<PlatformFile?> Function();
 
-/// Partituras por canto: copia el archivo elegido a `documentos/partituras/`
+/// Partituras por canto: copia el archivo elegido a `<root>/partituras/`
+/// (por defecto [StorageManager.supportDirectory], que en Android es `filesDir`
+/// y lo cubre `res/xml/file_paths.xml`)
 /// y guarda el registro `songKey → SheetMusic` como JSON bajo [kPref].
 class SheetMusicModel extends ChangeNotifier {
   static const kPref = 'rehearsal.sheets_v1';
@@ -57,19 +59,19 @@ class SheetMusicModel extends ChangeNotifier {
   static const extensions = ['pdf', 'jpg', 'jpeg', 'png'];
 
   final SharedPreferences? prefs;
-  final Directory? _documents;
+  final Directory? _root;
   final SheetPicker? _picker;
   final DateTime Function() _now;
   final Map<String, SheetMusic> _byKey = {};
 
-  SheetMusicModel({this.prefs, Directory? documents, SheetPicker? picker, DateTime Function()? now})
-      : _documents = documents,
+  SheetMusicModel({this.prefs, Directory? root, SheetPicker? picker, DateTime Function()? now})
+      : _root = root,
         _picker = picker,
         _now = now ?? DateTime.now {
     load();
   }
 
-  Directory get _folder => Directory('${(_documents ?? StorageManager.documentsDirectory).path}/partituras');
+  Directory get _folder => Directory('${(_root ?? StorageManager.supportDirectory).path}/partituras');
 
   SheetMusic? of(String songKey) => _byKey[songKey];
 
