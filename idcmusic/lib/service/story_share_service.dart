@@ -121,15 +121,22 @@ class StoryShareService {
 
   /// Renderiza la tarjeta de [song] y la guarda como `estado_<id>.png` en el
   /// directorio temporal. Sin portada (error o tope) se dibuja igual.
-  /// Con [mascot] la tarjeta lleva la mascota quieta (estado con audio).
+  /// Con [mascot] la tarjeta lleva la mascota quieta (estado con audio);
+  /// [devotional] es obligatorio con [StoryStyle.devotional].
   Future<File> buildFile(Song song, StoryStyle style,
-      {List<String> lyricLines = const [], WidgetMascot? mascot}) async {
+      {List<String> lyricLines = const [], WidgetMascot? mascot, DevotionalText? devotional}) async {
     final images = await Future.wait([loadCover(song), _loadEmblem(style)]);
     final cover = images[0];
     final emblem = images[1];
     try {
       final bytes = await renderPng(StoryCard(
-          song: song, style: style, cover: cover, emblem: emblem, lyricLines: lyricLines, mascot: mascot));
+          song: song,
+          style: style,
+          cover: cover,
+          emblem: emblem,
+          lyricLines: lyricLines,
+          mascot: mascot,
+          devotional: devotional));
       final file = File('${_dir.path}/${fileNameFor(song)}');
       return await file.writeAsBytes(bytes, flush: true);
     } finally {
@@ -154,8 +161,9 @@ class StoryShareService {
   }
 
   /// Construye la imagen y abre la hoja del sistema con ella y el enlace.
-  Future<void> share(Song song, StoryStyle style, {List<String> lyricLines = const []}) async {
-    final file = await buildFile(song, style, lyricLines: lyricLines);
+  Future<void> share(Song song, StoryStyle style,
+      {List<String> lyricLines = const [], DevotionalText? devotional}) async {
+    final file = await buildFile(song, style, lyricLines: lyricLines, devotional: devotional);
     await _sharer(ShareParams(
       subject: 'Acaplayer',
       text: Utils.songShareText(song),

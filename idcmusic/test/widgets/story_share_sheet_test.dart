@@ -31,13 +31,16 @@ class _FakeService extends StoryShareService {
   _FakeService({this.fail = false});
   final bool fail;
   final calls = <(Song, StoryStyle)>[];
+  final devotionals = <DevotionalText?>[];
 
   @override
   Future<ui.Image?> loadCover(Song song) async => null;
 
   @override
-  Future<void> share(Song song, StoryStyle style, {List<String> lyricLines = const []}) async {
+  Future<void> share(Song song, StoryStyle style,
+      {List<String> lyricLines = const [], DevotionalText? devotional}) async {
     calls.add((song, style));
+    devotionals.add(devotional);
     if (fail) throw Exception('sin espacio');
   }
 }
@@ -53,6 +56,7 @@ class _FakeVideoService extends StoryVideoService {
   final calls = <(Song, StoryStyle, bool)>[];
   final starts = <Duration>[];
   final mascots = <WidgetMascot?>[];
+  final devotionals = <DevotionalText?>[];
 
   @override
   bool get isSupported => true;
@@ -71,8 +75,10 @@ class _FakeVideoService extends StoryVideoService {
       {List<String> lyricLines = const [],
       bool withAudio = true,
       Duration start = Duration.zero,
-      WidgetMascot? mascot}) async {
+      WidgetMascot? mascot,
+      DevotionalText? devotional}) async {
     calls.add((song, style, withAudio));
+    devotionals.add(devotional);
     starts.add(start);
     mascots.add(mascot);
     if (gate != null) await gate!.future;

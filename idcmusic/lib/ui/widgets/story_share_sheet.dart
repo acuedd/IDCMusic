@@ -402,7 +402,11 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   @override
   Widget build(BuildContext context) {
     final muted = AppPalette.mutedOf(context);
-    final styles = StoryStyle.values.where((s) => s != StoryStyle.lyrics || _lyricLines.isNotEmpty);
+    final styles = [
+      StoryStyle.dark,
+      StoryStyle.light,
+      if (_lyricLines.isNotEmpty) StoryStyle.lyrics,
+    ];
     // Mensajero propio: el SnackBar de error se ve encima de la hoja y no
     // debajo de la barrera del modal.
     return ScaffoldMessenger(

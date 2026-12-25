@@ -76,17 +76,19 @@ class StoryVideoService {
   /// [start] es el punto del canto donde empieza el fragmento de [clip];
   /// por defecto el inicio. [mascot] (la del widget, o `null` para no
   /// incluirla) se dibuja en la tarjeta y la anima el codificador.
+  /// [devotional] es el texto del fotograma con [StoryStyle.devotional].
   Future<void> share(Song song, StoryStyle style,
       {List<String> lyricLines = const [],
       bool withAudio = true,
       Duration start = Duration.zero,
-      WidgetMascot? mascot}) async {
-    if (!withAudio) return _images.share(song, style, lyricLines: lyricLines);
+      WidgetMascot? mascot,
+      DevotionalText? devotional}) async {
+    if (!withAudio) return _images.share(song, style, lyricLines: lyricLines, devotional: devotional);
     if (!_bridge.isSupported) throw const StoryVideoUnavailable('sin soporte');
     final audio = await _audioFor(song);
     final m = mascot == null ? WidgetMascot.none : resolveMascot(mascot, song);
     final png = await _images.buildFile(song, style,
-        lyricLines: lyricLines, mascot: m == WidgetMascot.none ? null : m);
+        lyricLines: lyricLines, mascot: m == WidgetMascot.none ? null : m, devotional: devotional);
     final cover = await _images.buildCoverFile(song);
     final String out;
     try {
