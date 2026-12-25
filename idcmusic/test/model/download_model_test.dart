@@ -162,7 +162,7 @@ void main() {
     await expectLater(
         dm.downloadFile(s),
         throwsA(isA<DownloadBlocked>().having((e) => e.message, 'message',
-            'Las descargas están limitadas a wifi. Cámbialo en General › Descargas.')));
+            'Las descargas están limitadas a wifi. Cámbialo en General › Descargas y archivos.')));
     expect(dm.isDownloading(s), isFalse);
     final r = await dm.downloadMany([s, song(14, '/ok/1')]);
     expect(r.blocked, isTrue);

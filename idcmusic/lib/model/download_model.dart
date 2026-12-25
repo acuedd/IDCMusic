@@ -16,7 +16,7 @@ const String kDownloadWifiOnly = 'kDownloadWifiOnly';
 /// el teléfono no está en wifi (ni ethernet).
 class DownloadBlocked implements Exception {
   final String message;
-  const DownloadBlocked([this.message = 'Las descargas están limitadas a wifi. Cámbialo en General › Descargas.']);
+  const DownloadBlocked([this.message = 'Las descargas están limitadas a wifi. Cámbialo en General › Descargas y archivos.']);
 
   @override
   String toString() => message;

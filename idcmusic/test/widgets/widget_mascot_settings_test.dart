@@ -57,9 +57,10 @@ void main() {
         ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()),
         ChangeNotifierProvider<WidgetSettingsModel>.value(value: model),
       ],
-      child: const MaterialApp(home: SettingsPage()),
+      child: MaterialApp(key: UniqueKey(), home: const SettingsPage()),
     ));
-    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('settings-home')));
+    await tester.pumpAndSettle();
   }
 
   testWidgets('TC-004: la fila «Mascota» muestra la elegida', (tester) async {
