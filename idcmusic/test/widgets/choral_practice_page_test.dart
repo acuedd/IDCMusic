@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
+import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/model/rehearsal_progress_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/ui/widgets/choral_mix_section.dart';
@@ -156,6 +158,57 @@ void main() {
     ]);
 
     await tester.pumpWidget(const SizedBox());
+    songModel.dispose();
+  });
+
+  testWidgets('TC-008: marcar una sección como dominada llama setSectionMastered y muestra ✓', (tester) async {
+    tester.view.physicalSize = const Size(411, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await StorageManager.sharedPreferences.setString('${ChoralPracticeModel.kSectionsPrefix}${choral.key}',
+        '[{"name":"Coro","start":10000,"end":20000}]');
+    final progress = RehearsalProgressModel(prefs: StorageManager.sharedPreferences);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<LyricsRepository>.value(value: lyrics),
+          ChangeNotifierProvider<SongModel>.value(value: songModel),
+          ChangeNotifierProvider<RehearsalProgressModel>.value(value: progress),
+        ],
+        child: MaterialApp(home: ChoralPracticePage(song: choral)),
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    expect(find.textContaining('Coro · 0:10'), findsOneWidget);
+    expect(find.textContaining('✓'), findsNothing);
+
+    await tester.longPress(find.textContaining('Coro · 0:10'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Marcar como dominada'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pumpAndSettle();
+    expect(progress.isMastered(choral.key, 'Soprano 1', 'Coro'), isTrue);
+    expect(find.textContaining('✓ Coro'), findsOneWidget);
+
+    await tester.longPress(find.textContaining('Coro · 0:10'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quitar dominada'), findsOneWidget);
+    await tester.tap(find.text('Quitar dominada'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pumpAndSettle();
+    expect(progress.isMastered(choral.key, 'Soprano 1', 'Coro'), isFalse);
+
+    // Al cerrar la práctica tras 40 s sonando, el progreso suma una sesión.
+    await tester.runAsync(() async {
+      for (var i = 1; i <= 40; i++) {
+        engine.emit(isPlaying: true, at: Duration(seconds: i));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    });
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    expect(progress.of(choral.key, 'Soprano 1').sessions, 1);
     songModel.dispose();
   });
 }

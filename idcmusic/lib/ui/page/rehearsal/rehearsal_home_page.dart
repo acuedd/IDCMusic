@@ -2,15 +2,18 @@ import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
+import 'package:church_of_christ/model/rehearsal_progress_model.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/ui/page/choral_songs_page.dart' show VoiceChip;
+import 'package:church_of_christ/ui/page/rehearsal/rehearsal_plans_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 /// Inicio del modo ensayo: los cantos con voces separadas y cuántas están
-/// descargadas; tocar uno abre la práctica.
+/// descargadas y el progreso; tocar uno abre la práctica. «Planes» abre los
+/// planes de ensayo.
 class RehearsalHomePage extends StatefulWidget {
   const RehearsalHomePage({super.key});
 
@@ -52,6 +55,13 @@ class _RehearsalHomePageState extends State<RehearsalHomePage> {
             Text('${songs.length} ${songs.length == 1 ? 'canto' : 'cantos'} con voces separadas',
                 style: TextStyle(fontSize: 12, color: muted)),
         ]),
+        actions: [
+          IconButton(
+            tooltip: 'Planes',
+            icon: const Icon(Icons.event_note_rounded),
+            onPressed: () => RehearsalPlansPage.open(context),
+          ),
+        ],
       ),
       body: songs.isEmpty
           ? Center(
@@ -82,6 +92,7 @@ class _RehearsalRow extends StatelessWidget {
     final total = song.tracks.length;
     final have = song.songs.where(downloads.isDownload).length;
     final busy = song.songs.any(downloads.isDownloading);
+    final summary = context.watch<RehearsalProgressModel?>()?.summaryOf(song.key);
     return InkWell(
       onTap: () => ChoralPracticePage.open(context, song),
       child: Padding(
@@ -104,6 +115,14 @@ class _RehearsalRow extends StatelessWidget {
               const SizedBox(height: 6),
               Text('$have/$total voces descargadas',
                   style: TextStyle(fontSize: 12, color: have == total ? AppPalette.successOf(context) : muted)),
+              if (summary != null && summary.sessions > 0) ...[
+                const SizedBox(height: 2),
+                Text(
+                  '${summary.sessions} ${summary.sessions == 1 ? 'sesión' : 'sesiones'}'
+                  '${summary.lastAt == null ? '' : ' · última: ${shortDate(summary.lastAt!)}'}',
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+              ],
             ]),
           ),
           if (have < total)

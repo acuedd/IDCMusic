@@ -2,10 +2,12 @@ import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/model/rehearsal_progress_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/rehearsal/rehearsal_engine.dart';
 import 'package:church_of_christ/ui/widgets/choral_mix_section.dart';
+import 'package:church_of_christ/ui/widgets/choral_section_chips.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/speed_sheet.dart';
@@ -66,6 +68,13 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
       engineFactory: widget.engineFactory,
       downloads: downloads,
     );
+    // Cada práctica suma al progreso del canto (si el modo ensayo lo provee).
+    // En una microtarea: el aviso llega mientras se desmonta la página.
+    final progress = context.read<RehearsalProgressModel?>();
+    if (progress != null) {
+      _model.onSessionEnd =
+          (voice, practiced) => Future.microtask(() => progress.recordSession(widget.song.key, voice, practiced));
+    }
     // Fuera del build: start() toca la cola de SongModel y notifica.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _model.start();
@@ -348,23 +357,7 @@ class _LoopControls extends StatelessWidget {
       ]),
       if (m.sections.isNotEmpty) ...[
         const SizedBox(height: 6),
-        Wrap(spacing: 8, runSpacing: 4, children: [
-          for (final s in m.sections)
-            Tooltip(
-              message: 'Mantén pulsado para borrar',
-              child: GestureDetector(
-                onLongPress: () {
-                  Haptics.medium();
-                  m.deleteSection(s);
-                },
-                child: ChoiceChip(
-                  label: Text('${s.name} · ${_fmt(s.start)}'),
-                  selected: m.loopA == s.start && m.loopB == s.end,
-                  onSelected: (_) => m.applySection(s),
-                ),
-              ),
-            ),
-        ]),
+        ChoralSectionChips(model: m),
       ],
     ]);
   }
