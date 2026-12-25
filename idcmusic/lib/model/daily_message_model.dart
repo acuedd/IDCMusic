@@ -23,7 +23,8 @@ const kDailyNotificationDays = 7;
 
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-int _dayOfYear(DateTime d) => _dateOnly(d).difference(DateTime(d.year)).inDays + 1;
+/// En UTC: con horario de verano hay días locales de 23 h e `inDays` trunca.
+int _dayOfYear(DateTime d) => DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(d.year)).inDays + 1;
 
 int _daySeed(DateTime d) => d.year * 1000 + _dayOfYear(d);
 

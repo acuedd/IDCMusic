@@ -17,9 +17,11 @@ import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
+import 'package:church_of_christ/ui/widgets/story_share_options.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -600,5 +602,105 @@ void main() {
       await tester.pumpAndSettle();
       expect(images.calls.length, 1);
     });
+  });
+
+  group('pantalla pequeña y letra grande', () {
+    const devotional = DevotionalText('El Señor es mi pastor', 'Salmos 23:1', 'Una línea.');
+
+    setUpAll(() async {
+      final loader = FontLoader('Nunito');
+      for (final f in ['Regular', 'Bold']) {
+        loader.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Nunito-$f.ttf').readAsBytesSync())));
+      }
+      await loader.load();
+    });
+
+    Widget scaled(double scale, Widget child) => Builder(
+        builder: (c) =>
+            MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: child));
+
+    for (final style in [StoryStyle.dark, StoryStyle.devotional]) {
+      testWidgets('H-03 la vista previa ${style.name} no hereda la letra del sistema ni desborda', (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        for (final scale in [1.0, 1.5, 2.0]) {
+          await tester.pumpWidget(MaterialApp(
+            theme: ThemeData(fontFamily: 'Nunito'),
+            home: Scaffold(
+              body: scaled(
+                scale,
+                StoryStylePicker(
+                  song: Song(
+                      songid: 9,
+                      title: 'Cuán grande es la fidelidad del Señor para con todos los que le buscan',
+                      author: 'Coro de la Iglesia'),
+                  style: style,
+                  onChanged: (_) {},
+                  devotional: devotional,
+                ),
+              ),
+            ),
+          ));
+          expect(tester.takeException(), isNull, reason: 'x$scale');
+          expect(MediaQuery.textScalerOf(tester.element(find.byType(StoryCard))), TextScaler.noScaling);
+        }
+      });
+    }
+
+    for (final size in const [Size(320, 568), Size(360, 640), Size(411, 891)]) {
+      testWidgets('H-14 a ${size.width.toInt()}×${size.height.toInt()} todo es alcanzable y la vista previa se ve',
+          (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        for (final scale in [1.0, 1.3, 1.5, 2.0]) {
+          for (final audio in [false, true]) {
+            final reason = 'x$scale audio=$audio';
+            SharedPreferences.setMockInitialValues({kStoryWithAudio: audio});
+            await tester.pumpWidget(MaterialApp(
+              key: UniqueKey(),
+              theme: ThemeData(fontFamily: 'Nunito'),
+              builder: (_, child) => scaled(scale, child!),
+              home: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => StoryShareSheet.show(context, longSong,
+                      service: _FakeService(),
+                      lyricsCache: emptyCache(),
+                      video: _FakeVideoService(),
+                      videoSupported: true,
+                      mascot: WidgetMascot.voice,
+                      devotional: devotional),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ));
+            await tester.tap(find.text('abrir'));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: reason);
+            expect(find.byType(StoryFragmentPicker), audio ? findsOneWidget : findsNothing, reason: reason);
+            final preview = find.ancestor(of: find.byType(StoryCard), matching: find.byType(AspectRatio)).first;
+            expect(tester.getSize(preview).height, greaterThanOrEqualTo(160), reason: reason);
+            // El botón queda fijo, sin tener que desplazar.
+            expect(find.text('Compartir estado').hitTestable(), findsOneWidget, reason: reason);
+            for (final style in [StoryStyle.light, StoryStyle.dark, StoryStyle.devotional]) {
+              final chip = find.widgetWithText(ChoiceChip, style.label);
+              await tester.ensureVisible(chip);
+              await tester.pumpAndSettle();
+              expect(chip.hitTestable(), findsOneWidget, reason: '$reason ${style.label}');
+              await tester.tap(chip);
+              await tester.pumpAndSettle();
+              expect(tester.widget<StoryCard>(find.byType(StoryCard)).style, style, reason: reason);
+            }
+            if (audio) {
+              final mascot = find.text('Con la mascota');
+              await tester.ensureVisible(mascot);
+              await tester.pumpAndSettle();
+              expect(mascot.hitTestable(), findsOneWidget, reason: reason);
+            }
+          }
+        }
+      });
+    }
   });
 }
