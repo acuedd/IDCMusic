@@ -14,6 +14,9 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * Con el estilo «Con letra» (imagen o vídeo) se elige qué bloque de la letra va en la tarjeta con las flechas «bloque 1 de N»: cada estrofa es un bloque y las largas, o una letra sin estrofas, se parten en bloques de cuatro líneas. La letra guardada no trae tiempos, así que el bloque no sigue al fragmento de audio.
 * La vista previa del estado con audio ya muestra el movimiento de la portada: con «Acercar» se acerca y vuelve despacio, con «Girar» da vueltas como un disco; antes «Acercar» se veía igual que «Fija». El acercamiento del vídeo es más marcado (22 %), y con «Quitar animaciones» del sistema la vista previa queda quieta. El selector de esquina de la mascota pasa a ser un marco con un punto por esquina y la etiqueta «Esquina», en lugar de cuatro flechas que parecían un botón de ampliar.
 
+### Ajustes
+* Nuevo interruptor «Animaciones» en Apariencia, activado por defecto. Apagado, la app queda más ligera en teléfonos lentos: las pantallas cambian al instante, y dejan de moverse el pulso del arranque, el disco de Descargas, los esqueletos de carga, la rueda de carga, la mascota y la portada del estado. El ajuste «Quitar animaciones» del teléfono se respeta igual. La rueda de carga ya no redibuja la pantalla en cada fotograma.
+
 ### Modo ensayo
 * En la mezcla hay un modo de escucha «Todas · Mi voz · Sin mi voz» que sigue a la voz marcada en «Tu voz», y esa voz se resalta en su fila; con solo o silencios puestos a mano, «Todas» vuelve a oírlo todo.
 * «Descargar todas las voces» (práctica coral y repertorios) ahora avisa cuando la descarga queda limitada por «Solo con wifi» y ofrece «Usar datos» para descargar igual; antes el botón no hacía nada visible.

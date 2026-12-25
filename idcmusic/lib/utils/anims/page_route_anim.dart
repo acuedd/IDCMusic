@@ -1,5 +1,8 @@
 import 'package:flutter/cupertino.dart';
 
+// Con «Animaciones» apagado (Ajustes o sistema) cada ruta muestra la página
+// destino de golpe; la duración queda, pero no se ve nada moverse.
+
 class NoAnimRouteBuilder extends PageRouteBuilder {
   final Widget page;
 
@@ -8,8 +11,7 @@ class NoAnimRouteBuilder extends PageRouteBuilder {
             opaque: false,
             pageBuilder: (context, animation, secondaryAnimation) => page,
             transitionDuration: Duration(milliseconds: 0),
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) => child);
+            transitionsBuilder: (context, animation, secondaryAnimation, child) => MediaQuery.disableAnimationsOf(context) ? child :  child);
 }
 
 class FadeRouteBuilder extends PageRouteBuilder {
@@ -19,9 +21,7 @@ class FadeRouteBuilder extends PageRouteBuilder {
       : super(
             pageBuilder: (context, animation, secondaryAnimation) => page,
             transitionDuration: Duration(milliseconds: 500),
-            transitionsBuilder: (context, animation, secondaryAnimation,
-                    child) =>
-                FadeTransition(
+            transitionsBuilder: (context, animation, secondaryAnimation, child) => MediaQuery.disableAnimationsOf(context) ? child : FadeTransition(
                   opacity: Tween(begin: 0.1, end: 1.0).animate(CurvedAnimation(
                     parent: animation,
                     curve: Curves.fastOutSlowIn,
@@ -37,9 +37,7 @@ class SlideBottomRouteBuilder extends PageRouteBuilder {
     :super( 
       pageBuilder: (context, animation, secondaryanimation) => page, 
       transitionDuration: Duration(milliseconds: 500),
-      transitionsBuilder: 
-          (context, animation, secondaryAnimation, child) => 
-            SlideTransition(
+      transitionsBuilder: (context, animation, secondaryAnimation, child) => MediaQuery.disableAnimationsOf(context) ? child : SlideTransition(
               child: child,
               position: Tween<Offset>( 
                 begin: Offset(0.0, 1.0), end: Offset.zero
@@ -57,9 +55,7 @@ class SlideTopRouteBuilder extends PageRouteBuilder {
       : super(
             pageBuilder: (context, animation, secondaryAnimation) => page,
             transitionDuration: Duration(milliseconds: 800),
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) =>
-                    SlideTransition(
+            transitionsBuilder: (context, animation, secondaryAnimation, child) => MediaQuery.disableAnimationsOf(context) ? child : SlideTransition(
                       position: Tween<Offset>(
                               begin: Offset(0.0, -1.0), end: Offset(0.0, 0.0))
                           .animate(CurvedAnimation(
@@ -75,9 +71,7 @@ class SlideLeftRouteBuilder extends PageRouteBuilder {
     :super( 
       pageBuilder: (context, animation, secondaryanimation) => page, 
       transitionDuration: Duration(milliseconds: 500),
-      transitionsBuilder: 
-          (context, animation, secondaryAnimation, child) => 
-            SlideTransition(
+      transitionsBuilder: (context, animation, secondaryAnimation, child) => MediaQuery.disableAnimationsOf(context) ? child : SlideTransition(
               child: child,
               position: Tween<Offset>( 
                 begin: Offset(1, 0), end: Offset.zero
@@ -95,9 +89,7 @@ class SlideRightRouteBuilder extends PageRouteBuilder {
     :super( 
       pageBuilder: (context, animation, secondaryanimation) => page, 
       transitionDuration: Duration(milliseconds: 500),
-      transitionsBuilder: 
-          (context, animation, secondaryAnimation, child) => 
-            SlideTransition(
+      transitionsBuilder: (context, animation, secondaryAnimation, child) => MediaQuery.disableAnimationsOf(context) ? child : SlideTransition(
               child: child,
               position: Tween<Offset>( 
                 begin: Offset(-1, 0), end: Offset.zero
@@ -115,8 +107,7 @@ class SizeRoute extends PageRouteBuilder {
       : super(
           pageBuilder: (context, animation, secondaryAnimation) => page,
           transitionDuration: Duration(milliseconds: 300),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-//                Align(
+          transitionsBuilder: (context, animation, secondaryAnimation, child) => MediaQuery.disableAnimationsOf(context) ? child : //                Align(
 //                  child: SizeTransition(child: child, sizeFactor: animation),
 //                ),
               ScaleTransition(
@@ -136,7 +127,7 @@ class SlideUpRouteBuilder extends PageRouteBuilder {
           pageBuilder: (context, animation, secondaryAnimation) => page,
           transitionDuration: const Duration(milliseconds: 380),
           reverseTransitionDuration: const Duration(milliseconds: 300),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) => SlideTransition(
+          transitionsBuilder: (context, animation, secondaryAnimation, child) => MediaQuery.disableAnimationsOf(context) ? child : SlideTransition(
             position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
                 .animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
             child: child,

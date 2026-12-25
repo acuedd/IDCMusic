@@ -282,9 +282,13 @@ class _MyAppState extends State<MyApp> {
               // fichas, botones y cabeceras dejan de caber en un teléfono.
               builder: (context, child) => MediaQuery.withClampedTextScaling(
                 maxScaleFactor: kMaxTextScale,
-                child: AnnotatedRegion<SystemUiOverlayStyle>(
-                  value: systemUiOverlayStyleFor(Theme.of(context).brightness),
-                  child: child ?? const SizedBox.shrink(),
+                // «Animaciones» apagado en Ajustes vale lo mismo que «Quitar
+                // animaciones» del sistema: todo widget que lo consulta se queda quieto.
+                child: _withoutAnimationsIf(!themeModel.animations,
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: systemUiOverlayStyleFor(Theme.of(context).brightness),
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),
@@ -293,6 +297,17 @@ class _MyAppState extends State<MyApp> {
       ),
     );
   }
+}
+
+/// Marca `disableAnimations` en el MediaQuery cuando [off] es verdadero.
+Widget _withoutAnimationsIf(bool off, {required Widget child}) {
+  if (!off) return child;
+  return Builder(
+    builder: (context) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: child,
+    ),
+  );
 }
 
 Future<Uri?> _copyLogoForArtwork() async {

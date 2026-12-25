@@ -105,10 +105,16 @@ class MascotPreviewState extends State<MascotPreview> {
   WidgetMascot get shown =>
       widget.mascot == WidgetMascot.random ? _cycle[(_tick ~/ 4) % 3] : widget.mascot;
 
+  bool _reduced = false;
+
   @override
-  void initState() {
-    super.initState();
-    _restart();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduced != _reduced || _timer == null) {
+      _reduced = reduced;
+      _restart();
+    }
   }
 
   @override
@@ -121,7 +127,7 @@ class MascotPreviewState extends State<MascotPreview> {
     _timer?.cancel();
     _timer = null;
     _tick = 0;
-    if (!widget.animate || widget.mascot == WidgetMascot.none) return;
+    if (!widget.animate || _reduced || widget.mascot == WidgetMascot.none) return;
     _timer = Timer.periodic(_step, (_) => setState(() => _tick++));
   }
 

@@ -87,6 +87,16 @@ class _SettingsPageState extends State<SettingsPage>
                         ? null
                         : (v) => theme.switchTheme(useDarkMode: v),
               ),
+              SwitchListTile(
+                key: const ValueKey('settings-animations'),
+                secondary: const LeadIcon(Icons.animation_rounded, Color(0xFF2EA8A0)),
+                title: const Text('Animaciones'),
+                subtitle: Text(theme.animations
+                    ? 'Desactívalas si el teléfono va lento'
+                    : 'Sin movimiento: las pantallas cambian al instante'),
+                value: theme.animations,
+                onChanged: theme.setAnimations,
+              ),
               // Plegado: la paleta ocupa media pantalla y se cambia una vez.
               ExpansionTile(
                 leading:
