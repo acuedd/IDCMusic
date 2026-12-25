@@ -295,9 +295,9 @@ object StoryVideoEncoder {
             planes.forEachIndexed { i, p ->
                 val buf = p.buffer
                 buf.rewind()
-                buf.put(previous!![i].bytes)
+                buf.put(previous[i].bytes)
             }
-            return previous!!
+            return previous
         }
         fillPlane(planes[0], yuv.y, WIDTH, HEIGHT)
         fillPlane(planes[1], yuv.u, WIDTH / 2, HEIGHT / 2)
