@@ -67,6 +67,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('el interruptor «Animaciones» viene activado y apaga las animaciones del tema', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final theme = ThemeModel();
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ThemeModel>.value(value: theme),
+        ChangeNotifierProvider<SongModel>.value(value: songModel),
+        ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel()),
+        ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel(pick: () async => [])),
+        ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel(store: FakeCoffeeStore())),
+        ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()),
+      ],
+      child: const MaterialApp(home: SettingsPage()),
+    ));
+    final tile = find.byKey(const ValueKey('settings-animations'));
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+    expect(find.text('Desactívalas si el teléfono va lento'), findsOneWidget);
+    await tester.tap(tile);
+    await tester.pump();
+    expect(theme.animations, isFalse);
+    expect(find.text('Sin movimiento: las pantallas cambian al instante'), findsOneWidget);
+  });
+
   testWidgets('el interruptor «Modo ensayo» cambia el modo de la app', (tester) async {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 2;
