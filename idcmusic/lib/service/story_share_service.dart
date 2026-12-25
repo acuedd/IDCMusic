@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/story_options.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/utils/functions.dart';
@@ -121,15 +122,26 @@ class StoryShareService {
 
   /// Renderiza la tarjeta de [song] y la guarda como `estado_<id>.png` en el
   /// directorio temporal. Sin portada (error o tope) se dibuja igual.
-  /// Con [mascot] la tarjeta lleva la mascota quieta (estado con audio).
+  /// Con [mascot] la tarjeta lleva la mascota quieta en [mascotCorner] y con
+  /// [roundCover] la portada va en disco (estado con audio).
   Future<File> buildFile(Song song, StoryStyle style,
-      {List<String> lyricLines = const [], WidgetMascot? mascot}) async {
+      {List<String> lyricLines = const [],
+      WidgetMascot? mascot,
+      MascotCorner mascotCorner = MascotCorner.bottomRight,
+      bool roundCover = false}) async {
     final images = await Future.wait([loadCover(song), _loadEmblem(style)]);
     final cover = images[0];
     final emblem = images[1];
     try {
       final bytes = await renderPng(StoryCard(
-          song: song, style: style, cover: cover, emblem: emblem, lyricLines: lyricLines, mascot: mascot));
+          song: song,
+          style: style,
+          cover: cover,
+          emblem: emblem,
+          lyricLines: lyricLines,
+          mascot: mascot,
+          mascotCorner: mascotCorner,
+          roundCover: roundCover));
       final file = File('${_dir.path}/${fileNameFor(song)}');
       return await file.writeAsBytes(bytes, flush: true);
     } finally {

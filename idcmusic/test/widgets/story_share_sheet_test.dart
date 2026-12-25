@@ -9,6 +9,7 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/story_options.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/widget_bridge.dart';
 import 'package:church_of_christ/service/story_preview_player.dart';
@@ -71,7 +72,9 @@ class _FakeVideoService extends StoryVideoService {
       {List<String> lyricLines = const [],
       bool withAudio = true,
       Duration start = Duration.zero,
-      WidgetMascot? mascot}) async {
+      WidgetMascot? mascot,
+      MascotCorner mascotCorner = MascotCorner.bottomRight,
+      CoverMotion coverMotion = CoverMotion.zoom}) async {
     calls.add((song, style, withAudio));
     starts.add(start);
     mascots.add(mascot);
@@ -490,12 +493,12 @@ void main() {
       expect(tester.widget<StoryCard>(find.byType(StoryCard)).mascot, WidgetMascot.choir);
     });
 
-    testWidgets('TC-009 con «Sin mascota» no hay interruptor', (tester) async {
+    testWidgets('con «Sin mascota» en el widget el interruptor aparece apagado', (tester) async {
       final model = await widgets(tester, 'none');
       await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model, previewPlayer: _FakePreview.new);
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
-      expect(tile(), findsNothing);
+      expect(tester.widget<SwitchListTile>(tile()).value, isFalse);
       expect(find.byType(MascotPreview), findsNothing);
     });
 
@@ -524,6 +527,7 @@ void main() {
       await open(tester, _FakeService(), emptyCache(), video: video, videoSupported: true, widgets: model, previewPlayer: _FakePreview.new);
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
+      await tester.ensureVisible(tile());
       await tester.tap(tile());
       await tester.pump();
       expect(find.byType(MascotPreview), findsNothing);

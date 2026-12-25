@@ -97,6 +97,7 @@ class MainActivity : AudioServiceActivity() {
                 coverRadius = call.argument<Number>("coverRadius")?.toInt() ?: 0,
                 mascot = call.argument<String>("mascot") ?: "none",
                 mascotRect = call.argument<List<Number>>("mascotRect")?.map { it.toInt() }?.toIntArray(),
+                coverMotion = call.argument<String>("coverMotion") ?: "zoom",
             )
             thread(name = "story-video") {
                 try {
