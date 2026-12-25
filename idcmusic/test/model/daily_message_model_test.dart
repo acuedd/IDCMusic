@@ -1,6 +1,7 @@
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/utils/daily_messages.dart';
+import 'package:church_of_christ/utils/devotionals.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -76,6 +77,48 @@ void main() {
       expect(catalog, contains(a));
       expect(a, b);
       expect(songFor(m, const [], DateTime(2027, 5, 1)), isNull);
+    });
+  });
+
+  group('songFor con devocional', () {
+    final curated = [
+      Song(songid: 10, title: 'Paz en la tormenta'),
+      Song(songid: 20, title: 'Santo'),
+      Song(songid: 30, title: 'El buen pastor'),
+    ];
+    const m = DailyMessage('x', 'y', ['zzz']);
+
+    // TC-005
+    test('el primer id curado presente gana sobre las palabras clave, cualquier día', () {
+      const d = Devotional(reflection: 'r', songIds: [99, 20, 10]);
+      const withKeyword = DailyMessage('x', 'y', ['pastor']);
+      for (var i = 0; i < 30; i++) {
+        expect(songFor(withKeyword, curated, DateTime(2027, 5, 1 + i), devotional: d)?.songid, 20);
+      }
+    });
+
+    // TC-006
+    test('con ids ausentes del catálogo usa las palabras clave del devocional', () {
+      const d = Devotional(reflection: 'r', songIds: [99], keywords: ['pastor']);
+      for (var i = 0; i < 30; i++) {
+        expect(songFor(m, curated, DateTime(2027, 5, 1 + i), devotional: d)?.songid, 30);
+      }
+    });
+
+    // TC-006
+    test('sin ids ni coincidencias devuelve el mismo canto durante el día', () {
+      const d = Devotional(reflection: 'r', songIds: [99], keywords: ['nada']);
+      final a = songFor(m, curated, DateTime(2027, 5, 1, 8), devotional: d);
+      expect(curated, contains(a));
+      expect(songFor(m, curated, DateTime(2027, 5, 1, 20), devotional: d), a);
+    });
+
+    test('sin devocional explícito usa el del versículo', () {
+      const psalm = DailyMessage('x', 'Salmos 23:1', ['zzz']);
+      final songs = [Song(songid: 1, title: 'Santo'), Song(songid: 2, title: 'Bajo su cuidado')];
+      for (var i = 0; i < 30; i++) {
+        expect(songFor(psalm, songs, DateTime(2027, 5, 1 + i))?.songid, 2);
+      }
     });
   });
 
