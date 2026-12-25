@@ -286,7 +286,11 @@ class _Hero extends StatelessWidget {
             child: ExcludeSemantics(
               child: Hero(
                 tag: 'now-playing-cover',
-                child: Utils.image(song.pic, fit: BoxFit.cover, width: double.infinity, height: double.infinity),
+                child: Utils.image(song.pic,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: double.infinity,
+                    cacheWidth: Utils.coverCachePx(context, MediaQuery.sizeOf(context).width)),
               ),
             ),
           ),
