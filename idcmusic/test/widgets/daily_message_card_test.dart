@@ -20,13 +20,17 @@ void main() {
   final day = DateTime(2027, 6, 15);
   final songs = [Song(songid: 7, title: 'Canción del día', author: 'Coro')];
 
-  Future<DailyMessageModel> pump(WidgetTester tester, {required bool enabled, DateTime? on}) async {
+  Future<DailyMessageModel> pump(WidgetTester tester, {required bool enabled, DateTime? on, double textScale = 1}) async {
     SharedPreferences.setMockInitialValues({kDailyMessageEnabled: enabled});
     final model = DailyMessageModel(songs: () => songs);
     await tester.runAsync(model.load);
     await tester.pumpWidget(ChangeNotifierProvider<DailyMessageModel>.value(
       value: model,
-      child: MaterialApp(home: Scaffold(body: ListView(children: [DailyMessageCard(day: on ?? day)]))),
+      child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
+        home: Scaffold(body: ListView(children: [DailyMessageCard(day: on ?? day)])),
+      ),
     ));
     await tester.pump();
     return model;
@@ -90,4 +94,21 @@ void main() {
     await pump(tester, enabled: true, on: _dayWhere(devotional: false));
     expect(find.text('Leer devocional ›'), findsNothing);
   });
+
+  for (final (width, scale) in [(320.0, 1.0), (360.0, 1.3), (320.0, 2.0)]) {
+    testWidgets('a ${width.round()}dp ×$scale la cabecera cabe y el marcador guarda', (tester) async {
+      tester.view.physicalSize = Size(width, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final model = await pump(tester, enabled: true, textScale: scale);
+      expect(tester.takeException(), isNull);
+
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Guardar mensaje'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      expect(model.isSaved(messageFor(day), day), isTrue);
+    });
+  }
 }

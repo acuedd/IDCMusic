@@ -45,13 +45,27 @@ class DailyMessageCard extends StatelessWidget {
             children: [
               Icon(Icons.wb_twilight_outlined, size: 16, color: accent),
               const SizedBox(width: 6),
-              Text('MENSAJE DE HOY',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: muted)),
-              const Spacer(),
-              TextButton(
-                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: muted),
-                onPressed: () => SavedMessagesPage.open(context),
-                child: const Text('Mis devocionales', style: TextStyle(fontSize: 12)),
+              // Título y enlace encogen: con letra grande o pantalla angosta la
+              // fila no debe desbordar y dejar el marcador sin toque.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('MENSAJE DE HOY',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: muted)),
+                ),
+              ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: muted),
+                    onPressed: () => SavedMessagesPage.open(context),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Mis devocionales', style: TextStyle(fontSize: 12)),
+                    ),
+                  ),
+                ),
               ),
               IconButton(
                 tooltip: saved ? 'Quitar de guardados' : 'Guardar mensaje',
