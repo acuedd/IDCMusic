@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/foundation.dart';
@@ -120,18 +121,35 @@ class StoryShareService {
 
   /// Renderiza la tarjeta de [song] y la guarda como `estado_<id>.png` en el
   /// directorio temporal. Sin portada (error o tope) se dibuja igual.
-  Future<File> buildFile(Song song, StoryStyle style, {List<String> lyricLines = const []}) async {
+  /// Con [mascot] la tarjeta lleva la mascota quieta (estado con audio).
+  Future<File> buildFile(Song song, StoryStyle style,
+      {List<String> lyricLines = const [], WidgetMascot? mascot}) async {
     final images = await Future.wait([loadCover(song), _loadEmblem(style)]);
     final cover = images[0];
     final emblem = images[1];
     try {
-      final bytes = await renderPng(
-          StoryCard(song: song, style: style, cover: cover, emblem: emblem, lyricLines: lyricLines));
+      final bytes = await renderPng(StoryCard(
+          song: song, style: style, cover: cover, emblem: emblem, lyricLines: lyricLines, mascot: mascot));
       final file = File('${_dir.path}/${fileNameFor(song)}');
       return await file.writeAsBytes(bytes, flush: true);
     } finally {
       cover?.dispose();
       emblem?.dispose();
+    }
+  }
+
+  /// Guarda la portada decodificada de [song] como `portada_<id>.png` en el
+  /// directorio temporal para que el vídeo la anime; `null` si no hay.
+  Future<File?> buildCoverFile(Song song) async {
+    final cover = await loadCover(song);
+    if (cover == null) return null;
+    try {
+      final data = await cover.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) return null;
+      final name = fileNameFor(song).replaceFirst('estado_', 'portada_');
+      return await File('${_dir.path}/$name').writeAsBytes(data.buffer.asUint8List(), flush: true);
+    } finally {
+      cover.dispose();
     }
   }
 

@@ -61,9 +61,18 @@ class MainActivity : AudioServiceActivity() {
                 result.error("encode_failed", "faltan argumentos", null)
                 return@setMethodCallHandler
             }
+            // Claves de la animación: opcionales; sin ellas el vídeo es la foto fija.
+            val animation = StoryAnimation(
+                context = applicationContext,
+                cover = call.argument<String>("cover"),
+                coverRect = call.argument<List<Number>>("coverRect")?.map { it.toInt() }?.toIntArray(),
+                coverRadius = call.argument<Number>("coverRadius")?.toInt() ?: 0,
+                mascot = call.argument<String>("mascot") ?: "none",
+                mascotRect = call.argument<List<Number>>("mascotRect")?.map { it.toInt() }?.toIntArray(),
+            )
             thread(name = "story-video") {
                 try {
-                    val path = StoryVideoEncoder.encode(png, audio, startMs, durationMs, out)
+                    val path = StoryVideoEncoder.encode(png, audio, startMs, durationMs, out, animation)
                     runOnUiThread { result.success(path) }
                 } catch (e: Exception) {
                     runOnUiThread { result.error("encode_failed", e.message ?: e.javaClass.simpleName, null) }

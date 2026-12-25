@@ -9,12 +9,15 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/widget_settings_model.dart';
+import 'package:church_of_christ/service/widget_bridge.dart';
 import 'package:church_of_christ/service/story_preview_player.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
+import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -46,6 +49,7 @@ class _FakeVideoService extends StoryVideoService {
   final Completer<void>? gate;
   final calls = <(Song, StoryStyle, bool)>[];
   final starts = <Duration>[];
+  final mascots = <WidgetMascot?>[];
 
   @override
   bool get isSupported => true;
@@ -55,9 +59,13 @@ class _FakeVideoService extends StoryVideoService {
 
   @override
   Future<void> share(Song song, StoryStyle style,
-      {List<String> lyricLines = const [], bool withAudio = true, Duration start = Duration.zero}) async {
+      {List<String> lyricLines = const [],
+      bool withAudio = true,
+      Duration start = Duration.zero,
+      WidgetMascot? mascot}) async {
     calls.add((song, style, withAudio));
     starts.add(start);
+    mascots.add(mascot);
     if (gate != null) await gate!.future;
     if (fail) throw const StoryVideoUnavailable('sin códec');
   }
@@ -102,11 +110,12 @@ void main() {
       bool? videoSupported,
       Song? which,
       Duration? startAt,
-      StoryPreviewPlayer Function()? previewPlayer}) async {
+      StoryPreviewPlayer Function()? previewPlayer,
+      WidgetSettingsModel? widgets}) async {
     tester.view.physicalSize = const Size(411, 891);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
+    final app = MaterialApp(
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
@@ -121,7 +130,10 @@ void main() {
           ),
         ),
       ),
-    ));
+    );
+    await tester.pumpWidget(widgets == null
+        ? app
+        : ChangeNotifierProvider<WidgetSettingsModel>.value(value: widgets, child: app));
     // La letra pasa por disco: la hoja se abre con tiempo real para que llegue.
     await tester.runAsync(() async {
       await tester.tap(find.text('abrir'));
@@ -328,6 +340,96 @@ void main() {
       await tester.pump(const Duration(seconds: 21));
       expect(preview.stops, 1);
       expect(find.byTooltip('Escuchar fragmento'), findsOneWidget);
+    });
+  });
+
+  group('con la mascota', () {
+    /// Modelo del widget con [key] guardada, como lo deja Ajustes.
+    Future<WidgetSettingsModel> widgets(WidgetTester tester, String key, {Map<String, Object> extra = const {}}) async {
+      SharedPreferences.setMockInitialValues({'widget_mascot': key, ...extra});
+      StorageManager.sharedPreferences = await SharedPreferences.getInstance();
+      final model = WidgetSettingsModel(bridge: NoopWidgetBridge());
+      await tester.runAsync(model.load);
+      return model;
+    }
+
+    Finder tile() => find.widgetWithText(SwitchListTile, 'Con la mascota');
+
+    testWidgets('TC-009 con el audio y el coro aparece «Con la mascota» activo y la vista previa la dibuja',
+        (tester) async {
+      final model = await widgets(tester, 'choir');
+      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model);
+      expect(tile(), findsNothing);
+      expect(find.byType(MascotPreview), findsNothing);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      expect(tile(), findsOneWidget);
+      expect(tester.widget<SwitchListTile>(tile()).value, isTrue);
+      expect(find.descendant(of: tile(), matching: find.text('Coro a capela')), findsOneWidget);
+      expect(find.byType(MascotPreview), findsOneWidget);
+      expect(tester.widget<StoryCard>(find.byType(StoryCard)).mascot, WidgetMascot.choir);
+    });
+
+    testWidgets('TC-009 con «Sin mascota» no hay interruptor', (tester) async {
+      final model = await widgets(tester, 'none');
+      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      expect(tile(), findsNothing);
+      expect(find.byType(MascotPreview), findsNothing);
+    });
+
+    testWidgets('sin WidgetSettingsModel en el árbol no hay interruptor', (tester) async {
+      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      expect(tile(), findsNothing);
+    });
+
+    testWidgets('TC-010 activo: el servicio recibe la mascota', (tester) async {
+      final model = await widgets(tester, 'choir');
+      final video = _FakeVideoService();
+      await open(tester, _FakeService(), emptyCache(), video: video, videoSupported: true, widgets: model);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      await tester.tap(find.text('Compartir estado'));
+      await tester.pumpAndSettle();
+      expect(video.mascots, [WidgetMascot.choir]);
+    });
+
+    testWidgets('TC-010 apagado: el servicio recibe null, sin mascota en la vista previa y se recuerda',
+        (tester) async {
+      final model = await widgets(tester, 'choir');
+      final video = _FakeVideoService();
+      await open(tester, _FakeService(), emptyCache(), video: video, videoSupported: true, widgets: model);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      await tester.tap(tile());
+      await tester.pump();
+      expect(find.byType(MascotPreview), findsNothing);
+      await tester.tap(find.text('Compartir estado'));
+      await tester.pumpAndSettle();
+      expect(video.mascots, [null]);
+      expect(StorageManager.sharedPreferences.getBool(kStoryWithMascot), isFalse);
+    });
+
+    testWidgets('TC-011 con story_with_mascot: false guardado el interruptor abre apagado', (tester) async {
+      final model = await widgets(tester, 'choir', extra: {'story_with_mascot': false});
+      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      expect(tester.widget<SwitchListTile>(tile()).value, isFalse);
+    });
+
+    testWidgets('en modo imagen la mascota nunca va', (tester) async {
+      final model = await widgets(tester, 'choir');
+      final images = _FakeService();
+      await open(tester, images, emptyCache(), video: _FakeVideoService(), videoSupported: true, widgets: model);
+      expect(find.byType(MascotPreview), findsNothing);
+      expect(tester.widget<StoryCard>(find.byType(StoryCard)).mascot, isNull);
+      await tester.tap(find.text('Compartir estado'));
+      await tester.pumpAndSettle();
+      expect(images.calls.length, 1);
     });
   });
 }

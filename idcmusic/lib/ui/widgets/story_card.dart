@@ -1,9 +1,11 @@
 import 'dart:ui' as ui;
 
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/splash_scene.dart';
+import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
@@ -33,10 +35,51 @@ class StoryCard extends StatelessWidget {
     this.cover,
     this.emblem,
     this.lyricLines = const [],
+    this.mascot,
   });
 
   static const Size size = Size(1080, 1920);
   static const maxLyricLines = 4;
+
+  /// Lado de la mascota en px de tarjeta.
+  static const mascotSide = 260.0;
+
+  /// Lo que la mascota se mete dentro de la portada (dark y light).
+  static const _mascotOverlap = 40.0;
+
+  // Geometría fija de cada estilo: todo lo que va encima de la portada tiene
+  // alto constante (el chip del estilo claro incluido), así el rect no
+  // depende de la fuente. El vídeo animado la usa para redibujar la portada.
+  static const _pad = EdgeInsets.fromLTRB(88, 96, 88, 88);
+  static const _headerHeight = 80.0;
+  static const _chipHeight = 70.0;
+
+  /// Rect de la portada en px de tarjeta (1080×1920) para [style].
+  static Rect coverRectFor(StoryStyle style) => switch (style) {
+        StoryStyle.dark => Rect.fromLTWH((size.width - 800) / 2, _pad.top + _headerHeight + 72, 800, 800),
+        StoryStyle.light =>
+          Rect.fromLTWH((size.width - 760) / 2, _pad.top + _headerHeight + 56 + _chipHeight + 48, 760, 760),
+        StoryStyle.lyrics => Rect.fromLTWH(_pad.left, _pad.top + _headerHeight + 80, 240, 240),
+      };
+
+  /// Radio de las esquinas de la portada para [style].
+  static double coverRadiusFor(StoryStyle style) => switch (style) {
+        StoryStyle.dark => 48,
+        StoryStyle.light => 40,
+        StoryStyle.lyrics => 28,
+      };
+
+  /// Rect de la mascota: esquina inferior derecha de la portada (dark y
+  /// light) o de la tarjeta sobre el enlace (lyrics).
+  static Rect mascotRectFor(StoryStyle style) {
+    if (style == StoryStyle.lyrics) {
+      return Rect.fromLTWH(size.width - _pad.right - mascotSide, size.height - _pad.bottom - mascotSide - 120,
+          mascotSide, mascotSide);
+    }
+    final cover = coverRectFor(style);
+    return Rect.fromLTWH(cover.right - mascotSide + _mascotOverlap, cover.bottom - mascotSide + _mascotOverlap,
+        mascotSide, mascotSide);
+  }
 
   final Song song;
   final StoryStyle style;
@@ -45,6 +88,11 @@ class StoryCard extends StatelessWidget {
   /// Emblema ya decodificado; si falta se usa el asset (vista previa).
   final ui.Image? emblem;
   final List<String> lyricLines;
+
+  /// Mascota del widget, quieta en su primer fotograma; `null` o
+  /// [WidgetMascot.none] no dibujan nada. `random` llega ya resuelta (si no,
+  /// se dibuja la voz).
+  final WidgetMascot? mascot;
 
   bool get _light => style == StoryStyle.light;
   Color get _text => _light ? AppPalette.textLight : AppPalette.text;
@@ -94,9 +142,15 @@ class StoryCard extends StatelessWidget {
                   ),
                 ),
               ),
-            Positioned.fill(
-              child: Padding(padding: const EdgeInsets.fromLTRB(88, 96, 88, 88), child: body),
-            ),
+            Positioned.fill(child: Padding(padding: _pad, child: body)),
+            if (mascot != null && mascot != WidgetMascot.none)
+              Positioned.fromRect(
+                rect: mascotRectFor(style),
+                child: FittedBox(
+                  child: MascotPreview(
+                      mascot: mascot == WidgetMascot.random ? WidgetMascot.voice : mascot!, animate: false),
+                ),
+              ),
           ]),
         ),
       ),
@@ -106,7 +160,7 @@ class StoryCard extends StatelessWidget {
   Widget _dark() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _header('AHORA ESCUCHANDO'),
         const SizedBox(height: 72),
-        Center(child: _cover(800, 48)),
+        Center(child: _cover(800, coverRadiusFor(StoryStyle.dark))),
         const SizedBox(height: 72),
         _title(80),
         const SizedBox(height: 16),
@@ -123,7 +177,9 @@ class StoryCard extends StatelessWidget {
         _header(null),
         const SizedBox(height: 56),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 14),
+          height: _chipHeight,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 36),
           decoration: BoxDecoration(
             color: AppPalette.accentLight.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(40),
@@ -132,7 +188,7 @@ class StoryCard extends StatelessWidget {
               style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: AppPalette.accentLight)),
         ),
         const SizedBox(height: 48),
-        _cover(760, 40),
+        _cover(760, coverRadiusFor(StoryStyle.light)),
         const SizedBox(height: 56),
         _title(76, center: true),
         const SizedBox(height: 14),
@@ -171,7 +227,7 @@ class StoryCard extends StatelessWidget {
         _header('LETRA DEL CANTO'),
         const SizedBox(height: 80),
         Row(children: [
-          _cover(240, 28),
+          _cover(240, coverRadiusFor(StoryStyle.lyrics)),
           const SizedBox(width: 40),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -207,7 +263,9 @@ class StoryCard extends StatelessWidget {
     final mark = emblem != null
         ? RawImage(image: emblem, width: 80, height: 80, fit: BoxFit.contain)
         : Image.asset(asset, width: 80, height: 80, fit: BoxFit.contain);
-    return Row(mainAxisAlignment: label == null ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
+    return SizedBox(
+      height: _headerHeight,
+      child: Row(mainAxisAlignment: label == null ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
       mark,
       const SizedBox(width: 20),
       Text(Url.appName, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: _text)),
@@ -221,7 +279,8 @@ class StoryCard extends StatelessWidget {
               style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: 4, color: _muted)),
         ),
       ],
-    ]);
+    ]),
+    );
   }
 
   Widget _cover(double side, double radius) {

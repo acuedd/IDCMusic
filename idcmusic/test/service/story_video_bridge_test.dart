@@ -8,7 +8,7 @@ void main() {
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-  test('TC-007 encode manda las cinco claves y devuelve la respuesta del canal', () async {
+  test('TC-007 encode manda las claves (animación por defecto apagada) y devuelve la respuesta del canal', () async {
     MethodCall? got;
     messenger.setMockMethodCallHandler(channel, (call) async {
       got = call;
@@ -24,6 +24,43 @@ void main() {
       'startMs': 0,
       'durationMs': 20000,
       'out': '/tmp/estado_7.mp4',
+      'cover': null,
+      'coverRect': null,
+      'coverRadius': 0,
+      'mascot': 'none',
+      'mascotRect': null,
+    });
+  });
+
+  test('TC-006 encode añade portada, rects y mascota a las cinco claves', () async {
+    MethodCall? got;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      got = call;
+      return '/tmp/estado_7.mp4';
+    });
+    await const MethodChannelStoryVideoBridge().encode(
+      png: '/tmp/e.png',
+      audio: '/tmp/a',
+      startMs: 5000,
+      durationMs: 20000,
+      out: '/tmp/estado_7.mp4',
+      cover: '/tmp/portada_7.png',
+      coverRect: [140, 248, 800, 800],
+      coverRadius: 48,
+      mascot: 'choir',
+      mascotRect: [720, 828, 260, 260],
+    );
+    expect(got!.arguments, {
+      'png': '/tmp/e.png',
+      'audio': '/tmp/a',
+      'startMs': 5000,
+      'durationMs': 20000,
+      'out': '/tmp/estado_7.mp4',
+      'cover': '/tmp/portada_7.png',
+      'coverRect': [140, 248, 800, 800],
+      'coverRadius': 48,
+      'mascot': 'choir',
+      'mascotRect': [720, 828, 260, 260],
     });
   });
 

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_bridge.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
@@ -22,8 +23,9 @@ class StoryVideoUnavailable implements Exception {
   String toString() => 'StoryVideoUnavailable: $reason';
 }
 
-/// Estado con audio: la tarjeta de [StoryShareService] como fotograma fijo y
-/// los primeros [clip] del canto, codificados en MP4 por el nativo.
+/// Estado con audio: la tarjeta de [StoryShareService] como fotograma base y
+/// un fragmento de [clip] del canto, codificados en MP4 por el nativo, con la
+/// portada acercándose y, si se pide, la mascota del widget cantando.
 ///
 /// Nunca toca el motor de audio ni la cola: lee la descarga local o baja el
 /// archivo por su propia caché.
@@ -72,13 +74,20 @@ class StoryVideoService {
   /// codificador falla.
   ///
   /// [start] es el punto del canto donde empieza el fragmento de [clip];
-  /// por defecto el inicio.
+  /// por defecto el inicio. [mascot] (la del widget, o `null` para no
+  /// incluirla) se dibuja en la tarjeta y la anima el codificador.
   Future<void> share(Song song, StoryStyle style,
-      {List<String> lyricLines = const [], bool withAudio = true, Duration start = Duration.zero}) async {
+      {List<String> lyricLines = const [],
+      bool withAudio = true,
+      Duration start = Duration.zero,
+      WidgetMascot? mascot}) async {
     if (!withAudio) return _images.share(song, style, lyricLines: lyricLines);
     if (!_bridge.isSupported) throw const StoryVideoUnavailable('sin soporte');
     final audio = await _audioFor(song);
-    final png = await _images.buildFile(song, style, lyricLines: lyricLines);
+    final m = mascot == null ? WidgetMascot.none : resolveMascot(mascot, song);
+    final png = await _images.buildFile(song, style,
+        lyricLines: lyricLines, mascot: m == WidgetMascot.none ? null : m);
+    final cover = await _images.buildCoverFile(song);
     final String out;
     try {
       out = await _bridge
@@ -88,6 +97,11 @@ class StoryVideoService {
             startMs: math.max(0, start.inMilliseconds),
             durationMs: clip.inMilliseconds,
             out: '${_dir.path}/${fileNameFor(song)}',
+            cover: cover?.path,
+            coverRect: _ints(StoryCard.coverRectFor(style)),
+            coverRadius: StoryCard.coverRadiusFor(style).round(),
+            mascot: m.key,
+            mascotRect: _ints(StoryCard.mascotRectFor(style)),
           )
           .timeout(encodeTimeout);
     } on MissingPluginException {
@@ -103,6 +117,17 @@ class StoryVideoService {
       files: [XFile(out, mimeType: 'video/mp4')],
     ));
   }
+
+  /// `random` se fija por el título (la misma en cada intento del mismo
+  /// canto); las demás pasan igual.
+  static WidgetMascot resolveMascot(WidgetMascot mascot, Song song) {
+    if (mascot != WidgetMascot.random) return mascot;
+    const pool = [WidgetMascot.voice, WidgetMascot.emblem, WidgetMascot.choir];
+    final seed = (song.title ?? '').codeUnits.fold<int>(0, (a, c) => a + c);
+    return pool[seed % pool.length];
+  }
+
+  static List<int> _ints(Rect r) => [r.left.round(), r.top.round(), r.width.round(), r.height.round()];
 
   /// Fuente para preescuchar sin descargar: la descarga local si existe o, si
   /// no, la URL del canto; `null` cuando no hay ninguna.

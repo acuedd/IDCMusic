@@ -2,6 +2,7 @@ package gt.com.acuedd.idcmusic
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Rect
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -15,9 +16,11 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Crea el MP4 del estado con audio: la tarjeta PNG como fotograma fijo (H.264
+ * Crea el MP4 del estado con audio: la tarjeta PNG como fotograma (H.264
  * 1080×1920, 10 fps) y un tramo del canto recodificado a AAC, solo con
- * MediaExtractor, MediaCodec y MediaMuxer del sistema.
+ * MediaExtractor, MediaCodec y MediaMuxer del sistema. Con [StoryAnimation]
+ * la portada se acerca y la mascota canta; solo esa zona se reconvierte a YUV
+ * en cada fotograma ([StoryFrameComposer]).
  *
  * Cada pista se codifica completa en memoria (20 s caben de sobra) y después
  * se mezclan por tiempo en el muxer; así el muxer no arranca hasta conocer el
@@ -37,25 +40,35 @@ object StoryVideoEncoder {
 
     private class Track(val format: MediaFormat, val samples: List<Sample>, val durationUs: Long)
 
-    fun encode(png: String, audio: String, startMs: Long, durationMs: Long, out: String): String {
+    fun encode(
+        png: String,
+        audio: String,
+        startMs: Long,
+        durationMs: Long,
+        out: String,
+        animation: StoryAnimation? = null,
+    ): String {
         require(durationMs > 0) { "duración inválida" }
         val target = File(out)
         target.delete()
         val source = BitmapFactory.decodeFile(png) ?: throw IllegalArgumentException("no se pudo leer la tarjeta")
         val bitmap = if (source.width == WIDTH && source.height == HEIGHT) source
         else Bitmap.createScaledBitmap(source, WIDTH, HEIGHT, true)
+        var composer: StoryFrameComposer? = null
         try {
             val deadline = SystemClock.elapsedRealtime() + DEADLINE_MS
             val audioTrack = transcodeAudio(audio, startMs * 1000, durationMs * 1000, deadline)
             // El vídeo dura lo que el audio: si el canto es más corto, no se rellena con silencio.
             val frames = max(1, ((audioTrack.durationUs + FRAME_US - 1) / FRAME_US).toInt())
-            val videoTrack = encodeVideo(bitmap, frames, deadline)
+            composer = StoryFrameComposer.create(bitmap, animation)
+            val videoTrack = encodeVideo(bitmap, frames, deadline, composer)
             mux(out, videoTrack, audioTrack)
             return out
         } catch (e: Exception) {
             target.delete()
             throw e
         } finally {
+            composer?.release()
             if (bitmap !== source) bitmap.recycle()
             source.recycle()
         }
@@ -206,7 +219,7 @@ object StoryVideoEncoder {
 
     // ---------------------------------------------------------------- vídeo
 
-    private fun encodeVideo(bitmap: Bitmap, frames: Int, deadline: Long): Track {
+    private fun encodeVideo(bitmap: Bitmap, frames: Int, deadline: Long, composer: StoryFrameComposer?): Track {
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, WIDTH, HEIGHT).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
             setInteger(MediaFormat.KEY_BIT_RATE, VIDEO_BITRATE)
@@ -219,7 +232,8 @@ object StoryVideoEncoder {
             codec.start()
             val yuv = toI420(bitmap)
             // Tras llenar el primer fotograma se copian los planos tal cual quedaron
-            // (con sus saltos de fila y de píxel) para repetirlos de un golpe.
+            // (con sus saltos de fila y de píxel) para repetirlos de un golpe; con
+            // animación, encima se reescribe solo la zona que cambia.
             var snapshots: List<PlaneSnapshot>? = null
             val samples = ArrayList<Sample>()
             var outFormat: MediaFormat? = null
@@ -240,7 +254,10 @@ object StoryVideoEncoder {
                             val capacity = codec.getInputBuffer(ix)!!.capacity()
                             val image = codec.getInputImage(ix)
                                 ?: throw IllegalStateException("el codificador no acepta imágenes YUV")
-                            snapshots = fillFrame(image, yuv, snapshots)
+                            if (composer != null) {
+                                toI420Region(composer.draw(queued, frames), composer.dirty, yuv)
+                            }
+                            snapshots = fillFrame(image, yuv, snapshots, composer?.dirty)
                             codec.queueInputBuffer(ix, 0, capacity, pts, 0)
                             queued++
                         }
@@ -284,7 +301,36 @@ object StoryVideoEncoder {
         return Yuv(y, u, v)
     }
 
-    private fun fillFrame(image: Image, yuv: Yuv, previous: List<PlaneSnapshot>?): List<PlaneSnapshot> {
+    /**
+     * Reescribe en [yuv] la zona [dirty] (alineada a pares) con [pixels], que
+     * trae solo esa zona, fila a fila.
+     */
+    private fun toI420Region(pixels: IntArray, dirty: Rect, yuv: Yuv) {
+        val w = dirty.width()
+        val cw = WIDTH / 2
+        for (r in 0 until dirty.height()) {
+            val row = dirty.top + r
+            for (c in 0 until w) {
+                val col = dirty.left + c
+                val p = pixels[r * w + c]
+                val red = (p shr 16) and 0xff
+                val g = (p shr 8) and 0xff
+                val b = p and 0xff
+                yuv.y[row * WIDTH + col] = (((66 * red + 129 * g + 25 * b + 128) shr 8) + 16).toByte()
+                if (row % 2 == 0 && col % 2 == 0) {
+                    val i = (row / 2) * cw + col / 2
+                    yuv.u[i] = (((-38 * red - 74 * g + 112 * b + 128) shr 8) + 128).toByte()
+                    yuv.v[i] = (((112 * red - 94 * g - 18 * b + 128) shr 8) + 128).toByte()
+                }
+            }
+        }
+    }
+
+    /**
+     * Llena [image] con [yuv]. Si los planos coinciden con [previous] se
+     * copian de un golpe y, con [dirty], se reescribe encima solo esa zona.
+     */
+    private fun fillFrame(image: Image, yuv: Yuv, previous: List<PlaneSnapshot>?, dirty: Rect?): List<PlaneSnapshot> {
         val planes = image.planes
         val reusable = previous != null && planes.size == 3 && planes.indices.all {
             val p = planes[it]
@@ -296,6 +342,13 @@ object StoryVideoEncoder {
                 val buf = p.buffer
                 buf.rewind()
                 buf.put(previous[i].bytes)
+            }
+            if (dirty != null) {
+                fillRegion(planes[0], yuv.y, WIDTH, dirty.left, dirty.top, dirty.right, dirty.bottom)
+                val l = dirty.left / 2
+                val t = dirty.top / 2
+                fillRegion(planes[1], yuv.u, WIDTH / 2, l, t, dirty.right / 2, dirty.bottom / 2)
+                fillRegion(planes[2], yuv.v, WIDTH / 2, l, t, dirty.right / 2, dirty.bottom / 2)
             }
             return previous
         }
@@ -323,6 +376,22 @@ object StoryVideoEncoder {
                 buf.put(src, row * w, w)
             } else {
                 for (col in 0 until w) buf.put(base + col * pixelStride, src[row * w + col])
+            }
+        }
+    }
+
+    /** Como [fillPlane], solo las columnas [left, right) de las filas [top, bottom). */
+    private fun fillRegion(plane: Image.Plane, src: ByteArray, w: Int, left: Int, top: Int, right: Int, bottom: Int) {
+        val buf: ByteBuffer = plane.buffer
+        val rowStride = plane.rowStride
+        val pixelStride = plane.pixelStride
+        for (row in top until bottom) {
+            val base = row * rowStride
+            if (pixelStride == 1) {
+                buf.position(base + left)
+                buf.put(src, row * w + left, right - left)
+            } else {
+                for (col in left until right) buf.put(base + col * pixelStride, src[row * w + col])
             }
         }
     }

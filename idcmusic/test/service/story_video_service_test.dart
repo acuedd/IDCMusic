@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_bridge.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
@@ -10,14 +11,25 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// Servicio de imagen sin render: escribe un PNG vacío en [dir].
+/// Servicio de imagen sin render: escribe un PNG vacío en [dir] y, si el
+/// canto tiene `pic`, una portada vacía.
 class _FakeImages extends StoryShareService {
   _FakeImages(this.dir);
   final Directory dir;
+  final mascots = <WidgetMascot?>[];
 
   @override
-  Future<File> buildFile(Song song, StoryStyle style, {List<String> lyricLines = const []}) async =>
-      File('${dir.path}/${StoryShareService.fileNameFor(song)}')..writeAsBytesSync([1]);
+  Future<File> buildFile(Song song, StoryStyle style,
+      {List<String> lyricLines = const [], WidgetMascot? mascot}) async {
+    mascots.add(mascot);
+    return File('${dir.path}/${StoryShareService.fileNameFor(song)}')..writeAsBytesSync([1]);
+  }
+
+  @override
+  Future<File?> buildCoverFile(Song song) async {
+    if (song.pic == null) return null;
+    return File('${dir.path}/portada_${song.songid}.png')..writeAsBytesSync([2]);
+  }
 }
 
 /// Puente que anota los argumentos y devuelve `out`, o lanza [error].
@@ -25,14 +37,32 @@ class _FakeBridge implements StoryVideoBridge {
   _FakeBridge({this.error});
   final Object? error;
   final calls = <Map<String, Object>>[];
+  /// Argumentos de la animación de cada llamada.
+  final anims = <Map<String, Object?>>[];
 
   @override
   bool get isSupported => true;
 
   @override
   Future<String> encode(
-      {required String png, required String audio, required int startMs, required int durationMs, required String out}) async {
+      {required String png,
+      required String audio,
+      required int startMs,
+      required int durationMs,
+      required String out,
+      String? cover,
+      List<int>? coverRect,
+      int coverRadius = 0,
+      String mascot = 'none',
+      List<int>? mascotRect}) async {
     calls.add({'png': png, 'audio': audio, 'startMs': startMs, 'durationMs': durationMs, 'out': out});
+    anims.add({
+      'cover': cover,
+      'coverRect': coverRect,
+      'coverRadius': coverRadius,
+      'mascot': mascot,
+      'mascotRect': mascotRect,
+    });
     if (error != null) throw error!;
     return out;
   }
@@ -188,5 +218,62 @@ void main() {
       throwsA(isA<StoryVideoUnavailable>()),
     );
     expect(bridge.calls, isEmpty);
+  });
+
+  group('animación', () {
+    List<int> ints(Rect r) => [r.left.round(), r.top.round(), r.width.round(), r.height.round()];
+    final withPic = Song(
+        songid: 7, title: 'Sublime gracia', author: 'Coro', name_collection: 'Himnos', url: 'https://x/7.mp3', pic: 'https://x/p.jpg');
+
+    StoryVideoService service(_FakeImages images, _FakeBridge bridge) => StoryVideoService(
+          images: images,
+          bridge: bridge,
+          audioLoader: _FakeLoader().call,
+          tempDir: dir,
+          localAudio: (_) => local.path,
+          sharer: (_) async {},
+        );
+
+    test('TC-003 con portada y voz: portada aparte, rects de la tarjeta y mascota', () async {
+      final images = _FakeImages(dir);
+      final bridge = _FakeBridge();
+      await service(images, bridge).share(withPic, StoryStyle.dark, withAudio: true, mascot: WidgetMascot.voice);
+      final a = bridge.anims.single;
+      expect(a['cover'], endsWith('portada_7.png'));
+      expect(File(a['cover']! as String).existsSync(), isTrue);
+      expect(a['coverRect'], ints(StoryCard.coverRectFor(StoryStyle.dark)));
+      expect(a['coverRadius'], StoryCard.coverRadiusFor(StoryStyle.dark).round());
+      expect(a['mascot'], 'voice');
+      expect(a['mascotRect'], ints(StoryCard.mascotRectFor(StoryStyle.dark)));
+      expect(images.mascots.single, WidgetMascot.voice);
+    });
+
+    test('TC-004 sin portada y al azar: cover null y la misma mascota por título', () async {
+      final bridge = _FakeBridge();
+      final s = service(_FakeImages(dir), bridge);
+      await s.share(song, StoryStyle.light, mascot: WidgetMascot.random);
+      await s.share(song, StoryStyle.light, mascot: WidgetMascot.random);
+      expect(bridge.anims.first['cover'], isNull);
+      expect(bridge.anims.first['mascot'], isIn(['voice', 'emblem', 'choir']));
+      expect(bridge.anims.last['mascot'], bridge.anims.first['mascot']);
+      expect(StoryVideoService.resolveMascot(WidgetMascot.random, song).key, bridge.anims.first['mascot']);
+    });
+
+    test('TC-005 sin mascota el codificador recibe none y la tarjeta va sin ella', () async {
+      final images = _FakeImages(dir);
+      final bridge = _FakeBridge();
+      await service(images, bridge).share(withPic, StoryStyle.dark);
+      expect(bridge.anims.single['mascot'], 'none');
+      expect(images.mascots.single, isNull);
+      await service(images, bridge).share(withPic, StoryStyle.dark, mascot: WidgetMascot.none);
+      expect(bridge.anims.last['mascot'], 'none');
+      expect(images.mascots.last, isNull);
+    });
+
+    test('resolveMascot deja pasar las mascotas concretas', () {
+      for (final m in [WidgetMascot.voice, WidgetMascot.emblem, WidgetMascot.choir, WidgetMascot.none]) {
+        expect(StoryVideoService.resolveMascot(m, song), m);
+      }
+    });
   });
 }
