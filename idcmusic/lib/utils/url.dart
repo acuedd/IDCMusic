@@ -75,9 +75,13 @@ class Url {
                                 "\n\n" +
                                 "Si quieres formar parte del equipo y apoyar con tiempo, mantenimiento o nuevas ideas también pínchale a \"Contáctame\"";
 
-  static const String disclaimer = "Esta app es completamente gratuita y no lucramos con el contenido, los derechos de las canciones pertenecen a sus respectivos autores y asociados" +
-                " y esta app no pretende adueñarse de ninguno de esos derechos. \nNo almacenamos los archivos de audio de la música en nuestros servidores, la extraemos de lugares donde los creadores la han colocado como pública.\n"+
-                "Esta aplicación solamente hace una recopilación de canciones acapella que se encuentran públicas. \n\nSi alguna canción infringe en derechos de autor o no tiene los permisos para compartir, por favor repórtala en nuestro apartado de 'Platiquemos del app' para hacer las gestiones pertinentes y evitar procesos legales";
+  static const String disclaimer =
+      "Acaplayer es gratuita, sin anuncios y sin fines de lucro. Los cantos a capela, las portadas y las letras del catálogo "
+      "son grabaciones de los coros de la Iglesia de Cristo, publicadas por la propia Iglesia en acaplayer.info para que cualquiera "
+      "pueda escucharlas y descargarlas para uso personal. Los derechos de cada canto pertenecen a sus autores e intérpretes; "
+      "esta app no se adueña de ninguno.\n\n"
+      "Si crees que algún contenido no debería estar aquí o no cuenta con los permisos necesarios, escríbenos desde "
+      "«Platiquemos de la app» y lo retiraremos mientras lo revisamos.";
 }
 
 class Connection {
