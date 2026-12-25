@@ -10,6 +10,7 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
+import 'package:church_of_christ/ui/widgets/support_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -78,6 +79,7 @@ void main() {
     ));
     expect(find.text('APOYA ACAPLAYER'), findsOneWidget);
     expect(find.text('Invítame un café'), findsOneWidget);
+    expect(find.text(SupportCard.signature), findsOneWidget, reason: 'la firma va en la tarjeta del café');
     for (final MapEntry(key: slug, value: title) in topics.entries) {
       expect(find.descendant(of: find.byKey(ValueKey('settings-$slug')), matching: find.text(title)), findsOneWidget);
     }
