@@ -137,18 +137,15 @@ void main() {
       expect(cover.overlaps(mascot), isFalse);
     });
 
-    test('en cada esquina la mascota deja libres la portada y el enlace', () {
-      final cover = StoryCard.coverRectFor(StoryStyle.devotional);
-      final rects = [for (final c in MascotCorner.values) StoryCard.mascotRectFor(StoryStyle.devotional, c)];
-      expect(rects.toSet(), hasLength(4));
-      for (final r in rects) {
-        expect(r.overlaps(cover), isFalse, reason: '$r');
-        expect(r.bottom, lessThanOrEqualTo(1520));
+    test('en Devocional la mascota ignora la esquina: siempre abajo a la derecha', () {
+      for (final corner in MascotCorner.values) {
+        expect(StoryCard.mascotRectFor(StoryStyle.devotional, corner), const Rect.fromLTWH(760, 1260, 260, 260),
+            reason: '$corner');
       }
     });
 
-    testWidgets('en cada esquina la mascota no tapa el versículo ni el título', (tester) async {
-      for (final corner in MascotCorner.values) {
+    testWidgets('en Devocional la esquina elegida no mueve la mascota, el versículo ni el título', (tester) async {
+      Future<List<Rect>> rects(MascotCorner corner) async {
         await mount(
             tester,
             StoryCard(
@@ -157,11 +154,18 @@ void main() {
                 devotional: devotional,
                 mascot: WidgetMascot.choir,
                 mascotCorner: corner));
-        final mascot = tester.getRect(find.byType(MascotPreview));
-        for (final text in [devotional.text, song.title!]) {
-          expect(mascot.overlaps(tester.getRect(find.text(text))), isFalse, reason: '$corner $text');
-        }
         expect(tester.takeException(), isNull, reason: '$corner');
+        return [
+          tester.getRect(find.byType(MascotPreview)),
+          tester.getRect(find.text(devotional.text)),
+          tester.getRect(find.text(song.title!)),
+        ];
+      }
+
+      final designed = await rects(MascotCorner.bottomRight);
+      expect(designed[0].overlaps(designed[1]) || designed[0].overlaps(designed[2]), isFalse);
+      for (final corner in MascotCorner.values) {
+        expect(await rects(corner), designed, reason: '$corner');
       }
     });
 

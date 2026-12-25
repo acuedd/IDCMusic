@@ -415,50 +415,50 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
             child: Column(children: [
+              Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
+              const SizedBox(height: 14),
+              const Text('Compartir como estado', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(fontSize: 13, color: muted)),
+              const SizedBox(height: 16),
               Expanded(
-                child: StoryScrollFill(
-                  top: Column(children: [
-                    Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
-                    const SizedBox(height: 14),
-                    const Text('Compartir como estado', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(fontSize: 13, color: muted)),
-                    const SizedBox(height: 16),
-                    Expanded(
-                      child: StoryStylePicker(
-                        song: widget.song,
-                        style: _style,
-                        onChanged: _busy ? null : (s) => setState(() => _style = s),
-                        cover: _cover,
-                        lyricLines: _lyricLines,
-                        choices: _asVideo ? _choices : null,
-                        onChoicesChanged: _busy ? null : _setChoices,
-                        devotional: widget.devotional,
-                      ),
+                child: LayoutBuilder(
+                  builder: (context, box) => StoryScrollFill(
+                    top: StoryStylePicker(
+                      song: widget.song,
+                      style: _style,
+                      onChanged: _busy ? null : (s) => setState(() => _style = s),
+                      cover: _cover,
+                      lyricLines: _lyricLines,
+                      choices: _asVideo ? _choices : null,
+                      onChoicesChanged: _busy ? null : _setChoices,
+                      devotional: widget.devotional,
+                      viewport: box.maxHeight,
                     ),
-                  ]),
-                  bottom: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (_style == StoryStyle.lyrics)
-                      StoryLyricBlockPicker(
-                          index: _block,
-                          count: _lyricBlocks.length,
+                    bottom: Column(mainAxisSize: MainAxisSize.min, children: [
+                      if (_style == StoryStyle.lyrics)
+                        StoryLyricBlockPicker(
+                            index: _block,
+                            count: _lyricBlocks.length,
+                            enabled: !_busy,
+                            onChanged: (i) => setState(() => _block = i)),
+                      if (widget.video != null)
+                        StoryAudioOptions(
                           enabled: !_busy,
-                          onChanged: (i) => setState(() => _block = i)),
-                    if (widget.video != null)
-                      StoryAudioOptions(
-                        enabled: !_busy,
-                        withAudio: _withAudio,
-                        onAudioChanged: _setWithAudio,
-                        fragmentPicker: _asVideo && _maxStart != null ? _fragmentPicker() : null,
-                        probing: _probing,
-                        probeFailed: _probeFailed,
-                        choices: _choices,
-                        onChoicesChanged: _setChoices,
-                      ),
-                  ]),
+                          withAudio: _withAudio,
+                          onAudioChanged: _setWithAudio,
+                          fragmentPicker: _asVideo && _maxStart != null ? _fragmentPicker() : null,
+                          probing: _probing,
+                          probeFailed: _probeFailed,
+                          choices: _choices,
+                          onChoicesChanged: _setChoices,
+                          pickCorner: _style.mascotMovable,
+                        ),
+                    ]),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),

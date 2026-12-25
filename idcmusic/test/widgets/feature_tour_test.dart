@@ -31,6 +31,14 @@ void main() {
     expect(kFeatureTour.map((s) => s.title).toSet().length, kFeatureTour.length);
   });
 
+  test('«Compartir como estado» explica el estilo Devocional', () {
+    final stop = kFeatureTour.singleWhere((s) => s.title == 'Compartir como estado');
+    expect(
+        stop.steps,
+        contains('Elige el estilo: Oscuro, Claro, Con letra o Devocional (el versículo y el canto del día); '
+            'con letra puedes escoger qué bloque aparece.'));
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('recorre todas las paradas con Siguiente y termina con Listo (${brightness.name})', (tester) async {
       await tester.pumpWidget(MaterialApp(

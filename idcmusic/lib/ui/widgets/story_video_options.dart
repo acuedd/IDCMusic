@@ -82,11 +82,15 @@ class StoryVideoChoices {
 /// Controles del vídeo bajo el fragmento: «Portada» (Acercar · Girar · Fija),
 /// «Con la mascota», qué mascota y en qué esquina. Cada cambio se guarda.
 class StoryVideoOptions extends StatelessWidget {
-  const StoryVideoOptions({super.key, required this.choices, required this.onChanged, this.enabled = true});
+  const StoryVideoOptions(
+      {super.key, required this.choices, required this.onChanged, this.enabled = true, this.pickCorner = true});
 
   final StoryVideoChoices choices;
   final ValueChanged<StoryVideoChoices> onChanged;
   final bool enabled;
+
+  /// `false` oculta la esquina: el estilo fija el sitio de la mascota.
+  final bool pickCorner;
 
   void _set(StoryVideoChoices next) {
     onChanged(next);
@@ -134,8 +138,7 @@ class StoryVideoOptions extends StatelessWidget {
                 ),
             ]),
           ),
-          const SizedBox(width: 8),
-          _cornerGrid(c),
+          if (pickCorner) ...[const SizedBox(width: 8), _cornerGrid(c)],
         ]),
     ]);
   }

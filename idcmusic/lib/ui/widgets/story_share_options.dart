@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:church_of_christ/model/song_model.dart';
@@ -19,10 +20,15 @@ class StoryStylePicker extends StatelessWidget {
     this.choices,
     this.onChoicesChanged,
     this.devotional,
+    this.viewport = 0,
   });
 
   /// Alto mínimo de la vista previa dentro de un [StoryScrollFill].
   static const minPreviewHeight = 160.0;
+
+  /// Alto de la zona desplazable: con audio ([choices]) la vista previa ocupa
+  /// al menos la mitad y las opciones que no quepan se desplazan.
+  final double viewport;
 
   final Song song;
   final StoryStyle style;
@@ -35,7 +41,7 @@ class StoryStylePicker extends StatelessWidget {
   final StoryVideoChoices? choices;
 
   /// Con mascota, tocar un cuadrante de la vista previa la lleva a esa
-  /// esquina; `null` lo desactiva.
+  /// esquina (si [style] lo permite); `null` lo desactiva.
   final ValueChanged<StoryVideoChoices>? onChoicesChanged;
   final DevotionalText? devotional;
 
@@ -55,7 +61,7 @@ class StoryStylePicker extends StatelessWidget {
         // `Positioned` no cuenta en los intrínsecos: la vista previa pide solo
         // su mínimo y ocupa lo que sobre.
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: minPreviewHeight),
+          constraints: BoxConstraints(minHeight: math.max(minPreviewHeight, choices == null ? 0 : viewport / 2)),
           child: Stack(children: [
             Positioned.fill(
               child: Center(
@@ -63,7 +69,7 @@ class StoryStylePicker extends StatelessWidget {
                   aspectRatio: 9 / 16,
                   child: StoryPreviewTapTarget(
                     choices: video,
-                    onChanged: mascot == null ? null : onChoicesChanged,
+                    onChanged: mascot == null || !style.mascotMovable ? null : onChoicesChanged,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(14),
                       child: FittedBox(
@@ -115,6 +121,7 @@ class StoryAudioOptions extends StatelessWidget {
     required this.onAudioChanged,
     required this.choices,
     required this.onChoicesChanged,
+    this.pickCorner = true,
     this.fragmentPicker,
     this.probing = false,
     this.probeFailed = false,
@@ -126,6 +133,9 @@ class StoryAudioOptions extends StatelessWidget {
   final ValueChanged<bool> onAudioChanged;
   final StoryVideoChoices choices;
   final ValueChanged<StoryVideoChoices> onChoicesChanged;
+
+  /// Ver [StoryVideoOptions.pickCorner].
+  final bool pickCorner;
 
   /// `null` cuando no hay fragmento que elegir.
   final Widget? fragmentPicker;
@@ -145,7 +155,7 @@ class StoryAudioOptions extends StatelessWidget {
         if (withAudio) ...[
           if (fragmentPicker != null) fragmentPicker!,
           if (probing || probeFailed) StoryDurationNote(probing: probing),
-          StoryVideoOptions(choices: choices, enabled: enabled, onChanged: onChoicesChanged),
+          StoryVideoOptions(choices: choices, enabled: enabled, pickCorner: pickCorner, onChanged: onChoicesChanged),
         ],
       ]);
 }

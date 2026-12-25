@@ -8,6 +8,10 @@ enum StoryStyle {
 
   const StoryStyle(this.label);
   final String label;
+
+  /// Se puede elegir la esquina de la mascota; en [devotional] va siempre
+  /// abajo a la derecha, donde la plantilla le reserva el sitio.
+  bool get mascotMovable => this != devotional;
 }
 
 /// Lo que [StoryStyle.devotional] pinta además del canto.
