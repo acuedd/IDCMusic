@@ -404,7 +404,9 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
       );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _sheet(context, box.maxHeight));
+
+  Widget _sheet(BuildContext context, double height) {
     final muted = AppPalette.mutedOf(context);
     // Mensajero propio: el SnackBar de error se ve encima de la hoja y no
     // debajo de la barrera del modal.
@@ -437,6 +439,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                         choices: _asVideo ? _choices : null,
                         onChoicesChanged: _busy ? null : _setChoices,
                         devotional: widget.devotional,
+                        sheetHeight: height,
                       ),
                     ),
                   ]),

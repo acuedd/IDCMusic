@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:church_of_christ/model/song_model.dart';
@@ -19,10 +20,15 @@ class StoryStylePicker extends StatelessWidget {
     this.choices,
     this.onChoicesChanged,
     this.devotional,
+    this.sheetHeight = 0,
   });
 
-  /// Alto mínimo de la vista previa dentro de un [StoryScrollFill].
+  /// Tope inferior de la vista previa, por pequeña que sea la hoja.
   static const minPreviewHeight = 160.0;
+
+  /// Alto de la hoja que la contiene: la vista previa ocupa al menos la mitad
+  /// y, si el resto no cabe, se desplaza (ver [StoryScrollFill]).
+  final double sheetHeight;
 
   final Song song;
   final StoryStyle style;
@@ -55,7 +61,7 @@ class StoryStylePicker extends StatelessWidget {
         // `Positioned` no cuenta en los intrínsecos: la vista previa pide solo
         // su mínimo y ocupa lo que sobre.
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: minPreviewHeight),
+          constraints: BoxConstraints(minHeight: math.max(minPreviewHeight, sheetHeight / 2)),
           child: Stack(children: [
             Positioned.fill(
               child: Center(
