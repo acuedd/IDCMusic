@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/story_options.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_bridge.dart';
@@ -75,18 +76,25 @@ class StoryVideoService {
   ///
   /// [start] es el punto del canto donde empieza el fragmento de [clip];
   /// por defecto el inicio. [mascot] (la del widget, o `null` para no
-  /// incluirla) se dibuja en la tarjeta y la anima el codificador.
+  /// incluirla) se dibuja en la tarjeta en [mascotCorner] y la anima el
+  /// codificador. [coverMotion] dice si la portada se acerca, gira como un
+  /// disco o queda fija.
   Future<void> share(Song song, StoryStyle style,
       {List<String> lyricLines = const [],
       bool withAudio = true,
       Duration start = Duration.zero,
-      WidgetMascot? mascot}) async {
+      WidgetMascot? mascot,
+      MascotCorner mascotCorner = MascotCorner.bottomRight,
+      CoverMotion coverMotion = CoverMotion.zoom}) async {
     if (!withAudio) return _images.share(song, style, lyricLines: lyricLines);
     if (!_bridge.isSupported) throw const StoryVideoUnavailable('sin soporte');
     final audio = await _audioFor(song);
     final m = mascot == null ? WidgetMascot.none : resolveMascot(mascot, song);
     final png = await _images.buildFile(song, style,
-        lyricLines: lyricLines, mascot: m == WidgetMascot.none ? null : m);
+        lyricLines: lyricLines,
+        mascot: m == WidgetMascot.none ? null : m,
+        mascotCorner: mascotCorner,
+        roundCover: coverMotion == CoverMotion.spin);
     final cover = await _images.buildCoverFile(song);
     final String out;
     try {
@@ -101,7 +109,8 @@ class StoryVideoService {
             coverRect: _ints(StoryCard.coverRectFor(style)),
             coverRadius: StoryCard.coverRadiusFor(style).round(),
             mascot: m.key,
-            mascotRect: _ints(StoryCard.mascotRectFor(style)),
+            mascotRect: _ints(StoryCard.mascotRectFor(style, mascotCorner)),
+            coverMotion: coverMotion.key,
           )
           .timeout(encodeTimeout);
     } on MissingPluginException {

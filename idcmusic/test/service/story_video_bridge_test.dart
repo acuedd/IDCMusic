@@ -29,6 +29,7 @@ void main() {
       'coverRadius': 0,
       'mascot': 'none',
       'mascotRect': null,
+      'coverMotion': 'zoom',
     });
   });
 
@@ -49,6 +50,7 @@ void main() {
       coverRadius: 48,
       mascot: 'choir',
       mascotRect: [720, 828, 260, 260],
+      coverMotion: 'spin',
     );
     expect(got!.arguments, {
       'png': '/tmp/e.png',
@@ -61,6 +63,7 @@ void main() {
       'coverRadius': 48,
       'mascot': 'choir',
       'mascotRect': [720, 828, 260, 260],
+      'coverMotion': 'spin',
     });
   });
 
