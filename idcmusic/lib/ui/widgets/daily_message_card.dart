@@ -1,6 +1,7 @@
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
+import 'package:church_of_christ/ui/page/devotional_page.dart';
 import 'package:church_of_christ/ui/page/saved_messages_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
@@ -50,7 +51,7 @@ class DailyMessageCard extends StatelessWidget {
               TextButton(
                 style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: muted),
                 onPressed: () => SavedMessagesPage.open(context),
-                child: const Text('Guardados', style: TextStyle(fontSize: 12)),
+                child: const Text('Mis devocionales', style: TextStyle(fontSize: 12)),
               ),
               IconButton(
                 tooltip: saved ? 'Quitar de guardados' : 'Guardar mensaje',
@@ -65,19 +66,30 @@ class DailyMessageCard extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.only(right: 10),
-            child: GestureDetector(
-              onLongPress: () => _copy(context, message),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(message.text,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 17, height: 1.35, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
-                  Text(message.isVerse ? message.source : '— ${message.source}',
-                      style: TextStyle(fontSize: 12, color: muted, fontWeight: FontWeight.w600)),
-                ],
+            // Material propio: el fondo de la tarjeta taparía la onda del toque.
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => DevotionalPage.open(context, day: today),
+                onLongPress: () => _copy(context, message),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(message.text,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 17, height: 1.35, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    Text(message.isVerse ? message.source : '— ${message.source}',
+                        style: TextStyle(fontSize: 12, color: muted, fontWeight: FontWeight.w600)),
+                    if (message.devotional != null) ...[
+                      const SizedBox(height: 8),
+                      Text('Leer devocional ›',
+                          style: TextStyle(fontSize: 13, color: accent, fontWeight: FontWeight.w700)),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
