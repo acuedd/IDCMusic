@@ -7,6 +7,9 @@ import 'package:just_audio/just_audio.dart';
 /// Es independiente del motor principal: no toca la cola ni la sesión
 /// multimedia, y se desecha al cerrar la hoja que lo creó.
 abstract class StoryPreviewPlayer {
+  /// Carga [source] sin reproducir y devuelve su duración, si se conoce.
+  Future<Duration?> load(String source);
+
   /// Reproduce [source] (ruta local o URL) desde [from].
   Future<void> play(String source, Duration from);
 
@@ -32,15 +35,16 @@ class JustAudioPreviewPlayer implements StoryPreviewPlayer {
   String? _loaded;
 
   @override
+  Future<Duration?> load(String source) async {
+    if (_loaded == source) return _player.duration;
+    final d = source.startsWith('http') ? await _player.setUrl(source) : await _player.setFilePath(source);
+    _loaded = source;
+    return d;
+  }
+
+  @override
   Future<void> play(String source, Duration from) async {
-    if (_loaded != source) {
-      if (source.startsWith('http')) {
-        await _player.setUrl(source);
-      } else {
-        await _player.setFilePath(source);
-      }
-      _loaded = source;
-    }
+    await load(source);
     await _player.seek(from);
     // No se espera: play() termina cuando acaba la reproducción.
     unawaited(_player.play());

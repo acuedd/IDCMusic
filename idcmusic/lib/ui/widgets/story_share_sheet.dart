@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'dart:async';
 
 import 'package:church_of_christ/model/catalog.dart';
-import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
@@ -13,10 +12,10 @@ import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/story_share_deps.dart';
 import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Preferencia con la última posición del interruptor «Con el audio».
@@ -43,6 +42,7 @@ class StoryShareSheet extends StatefulWidget {
     required this.lyricsCache,
     this.video,
     this.startAt,
+    this.duration,
     this.previewPlayer,
     this.mascot,
   });
@@ -58,6 +58,10 @@ class StoryShareSheet extends StatefulWidget {
   /// reproductor); se recorta al rango válido.
   final Duration? startAt;
 
+  /// Duración ya conocida (la del reproductor); si no, se usa la del
+  /// catálogo y, en último término, se lee del propio audio.
+  final Duration? duration;
+
   /// Fábrica del reproductor de preescucha; se crea solo al pulsar «Escuchar».
   final StoryPreviewPlayer Function()? previewPlayer;
 
@@ -71,12 +75,13 @@ class StoryShareSheet extends StatefulWidget {
       StoryVideoService? video,
       bool? videoSupported,
       Duration? startAt,
+      Duration? duration,
       StoryPreviewPlayer Function()? previewPlayer,
       WidgetMascot? mascot}) {
-    final cache = lyricsCache ?? _appLyricsCache(context);
-    final widgetMascot = mascot ?? _widgetMascot(context);
+    final cache = lyricsCache ?? storyAppLyricsCache(context);
+    final widgetMascot = mascot ?? storyWidgetMascot(context);
     final images = service ?? StoryShareService();
-    final videoService = video ?? StoryVideoService(images: images, localAudio: _localAudio(context));
+    final videoService = video ?? StoryVideoService(images: images, localAudio: storyLocalAudio(context));
     final withVideo = videoSupported ?? videoService.isSupported;
     final height = math.min(MediaQuery.sizeOf(context).height * 0.88, 680.0);
     return showModalBottomSheet<void>(
@@ -92,39 +97,12 @@ class StoryShareSheet extends StatefulWidget {
           lyricsCache: cache,
           video: withVideo ? videoService : null,
           startAt: startAt,
+          duration: duration,
           previewPlayer: previewPlayer,
           mascot: widgetMascot,
         ),
       ),
     );
-  }
-
-  /// La mascota elegida para el widget; sin proveedor (tests, iOS), ninguna.
-  static WidgetMascot? _widgetMascot(BuildContext context) {
-    try {
-      return context.read<WidgetSettingsModel>().mascot;
-    } on ProviderNotFoundException {
-      return null;
-    }
-  }
-
-  /// La misma caché de letras que usa el reproductor; sin proveedor (tests)
-  /// una propia sobre el mismo archivo.
-  static LyricsCache _appLyricsCache(BuildContext context) {
-    try {
-      return context.read<LyricsRepository>().cache;
-    } on ProviderNotFoundException {
-      return LyricsCache();
-    }
-  }
-
-  /// Ruta de la descarga del canto, si la hay; sin proveedor (tests), ninguna.
-  static String? Function(Song) _localAudio(BuildContext context) {
-    try {
-      return context.read<DownloadModel>().localPathFor;
-    } on ProviderNotFoundException {
-      return (_) => null;
-    }
   }
 
   @override
@@ -150,8 +128,36 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   List<double>? _waveform;
   bool _waveformAsked = false;
 
-  /// Duración del canto según el catálogo (`lrc` guarda la duración).
-  Duration? get _songDuration => Catalog.parseDuration(widget.song.lrc);
+  /// Duración leída del audio cuando ni el reproductor ni el catálogo la dan.
+  Duration? _probedDuration;
+  bool _probing = false, _probeFailed = false;
+
+  /// Duración del canto: la del reproductor, la del catálogo (`lrc`) o la
+  /// leída del audio.
+  Duration? get _songDuration => widget.duration ?? Catalog.parseDuration(widget.song.lrc) ?? _probedDuration;
+
+  /// Sin duración conocida, carga el audio en el reproductor de preescucha
+  /// solo para leerla; mientras tanto la hoja lo dice.
+  Future<void> _probeDuration() async {
+    if (!_asVideo || _songDuration != null || _probing || _probeFailed) return;
+    final source = widget.video!.previewSourceFor(widget.song);
+    setState(() => _probing = true);
+    Duration? d;
+    try {
+      if (source != null) d = await _player().load(source);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _probing = false;
+      _probedDuration = d;
+      _probeFailed = d == null;
+    });
+    if (d != null) {
+      final max = _maxStart, wanted = widget.startAt;
+      if (max != null && wanted != null) _start = Duration(milliseconds: wanted.inMilliseconds.clamp(0, max.inMilliseconds));
+      _loadWaveform();
+    }
+  }
 
   Duration get _clip => widget.video?.clip ?? const Duration(seconds: 20);
 
@@ -183,6 +189,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
       _withAudio = prefs.getBool(kStoryWithAudio) ?? false;
       _withMascot = prefs.getBool(kStoryWithMascot) ?? true;
     });
+    _probeDuration();
     _loadWaveform();
   }
 
@@ -210,6 +217,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     if (!value) _stopPreview();
     setState(() => _withAudio = value);
     SharedPreferences.getInstance().then((p) => p.setBool(kStoryWithAudio, value));
+    _probeDuration();
     _loadWaveform();
   }
 
@@ -448,6 +456,22 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                   onChanged: _busy ? null : _setWithAudio,
                 ),
               if (_asVideo && _maxStart != null) _fragmentPicker(),
+              if (_asVideo && _probing)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(children: [
+                    const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 10),
+                    Text('Leyendo la duración del canto…',
+                        style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+                  ]),
+                ),
+              if (_asVideo && _probeFailed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text('No se pudo leer la duración: irán los primeros 20 s',
+                      style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+                ),
               if (_asVideo && _hasMascot)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
