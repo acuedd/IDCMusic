@@ -149,7 +149,8 @@ void main() {
       Duration? startAt,
       Duration? duration,
       StoryPreviewPlayer Function()? previewPlayer,
-      WidgetSettingsModel? widgets}) async {
+      WidgetSettingsModel? widgets,
+      DevotionalText? devotional}) async {
     tester.view.physicalSize = const Size(411, 891);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -164,7 +165,8 @@ void main() {
                 videoSupported: videoSupported,
                 startAt: startAt,
                 duration: duration,
-                previewPlayer: previewPlayer),
+                previewPlayer: previewPlayer,
+                devotional: devotional),
             child: const Text('abrir'),
           ),
         ),
@@ -304,6 +306,47 @@ void main() {
     await open(tester, _FakeService(), emptyCache(),
         video: _FakeVideoService(), videoSupported: true, previewPlayer: _FakePreview.new);
     expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Con el audio (20 s)')).value, isTrue);
+  });
+
+  group('devocional', () {
+    const devotional = DevotionalText('Jehová es mi pastor; nada me faltará.', 'Salmos 23:1', 'David fue pastor.');
+    Finder chip() => find.widgetWithText(ChoiceChip, 'Devocional');
+
+    testWidgets('TC-004 con texto el chip va primero, elegido, y la vista previa lo usa', (tester) async {
+      final service = _FakeService();
+      await open(tester, service, cacheWithLyrics(), devotional: devotional);
+      final chips = tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)).toList();
+      expect([for (final c in chips) (c.label as Text).data], ['Devocional', 'Oscuro', 'Claro', 'Con letra']);
+      expect([for (final c in chips) c.selected], [true, false, false, false]);
+      final card = tester.widget<StoryCard>(find.byType(StoryCard));
+      expect(card.style, StoryStyle.devotional);
+      expect(card.devotional, same(devotional));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Compartir estado'));
+      await tester.pumpAndSettle();
+      expect(service.calls, [(song, StoryStyle.devotional)]);
+      expect(service.devotionals, [same(devotional)]);
+    });
+
+    testWidgets('TC-004 sin texto no hay chip y abre en Oscuro', (tester) async {
+      await open(tester, _FakeService(), emptyCache());
+      expect(chip(), findsNothing);
+      expect(tester.widget<StoryCard>(find.byType(StoryCard)).style, StoryStyle.dark);
+    });
+
+    testWidgets('TC-004 el vídeo y su imagen de respaldo reciben el texto', (tester) async {
+      final images = _FakeService();
+      final video = _FakeVideoService(fail: true);
+      await open(tester, images, emptyCache(),
+          video: video, videoSupported: true, previewPlayer: _FakePreview.new, devotional: devotional);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      await tester.tap(find.text('Compartir estado'));
+      await tester.pumpAndSettle();
+      expect(video.calls, [(song, StoryStyle.devotional, true)]);
+      expect(video.devotionals, [same(devotional)]);
+      expect(images.devotionals, [same(devotional)]);
+    });
   });
 
   group('fragmento del audio', () {

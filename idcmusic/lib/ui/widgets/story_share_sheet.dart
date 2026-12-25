@@ -45,6 +45,7 @@ class StoryShareSheet extends StatefulWidget {
     this.duration,
     this.previewPlayer,
     this.mascot,
+    this.devotional,
   });
 
   final Song song;
@@ -69,6 +70,9 @@ class StoryShareSheet extends StatefulWidget {
   /// el interruptor.
   final WidgetMascot? mascot;
 
+  /// Texto del devocional; con él la hoja ofrece esa plantilla y abre en ella.
+  final DevotionalText? devotional;
+
   static Future<void> show(BuildContext context, Song song,
       {StoryShareService? service,
       LyricsCache? lyricsCache,
@@ -77,7 +81,8 @@ class StoryShareSheet extends StatefulWidget {
       Duration? startAt,
       Duration? duration,
       StoryPreviewPlayer Function()? previewPlayer,
-      WidgetMascot? mascot}) {
+      WidgetMascot? mascot,
+      DevotionalText? devotional}) {
     final cache = lyricsCache ?? storyAppLyricsCache(context);
     final widgetMascot = mascot ?? storyWidgetMascot(context);
     final images = service ?? StoryShareService();
@@ -100,6 +105,7 @@ class StoryShareSheet extends StatefulWidget {
           duration: duration,
           previewPlayer: previewPlayer,
           mascot: widgetMascot,
+          devotional: devotional,
         ),
       ),
     );
@@ -110,7 +116,7 @@ class StoryShareSheet extends StatefulWidget {
 }
 
 class _StoryShareSheetState extends State<StoryShareSheet> {
-  StoryStyle _style = StoryStyle.dark;
+  late StoryStyle _style = widget.devotional == null ? StoryStyle.dark : StoryStyle.devotional;
   List<String> _lyricLines = const [];
   ui.Image? _cover;
   bool _busy = false;
@@ -353,7 +359,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
       if (_asVideo) {
         await _shareVideo();
       } else {
-        await widget.service.share(widget.song, _style, lyricLines: _lyricLines);
+        await _shareImage();
       }
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -366,12 +372,19 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     }
   }
 
+  Future<void> _shareImage() =>
+      widget.service.share(widget.song, _style, lyricLines: _lyricLines, devotional: widget.devotional);
+
   /// Vídeo con audio; si no se puede crear, avisa y comparte la imagen.
   Future<void> _shareVideo() async {
     try {
       await widget.video!
           .share(widget.song, _style,
-              lyricLines: _lyricLines, withAudio: true, start: _start, mascot: _videoMascot);
+              lyricLines: _lyricLines,
+              withAudio: true,
+              start: _start,
+              mascot: _videoMascot,
+              devotional: widget.devotional);
     } on StoryVideoUnavailable catch (e) {
       debugPrint('StoryShareSheet: $e');
       if (mounted) {
@@ -379,7 +392,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
           ..hideCurrentSnackBar()
           ..showSnackBar(const SnackBar(content: Text('No se pudo crear el vídeo; se comparte la imagen')));
       }
-      await widget.service.share(widget.song, _style, lyricLines: _lyricLines);
+      await _shareImage();
     }
   }
 
@@ -403,6 +416,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   Widget build(BuildContext context) {
     final muted = AppPalette.mutedOf(context);
     final styles = [
+      if (widget.devotional != null) StoryStyle.devotional,
       StoryStyle.dark,
       StoryStyle.light,
       if (_lyricLines.isNotEmpty) StoryStyle.lyrics,
@@ -436,6 +450,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                           cover: _cover,
                           lyricLines: _lyricLines,
                           mascot: _previewMascot,
+                          devotional: widget.devotional,
                         ),
                       ),
                     ),
