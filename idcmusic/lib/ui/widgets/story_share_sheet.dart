@@ -457,6 +457,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                         probeFailed: _probeFailed,
                         choices: _choices,
                         onChoicesChanged: _setChoices,
+                        pickCorner: _style.mascotMovable,
                       ),
                   ]),
                 ),

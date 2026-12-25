@@ -35,7 +35,7 @@ class StoryStylePicker extends StatelessWidget {
   final StoryVideoChoices? choices;
 
   /// Con mascota, tocar un cuadrante de la vista previa la lleva a esa
-  /// esquina; `null` lo desactiva.
+  /// esquina (si [style] lo permite); `null` lo desactiva.
   final ValueChanged<StoryVideoChoices>? onChoicesChanged;
   final DevotionalText? devotional;
 
@@ -63,7 +63,7 @@ class StoryStylePicker extends StatelessWidget {
                   aspectRatio: 9 / 16,
                   child: StoryPreviewTapTarget(
                     choices: video,
-                    onChanged: mascot == null ? null : onChoicesChanged,
+                    onChanged: mascot == null || !style.mascotMovable ? null : onChoicesChanged,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(14),
                       child: FittedBox(
@@ -115,6 +115,7 @@ class StoryAudioOptions extends StatelessWidget {
     required this.onAudioChanged,
     required this.choices,
     required this.onChoicesChanged,
+    this.pickCorner = true,
     this.fragmentPicker,
     this.probing = false,
     this.probeFailed = false,
@@ -126,6 +127,9 @@ class StoryAudioOptions extends StatelessWidget {
   final ValueChanged<bool> onAudioChanged;
   final StoryVideoChoices choices;
   final ValueChanged<StoryVideoChoices> onChoicesChanged;
+
+  /// Ver [StoryVideoOptions.pickCorner].
+  final bool pickCorner;
 
   /// `null` cuando no hay fragmento que elegir.
   final Widget? fragmentPicker;
@@ -145,7 +149,7 @@ class StoryAudioOptions extends StatelessWidget {
         if (withAudio) ...[
           if (fragmentPicker != null) fragmentPicker!,
           if (probing || probeFailed) StoryDurationNote(probing: probing),
-          StoryVideoOptions(choices: choices, enabled: enabled, onChanged: onChoicesChanged),
+          StoryVideoOptions(choices: choices, enabled: enabled, pickCorner: pickCorner, onChanged: onChoicesChanged),
         ],
       ]);
 }

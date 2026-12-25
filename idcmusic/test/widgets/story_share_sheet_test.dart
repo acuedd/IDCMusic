@@ -20,6 +20,7 @@ import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
 import 'package:church_of_christ/ui/widgets/story_share_options.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
+import 'package:church_of_christ/ui/widgets/story_video_options.dart';
 import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -597,6 +598,29 @@ void main() {
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
       expect(tester.widget<SwitchListTile>(tile()).value, isFalse);
+    });
+
+    testWidgets('en Devocional no se elige esquina; al volver a otro estilo reaparece la guardada', (tester) async {
+      final model = await widgets(tester, 'choir', extra: {kStoryWithAudio: true, kStoryMascotCorner: 'top_left'});
+      await open(tester, _FakeService(), emptyCache(),
+          video: _FakeVideoService(),
+          videoSupported: true,
+          widgets: model,
+          previewPlayer: _FakePreview.new,
+          devotional: const DevotionalText('Dios es amor.', '1 Juan 4:8', ''));
+      final previewTap = find.byKey(const ValueKey('story-preview-tap'));
+      expect(tile(), findsOneWidget);
+      expect(find.text('Esquina'), findsNothing);
+      expect(previewTap, findsNothing, reason: 'tocar la vista previa tampoco cambia la esquina');
+
+      final dark = find.widgetWithText(ChoiceChip, 'Oscuro');
+      await tester.ensureVisible(dark);
+      await tester.tap(dark);
+      await tester.pumpAndSettle();
+      expect(find.text('Esquina'), findsOneWidget);
+      expect(previewTap, findsOneWidget);
+      expect(tester.widget<StoryCard>(find.byType(StoryCard)).mascotCorner, MascotCorner.topLeft);
+      expect(StorageManager.sharedPreferences.getString(kStoryMascotCorner), 'top_left');
     });
 
     testWidgets('en modo imagen la mascota nunca va', (tester) async {

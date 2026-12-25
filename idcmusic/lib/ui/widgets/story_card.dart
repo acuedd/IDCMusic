@@ -81,25 +81,20 @@ class StoryCard extends StatelessWidget {
 
   /// Rect de la mascota en [corner]: en la esquina de la portada, metida
   /// [_mascotOverlap] (dark y light), de la tarjeta (lyrics: abajo sobre el
-  /// enlace, arriba bajo la cabecera) o, en devotional, arriba sobre el
-  /// versículo y abajo en la tarjeta del canto (a la izquierda, tras la
-  /// portada). Por defecto abajo a la derecha.
+  /// enlace, arriba bajo la cabecera). Por defecto abajo a la derecha. En
+  /// devotional [corner] no cuenta: siempre a la derecha de la tarjeta del
+  /// canto (ver [StoryStyle.mascotMovable]).
   static Rect mascotRectFor(StoryStyle style, [MascotCorner corner = MascotCorner.bottomRight]) {
     if (style == StoryStyle.lyrics) {
       final left = corner.isLeft ? _pad.left : size.width - _pad.right - mascotSide;
       final top = corner.isTop ? _pad.top + _headerHeight + 40 : size.height - _pad.bottom - mascotSide - 120;
       return Rect.fromLTWH(left, top, mascotSide, mascotSide);
     }
-    final cover = coverRectFor(style);
-    if (style == StoryStyle.devotional) {
-      final right = corner.isTop ? size.width - _pad.right : _songPanel.right + _mascotOverlap;
-      final left = corner.isTop ? _pad.left : cover.right + 8;
-      return Rect.fromLTWH(
-          corner.isLeft ? left : right - mascotSide,
-          corner.isTop ? _pad.top + _headerHeight : _songPanel.bottom - mascotSide + _mascotOverlap,
-          mascotSide,
-          mascotSide);
+    if (!style.mascotMovable) {
+      return Rect.fromLTWH(_songPanel.right - mascotSide + _mascotOverlap,
+          _songPanel.bottom - mascotSide + _mascotOverlap, mascotSide, mascotSide);
     }
+    final cover = coverRectFor(style);
     final left = corner.isLeft ? cover.left - _mascotOverlap : cover.right - mascotSide + _mascotOverlap;
     final top = corner.isTop ? cover.top - _mascotOverlap : cover.bottom - mascotSide + _mascotOverlap;
     return Rect.fromLTWH(left, top, mascotSide, mascotSide);
@@ -118,7 +113,7 @@ class StoryCard extends StatelessWidget {
   /// se dibuja la voz).
   final WidgetMascot? mascot;
 
-  /// Esquina de [mascot].
+  /// Esquina de [mascot]; la plantilla devocional la ignora.
   final MascotCorner mascotCorner;
 
   /// Movimiento de la portada del vídeo; `null` en modo imagen. Con «Girar»
@@ -312,10 +307,6 @@ class StoryCard extends StatelessWidget {
   /// sea cual sea el largo de los textos.
   Widget _devotionalBody(DevotionalText day) {
     final author = (song.author ?? '').trim();
-    // La mascota aparta el versículo (arriba) o el título (abajo).
-    final mascotBox = _hasMascot ? mascotRectFor(style, mascotCorner) : null;
-    final top = mascotCorner.isTop ? mascotBox : null;
-    final bottom = mascotCorner.isTop ? null : mascotBox;
     final verseSize = switch (day.text.length) { <= 60 => 72.0, <= 110 => 60.0, _ => 52.0 };
     return Stack(children: [
       Positioned(
@@ -325,7 +316,7 @@ class StoryCard extends StatelessWidget {
         child: _header(day.date.isEmpty ? 'DEVOCIONAL' : 'DEVOCIONAL · ${day.date}'),
       ),
       Positioned.fromRect(
-        rect: Rect.fromLTRB(_verseBox.left, top?.bottom ?? _verseBox.top, _verseBox.right, _verseBox.bottom),
+        rect: _verseBox,
         // Si aun con los topes de líneas no cupiera, se reduce entero.
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -369,9 +360,10 @@ class StoryCard extends StatelessWidget {
       ),
       Positioned.fromRect(
         rect: Rect.fromLTRB(
-            bottom != null && mascotCorner.isLeft ? bottom.right : coverRectFor(style).right + 32,
+            coverRectFor(style).right + 32,
             _songPanel.top,
-            bottom != null && !mascotCorner.isLeft ? bottom.left : _songPanel.right - 32,
+            // El título deja sitio a la mascota.
+            _hasMascot ? mascotRectFor(style).left : _songPanel.right - 32,
             _songPanel.bottom),
         child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
