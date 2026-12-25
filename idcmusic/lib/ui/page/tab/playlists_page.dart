@@ -1,9 +1,12 @@
+import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
+import 'package:church_of_christ/model/repertoires_model.dart';
+import 'package:church_of_christ/ui/page/rehearsal/repertoire_page.dart';
 import 'package:church_of_christ/model/smart_lists.dart';
 import 'package:church_of_christ/ui/page/choral_songs_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
@@ -27,6 +30,7 @@ class PlaylistsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final playlists = context.watch<PlaylistsModel>().playlists;
     final songModel = context.watch<SongModel>();
+    final rehearsal = AppModeModel.watchMode(context) == AppMode.rehearsal;
     // Se recalculan en cada visita; no se guardan.
     final smart = SmartLists.build(
       catalog: context.watch<HomeModel>().catalog,
@@ -74,7 +78,7 @@ class PlaylistsPage extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: playlists.isEmpty && smart.isEmpty
+              child: playlists.isEmpty && smart.isEmpty && !rehearsal
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(32),
@@ -97,6 +101,7 @@ class PlaylistsPage extends StatelessWidget {
                   : ListView(
                       padding: const EdgeInsets.only(bottom: 96),
                       children: [
+                        if (rehearsal) const _RepertoiresSection(),
                         if (smart.isNotEmpty) ...[
                           const _SectionLabel('Listas inteligentes'),
                           for (final l in smart) _SmartRow(list: l),
@@ -212,5 +217,50 @@ class _SmartRow extends StatelessWidget {
           ? ChoralSongsPage.open(context, title: list.title, subtitle: list.subtitle, songs: List.of(list.songs))
           : SongListPage.open(context, title: list.title, subtitle: list.subtitle, songs: List.of(list.songs)),
     );
+  }
+}
+
+/// Modo ensayo: repertorios del coro arriba de las listas.
+class _RepertoiresSection extends StatelessWidget {
+  const _RepertoiresSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Repertoire> items;
+    try {
+      items = context.watch<RepertoiresModel>().repertoires;
+    } on ProviderNotFoundException {
+      return const SizedBox.shrink();
+    }
+    final muted = AppPalette.mutedOf(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _SectionLabel('Repertorios'),
+      for (final r in items)
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+          leading: CoverArt(imageUrl: '', label: r.name, seed: r.id, size: 50, radius: 10),
+          title: Text(r.name,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          subtitle: Text(
+              '${r.songKeys.length} ${r.songKeys.length == 1 ? 'canto' : 'cantos'}'
+              '${r.voice == null ? '' : ' · voz ${r.voice}'}',
+              style: TextStyle(fontSize: 12, color: muted)),
+          trailing: Icon(Icons.chevron_right, color: muted),
+          onTap: () => RepertoirePage.open(context, r.id),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 20, 4),
+        child: TextButton.icon(
+          icon: const Icon(Icons.library_add_outlined),
+          label: const Text('Nuevo repertorio'),
+          onPressed: () async {
+            final model = context.read<RepertoiresModel>();
+            final name = await PlaylistDialogs.askName(context, title: 'Nuevo repertorio');
+            final created = name == null ? null : await model.create(name);
+            if (created != null && context.mounted) RepertoirePage.open(context, created.id);
+          },
+        ),
+      ),
+    ]);
   }
 }

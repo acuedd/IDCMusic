@@ -119,4 +119,18 @@ void main() {
     await tester.pump();
     expect(find.byTooltip('Quitar de favoritas'), findsOneWidget);
   });
+
+  testWidgets('TC-014 el botón «Compartir» ofrece enlace y estado', (tester) async {
+    tester.view.physicalSize = const Size(411, 891);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await show(tester);
+    await tester.ensureVisible(find.byTooltip('Compartir'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Compartir'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Enlace y texto'), findsOneWidget);
+    expect(find.text('Como estado'), findsOneWidget);
+  });
 }

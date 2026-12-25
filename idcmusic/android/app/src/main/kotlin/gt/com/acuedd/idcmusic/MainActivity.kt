@@ -10,15 +10,20 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import kotlin.concurrent.thread
 
 class MainActivity : AudioServiceActivity() {
 
     companion object {
         private const val CHANNEL = "gt.com.acuedd.idcmusic/playback_controls"
         private const val WIDGET_CHANNEL = "gt.com.acuedd.idcmusic/widget"
+        private const val STORY_CHANNEL = "gt.com.acuedd.idcmusic/story"
+        private const val FILES_CHANNEL = "gt.com.acuedd.idcmusic/files"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -44,6 +49,80 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+        // Partituras: abre el archivo con la app del sistema; false si no hay visor.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, FILES_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method != "open") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            result.success(openFile(call.argument<String>("path"), call.argument<String>("mime") ?: "*/*"))
+        }
+        // Estado con audio: el MP4 se codifica en un hilo propio y la respuesta vuelve al principal.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, STORY_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "waveform") {
+                val path = call.argument<String>("path")
+                val buckets = call.argument<Number>("buckets")?.toInt() ?: 240
+                if (path == null) {
+                    result.error("waveform", "falta la ruta", null)
+                    return@setMethodCallHandler
+                }
+                thread(name = "story-waveform") {
+                    try {
+                        val values = AudioWaveform.compute(path, buckets)
+                        runOnUiThread { result.success(values) }
+                    } catch (e: Exception) {
+                        runOnUiThread { result.error("waveform", e.message ?: e.javaClass.simpleName, null) }
+                    }
+                }
+                return@setMethodCallHandler
+            }
+            if (call.method != "encode") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val png = call.argument<String>("png")
+            val audio = call.argument<String>("audio")
+            val out = call.argument<String>("out")
+            val startMs = call.argument<Number>("startMs")?.toLong() ?: 0L
+            val durationMs = call.argument<Number>("durationMs")?.toLong() ?: 0L
+            if (png == null || audio == null || out == null) {
+                result.error("encode_failed", "faltan argumentos", null)
+                return@setMethodCallHandler
+            }
+            // Claves de la animación: opcionales; sin ellas el vídeo es la foto fija.
+            val animation = StoryAnimation(
+                context = applicationContext,
+                cover = call.argument<String>("cover"),
+                coverRect = call.argument<List<Number>>("coverRect")?.map { it.toInt() }?.toIntArray(),
+                coverRadius = call.argument<Number>("coverRadius")?.toInt() ?: 0,
+                mascot = call.argument<String>("mascot") ?: "none",
+                mascotRect = call.argument<List<Number>>("mascotRect")?.map { it.toInt() }?.toIntArray(),
+            )
+            thread(name = "story-video") {
+                try {
+                    val path = StoryVideoEncoder.encode(png, audio, startMs, durationMs, out, animation)
+                    runOnUiThread { result.success(path) }
+                } catch (e: Exception) {
+                    runOnUiThread { result.error("encode_failed", e.message ?: e.javaClass.simpleName, null) }
+                }
+            }
+        }
+    }
+
+    /** ACTION_VIEW con permiso de lectura temporal sobre el content:// del FileProvider. */
+    private fun openFile(path: String?, mime: String): Boolean {
+        val file = path?.let { File(it) } ?: return false
+        if (!file.exists()) return false
+        val uri = try {
+            FileProvider.getUriForFile(this, "$packageName.files", file)
+        } catch (e: IllegalArgumentException) {
+            return false
+        }
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // startSafely atrapa ActivityNotFoundException: sin visor devuelve false.
+        return startSafely(intent)
     }
 
     /** Anclar widgets desde la app existe desde Android 8 y depende del lanzador. */

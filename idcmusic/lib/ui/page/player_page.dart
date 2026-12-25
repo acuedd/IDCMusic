@@ -11,6 +11,7 @@ import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
+import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
 import 'package:church_of_christ/ui/widgets/player_carousel.dart';
@@ -415,10 +416,23 @@ class _Overlay extends StatelessWidget {
                 onPressed: () => AddToPlaylistSheet.show(context, song),
                 icon: Icon(Icons.playlist_add, size: 25.0, color: AppPalette.mutedOf(context)),
               ),
-              IconButton(
+              PopupMenuButton<_ShareKind>(
                 tooltip: 'Compartir',
-                onPressed: () => Utils.share(song),
                 icon: Icon(Icons.share_rounded, size: 25.0, color: AppPalette.mutedOf(context)),
+                onSelected: (kind) => switch (kind) {
+                  _ShareKind.link => Utils.share(song),
+                  _ShareKind.story => StoryShareSheet.show(context, song, startAt: context.read<SongModel>().position),
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: _ShareKind.link,
+                    child: ListTile(leading: Icon(Icons.link_rounded), title: Text('Enlace y texto')),
+                  ),
+                  PopupMenuItem(
+                    value: _ShareKind.story,
+                    child: ListTile(leading: Icon(Icons.smartphone_outlined), title: Text('Como estado')),
+                  ),
+                ],
               ),
               _NotesAction(song: song),
             ],
@@ -661,3 +675,6 @@ class _NotesAction extends StatelessWidget {
     );
   }
 }
+
+/// Opciones del botón «Compartir» del reproductor.
+enum _ShareKind { link, story }

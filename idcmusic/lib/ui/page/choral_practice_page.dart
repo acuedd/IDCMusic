@@ -2,9 +2,15 @@ import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/model/rehearsal_progress_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
+import 'package:church_of_christ/player/rehearsal/rehearsal_engine.dart';
+import 'package:church_of_christ/service/file_opener.dart';
+import 'package:church_of_christ/ui/widgets/choral_mix_section.dart';
+import 'package:church_of_christ/ui/widgets/choral_section_chips.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
+import 'package:church_of_christ/ui/widgets/sheet_music_actions.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/speed_sheet.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
@@ -13,15 +19,23 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Modo práctica coral: una voz del canto a la vez, con bucle A–B,
-/// secciones, velocidad, tono, cuenta de entrada y la letra.
+/// Modo práctica coral: con todas las voces descargadas, la mezcla de voces
+/// (volumen, solo, silencio y desfase por voz); si no, una voz a la vez.
+/// Bucle A–B, secciones, velocidad, tono, cuenta de entrada y la letra.
 class ChoralPracticePage extends StatefulWidget {
   final ChoralSong song;
 
   /// Voz pedida explícitamente; si es null se usa la guardada.
   final ChoralTrack? initial;
 
-  const ChoralPracticePage({super.key, required this.song, this.initial});
+  /// Motor de mezcla (tests); por defecto el de just_audio.
+  final RehearsalEngine Function()? engineFactory;
+
+  /// Abre las partituras en PDF (tests); por defecto el canal nativo.
+  final FileOpener fileOpener;
+
+  const ChoralPracticePage(
+      {super.key, required this.song, this.initial, this.engineFactory, this.fileOpener = const MethodChannelFileOpener()});
 
   static Future<void> open(BuildContext context, ChoralSong song, {ChoralTrack? initial}) =>
       Navigator.of(context).push(SlideLeftRouteBuilder(ChoralPracticePage(song: song, initial: initial)));
@@ -39,12 +53,13 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
   @override
   void initState() {
     super.initState();
-    LocalPathResolver? local;
+    DownloadModel? downloads;
     try {
-      local = context.read<DownloadModel>().localPathFor;
+      downloads = context.read<DownloadModel>();
     } on ProviderNotFoundException {
-      local = null;
+      downloads = null;
     }
+    final LocalPathResolver? local = downloads?.localPathFor;
     try {
       _lyrics = context.read<LyricsRepository>();
     } on ProviderNotFoundException {
@@ -56,7 +71,16 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
       prefs: ChoralPrefs.prefs,
       localPathOf: local,
       initial: widget.initial,
+      engineFactory: widget.engineFactory,
+      downloads: downloads,
     );
+    // Cada práctica suma al progreso del canto (si el modo ensayo lo provee).
+    // En una microtarea: el aviso llega mientras se desmonta la página.
+    final progress = context.read<RehearsalProgressModel?>();
+    if (progress != null) {
+      _model.onSessionEnd =
+          (voice, practiced) => Future.microtask(() => progress.recordSession(widget.song.key, voice, practiced));
+    }
     // Fuera del build: start() toca la cola de SongModel y notifica.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _model.start();
@@ -91,6 +115,7 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
               Text('Práctica coral · ${m.song.tracks.length} voces', style: TextStyle(fontSize: 12, color: muted)),
             ]),
             actions: [
+              SheetMusicActions(songKey: m.song.key, title: m.song.title, opener: widget.fileOpener),
               IconButton(
                 tooltip: 'Mis notas',
                 icon: const Icon(Icons.edit_note_rounded),
@@ -113,6 +138,10 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
                     },
                   ),
               ]),
+              if (m.mixing)
+                ChoralMixSection(model: m)
+              else if (m.downloads != null && m.song.tracks.length >= 2 && m.missingVoices.isNotEmpty)
+                ChoralDownloadAllCard(model: m),
               const SizedBox(height: 12),
               _Progress(model: m),
               _Transport(model: m),
@@ -167,15 +196,14 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final songModel = model.songModel;
     final accent = AppPalette.accentOnOf(context);
-    return StreamBuilder<EngineSnapshot>(
-      stream: songModel.snapshots,
+    return StreamBuilder<Object?>(
+      stream: model.transportChanges,
       builder: (context, _) {
         // Mientras carga la otra voz no hay duración: barra en 0 y «--:--».
-        final known = songModel.duration != null && songModel.duration! > Duration.zero;
-        final dur = known ? songModel.duration! : Duration.zero;
-        final pos = known ? songModel.position : Duration.zero;
+        final known = model.duration != null && model.duration! > Duration.zero;
+        final dur = known ? model.duration! : Duration.zero;
+        final pos = known ? model.position : Duration.zero;
         final max = known ? dur.inMilliseconds.toDouble() : 1.0;
         double frac(Duration d) => (d.inMilliseconds / max).clamp(0.0, 1.0);
         return Column(children: [
@@ -197,7 +225,7 @@ class _Progress extends StatelessWidget {
                     max: max,
                     onChanged: !known
                         ? null
-                        : (v) => songModel.seek(Duration(milliseconds: v.round())),
+                        : (v) => model.seek(Duration(milliseconds: v.round())),
                   ),
                 ),
                 if (model.loopA != null) marker('A', model.loopA!),
@@ -226,7 +254,7 @@ class _Transport extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final songModel = context.watch<SongModel>();
+    context.watch<SongModel>();
     final accent = AppPalette.accentOnOf(context);
     Widget point(String label, Duration? value, VoidCallback onTap) => Tooltip(
           message: value == null ? 'Fijar $label aquí' : '$label en ${_fmt(value)}',
@@ -244,18 +272,25 @@ class _Transport extends StatelessWidget {
             child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
           ),
         );
-    return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-      IconButton(tooltip: 'Retroceder 10 s', icon: const Icon(Icons.replay_10), onPressed: songModel.skipBack),
-      point('A', model.loopA, model.setA),
-      IconButton.filled(
-        tooltip: songModel.isPlaying ? 'Pausar' : 'Reproducir',
-        iconSize: 36,
-        icon: Icon(songModel.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
-        onPressed: songModel.playOrPause,
-      ),
-      point('B', model.loopB, model.setB),
-      IconButton(tooltip: 'Avanzar 10 s', icon: const Icon(Icons.forward_10), onPressed: songModel.skipForward),
-    ]);
+    // En mezcla el estado viene del motor de ensayo, no de SongModel.
+    return StreamBuilder<Object?>(
+      stream: model.transportChanges,
+      builder: (context, _) {
+        final playing = model.isPlaying;
+        return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          IconButton(tooltip: 'Retroceder 10 s', icon: const Icon(Icons.replay_10), onPressed: model.skipBack),
+          point('A', model.loopA, model.setA),
+          IconButton.filled(
+            tooltip: playing ? 'Pausar' : 'Reproducir',
+            iconSize: 36,
+            icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+            onPressed: model.playOrPause,
+          ),
+          point('B', model.loopB, model.setB),
+          IconButton(tooltip: 'Avanzar 10 s', icon: const Icon(Icons.forward_10), onPressed: model.skipForward),
+        ]);
+      },
+    );
   }
 }
 
@@ -329,23 +364,7 @@ class _LoopControls extends StatelessWidget {
       ]),
       if (m.sections.isNotEmpty) ...[
         const SizedBox(height: 6),
-        Wrap(spacing: 8, runSpacing: 4, children: [
-          for (final s in m.sections)
-            Tooltip(
-              message: 'Mantén pulsado para borrar',
-              child: GestureDetector(
-                onLongPress: () {
-                  Haptics.medium();
-                  m.deleteSection(s);
-                },
-                child: ChoiceChip(
-                  label: Text('${s.name} · ${_fmt(s.start)}'),
-                  selected: m.loopA == s.start && m.loopB == s.end,
-                  onSelected: (_) => m.applySection(s),
-                ),
-              ),
-            ),
-        ]),
+        ChoralSectionChips(model: m),
       ],
     ]);
   }
@@ -358,7 +377,8 @@ class _SpeedPitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = model;
-    final speed = context.watch<SongModel>().speed;
+    final songSpeed = context.watch<SongModel>().speed;
+    final speed = m.mixing ? m.speed : songSpeed;
     final muted = AppPalette.mutedOf(context);
     final st = m.semitones;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

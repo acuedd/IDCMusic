@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
+import 'package:church_of_christ/model/repertoires_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/service/backup_service.dart';
@@ -190,5 +191,36 @@ void main() {
   test('un respaldo sin mensajes guardados se sigue leyendo', () {
     final raw = jsonEncode({'app': 'acaplayer', 'version': 1, 'favorites': [], 'playlists': []});
     expect(BackupService.decode(raw).messages, isEmpty);
+  });
+
+  group('TC-008 repertorios', () {
+    Repertoire rep(String id, String name) =>
+        Repertoire(id: id, name: name, songKeys: ['cordero de dios'], voice: 'Tenor', createdAt: DateTime(2026, 12, 1));
+
+    test('un respaldo sin repertorios sigue siendo válido', () {
+      final data = BackupService.decode(jsonEncode({'app': 'acaplayer', 'version': 1, 'favorites': [], 'playlists': []}));
+      expect(data.repertoires, isEmpty);
+    });
+
+    test('encode con 2 repertorios vuelve con los 2 y la versión sigue en 1', () {
+      final raw = BackupService.encode(favorites: const [], playlists: const [], repertoires: [rep('a', 'Navidad'), rep('b', 'Pascua')]);
+      expect((jsonDecode(raw) as Map)['version'], 1);
+      final data = BackupService.decode(raw);
+      expect(data.repertoires.map((r) => r.name), ['Navidad', 'Pascua']);
+      expect(data.repertoires.first.voice, 'Tenor');
+      expect(data.repertoires.first.songKeys, ['cordero de dios']);
+      expect(data.isEmpty, isFalse);
+    });
+
+    test('merge agrega solo los que no existen por id', () {
+      final r = BackupService.merge(
+        favorites: const [],
+        playlists: const [],
+        repertoires: [rep('a', 'Navidad')],
+        incoming: BackupData(repertoires: [rep('a', 'Navidad'), rep('b', 'Pascua')]),
+      );
+      expect(r.repertoires.map((e) => e.id), ['a', 'b']);
+      expect(r.importedRepertoires, 1);
+    });
   });
 }

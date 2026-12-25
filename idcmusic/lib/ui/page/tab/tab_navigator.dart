@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
@@ -13,9 +14,11 @@ import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
 import 'package:church_of_christ/provider/view_state.dart';
 import 'package:church_of_christ/ui/page/library/library_page.dart';
+import 'package:church_of_christ/ui/page/rehearsal/rehearsal_home_page.dart';
 import 'package:church_of_christ/ui/page/tab/favorite_page.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
+import 'package:church_of_christ/ui/page/tab/repertoire_import.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -79,6 +82,8 @@ class _TabNavigatorState extends State<Tabnavigator> {
   Future<void> _onDeepLink(DeepLinkTarget target) => switch (target) {
         SongLink(:final songId) => _openSharedSong(songId),
         PlaylistLink() => _importSharedPlaylist(target),
+        RepertoireLink() => importRepertoire(context, target,
+            readyCatalog: _readyCatalog, waitForRefresh: _waitForRefresh, toast: _toast),
       };
 
   /// Catálogo listo para resolver enlaces (espera la carga inicial).
@@ -231,17 +236,21 @@ class _TabNavigatorState extends State<Tabnavigator> {
     super.dispose();
   }
 
-  final List<Widget> pages = const <Widget>[
-    HomePage(),
-    LibraryPage(showBack: false),
-    FavoritePage(),
-    PlaylistsPage(),
-    SettingsPage(),
-  ];
+  /// La primera pestaña depende del modo: Inicio o Ensayo.
+  static List<Widget> _pagesFor(AppMode mode) => <Widget>[
+        mode == AppMode.rehearsal ? const RehearsalHomePage() : const HomePage(),
+        const LibraryPage(showBack: false),
+        const FavoritePage(),
+        const PlaylistsPage(),
+        const SettingsPage(),
+      ];
 
   @override
   Widget build(BuildContext context) {
     Tabnavigator.debugOnBuild?.call();
+    final mode = AppModeModel.watchMode(context);
+    final pages = _pagesFor(mode);
+    final rehearsal = mode == AppMode.rehearsal;
 
     // «Atrás» en una pestaña distinta de Inicio vuelve a Inicio; desde
     // Inicio sale de la app sin preguntar (la navegación por gestos de
@@ -302,9 +311,9 @@ class _TabNavigatorState extends State<Tabnavigator> {
             },
             items: <BottomNavigationBarItem>[
               BottomNavigationBarItem(
-                icon: Icon(Icons.home_outlined, size: 25.0),
-                activeIcon: _Pill(Icons.home),
-                label: "Inicio",
+                icon: Icon(rehearsal ? Icons.mic_none : Icons.home_outlined, size: 25.0),
+                activeIcon: _Pill(rehearsal ? Icons.mic : Icons.home),
+                label: rehearsal ? "Ensayo" : "Inicio",
               ),
               BottomNavigationBarItem(
                 icon: Icon(Icons.library_music_outlined, size: 25.0),

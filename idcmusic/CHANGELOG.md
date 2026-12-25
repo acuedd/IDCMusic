@@ -1,6 +1,23 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [Sin publicar]
+
+### Biblioteca
+* Compartir como estado: desde el menú de una canción («Compartir como estado») o el botón «Compartir» del reproductor («Como estado») se crea una imagen vertical 9:16 con la portada, el título, el autor y el enlace al canto, en estilo oscuro, claro o con las primeras líneas de la letra, lista para publicarla como estado en Instagram, Facebook o WhatsApp. «Compartir» con enlace y texto sigue igual.
+* El estado puede llevar los primeros 20 s del canto como vídeo con sonido (Android): en «Compartir como estado», el interruptor «Con el audio (20 s)» crea un vídeo vertical con la misma tarjeta y el canto, listo para historias de Instagram, Facebook o WhatsApp. Si el vídeo no se puede crear, se comparte la imagen; la app recuerda la última elección.
+* En el estado con audio se puede elegir qué 20 s del canto van en el vídeo, con un deslizador y preescucha; desde el reproductor arranca en el punto que se está escuchando.
+* El fragmento del estado con audio se elige como en las historias: la forma de onda del canto se desliza bajo un marco fijo de 20 s y el audio sigue sonando en bucle mientras se arrastra, con un cursor que marca lo que se oye; sin descarga la tira muestra barras planas.
+* En el estado con audio la portada se acerca despacio durante el vídeo y puede ir la mascota del widget cantando en una esquina: el interruptor «Con la mascota» (con el nombre de la mascota elegida en Ajustes) la incluye o la quita, y la vista previa la muestra; con «Sin mascota» en Ajustes no aparece. La app recuerda la última elección.
+
+### Modo ensayo
+* Nuevo «Modo ensayo» en Ajustes, pensado para coros, cuartetos y agrupaciones: la pestaña de inicio pasa a ser «Ensayo», con los cantos que tienen voces separadas y cuántas voces hay descargadas. El modo clásico sigue igual.
+* Mezcla de voces en la práctica coral: con todas las voces de un canto descargadas, suenan a la vez y sincronizadas, con volumen por voz, «Solo» y «Silenciar», desfase fino por voz y los mandos de siempre (velocidad, tono, A-B, cuenta) aplicados a todas. Si falta alguna voz, «Descargar todas las voces».
+* Planes de ensayo: listas de cantos con la voz a trabajar y sus secciones; «Comenzar» abre la práctica de cada pendiente y lo marca hecho al volver.
+* Progreso de aprendizaje por canto y voz: sesiones, tiempo practicado, última vez y secciones marcadas como dominadas desde la práctica.
+* Repertorios compartidos: en Listas (modo ensayo) se arman repertorios con voz sugerida y se comparten por enlace de acaplayer.info; quien lo abre lo importa y puede descargar todas las voces de una vez. Van en el respaldo.
+* Partituras: desde la práctica se importa un PDF o imagen del teléfono y queda asociada al canto; las imágenes se ven con zoom en la app y los PDF con el visor del sistema.
+
 ## [4.2.0] - 24 de diciembre de 2026
 El widget de inicio estrena marca, portada y una mascota animada que se elige desde Ajustes.
 

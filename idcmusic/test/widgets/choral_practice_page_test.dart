@@ -2,15 +2,65 @@ import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
+import 'package:church_of_christ/model/choral_practice_model.dart';
+import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/model/rehearsal_progress_model.dart';
+import 'package:church_of_christ/model/sheet_music_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/service/file_opener.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
+import 'package:church_of_christ/ui/page/rehearsal/sheet_music_page.dart';
+import 'package:church_of_christ/ui/widgets/choral_mix_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../model/choral_practice_mix_test.dart' show FakeRehearsalEngine;
 import '../model/choral_practice_model_test.dart' show ChoralFakeEngine;
+
+/// Descargas falsas: [local] son los ids en el teléfono; anota downloadMany.
+class FakeDownloads extends DownloadModel {
+  final Set<int> local;
+  final requested = <List<int>>[];
+  FakeDownloads(this.local) : super(connectivityProbe: () async => true);
+  @override
+  bool isDownload(Song s) => local.contains(s.songid);
+  @override
+  String? localPathFor(Song s) => isDownload(s) ? '/m/${s.songid}' : null;
+  @override
+  Future<DownloadBatchResult> downloadMany(List<Song> songs) async {
+    requested.add([for (final s in songs) s.songid as int]);
+    return const DownloadBatchResult();
+  }
+}
+
+/// Partituras falsas: [sheet] es la guardada; anota las claves importadas.
+class FakeSheets extends SheetMusicModel {
+  SheetMusic? sheet;
+  final imported = <String>[];
+  FakeSheets(this.sheet, SharedPreferences prefs) : super(prefs: prefs);
+  @override
+  SheetMusic? of(String songKey) => sheet;
+  @override
+  Future<SheetMusic?> importFor(String songKey, {SheetPicker? picker}) async {
+    imported.add(songKey);
+    return null;
+  }
+}
+
+/// Abridor falso: anota (ruta, mime) y responde [answer].
+class FakeOpener implements FileOpener {
+  final bool answer;
+  final calls = <(String, String)>[];
+  FakeOpener(this.answer);
+  @override
+  Future<bool> open(String path, String mime) async {
+    calls.add((path, mime));
+    return answer;
+  }
+}
 
 void main() {
   late ChoralFakeEngine engine;
@@ -19,6 +69,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     StorageManager.sharedPreferences = await SharedPreferences.getInstance();
+    StorageManager.documentsDirectory = Directory.systemTemp;
     engine = ChoralFakeEngine();
     songModel = SongModel(engine: engine);
   });
@@ -70,5 +121,220 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     songModel.dispose();
+  });
+
+  Future<void> mount(WidgetTester tester, ChoralSong song, DownloadModel downloads, FakeRehearsalEngine mixer) async {
+    tester.view.physicalSize = const Size(411, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<LyricsRepository>.value(value: lyrics),
+          ChangeNotifierProvider<SongModel>.value(value: songModel),
+          ChangeNotifierProvider<DownloadModel>.value(value: downloads),
+        ],
+        child: MaterialApp(home: ChoralPracticePage(song: song, engineFactory: () => mixer)),
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+  }
+
+  final trio = ChoralSongs.group([
+    for (final (id, voice) in [(11, 'Soprano'), (12, 'Contralto'), (13, 'Tenor')])
+      Song(songid: id, title: '$voice vox estudio - Cerca de ti', url: 'u'),
+  ]).single;
+
+  testWidgets('TC-010: en mezcla hay una fila por voz; mover contralto cambia su volumen', (tester) async {
+    final mixer = FakeRehearsalEngine();
+    await mount(tester, trio, FakeDownloads({11, 12, 13}), mixer);
+    expect(find.text('MEZCLA'), findsOneWidget);
+    final sliders = find.descendant(of: find.byType(ChoralMixSection), matching: find.byType(Slider));
+    expect(sliders, findsNWidgets(3));
+    expect(find.byTooltip('Solo esta voz'), findsNWidgets(3));
+    expect(find.byTooltip('Silenciar'), findsNWidgets(3));
+    expect(find.text('Descargar todas las voces'), findsNothing);
+
+    tester.widget<Slider>(sliders.at(1)).onChanged!(0.4);
+    await tester.pump();
+    expect(mixer.volumes['12'], 0.4);
+    expect(find.text('40 %'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Solo esta voz').first);
+    await tester.pump();
+    expect(mixer.volumes, {'11': 1.0, '12': 0.0, '13': 0.0});
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    expect(mixer.disposed, isTrue);
+    songModel.dispose();
+  });
+
+  testWidgets('TC-011: faltan 2 voces → «Descargar todas las voces» las pide', (tester) async {
+    final mixer = FakeRehearsalEngine();
+    final downloads = FakeDownloads({11});
+    await mount(tester, trio, downloads, mixer);
+    expect(find.text('MEZCLA'), findsNothing);
+    expect(find.text('Descarga todas las voces para mezclarlas'), findsOneWidget);
+    expect(songModel.currentSong.songid, 11, reason: 'una voz por SongModel, como hoy');
+
+    await tester.tap(find.text('Descargar todas las voces'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(downloads.requested, [
+      [12, 13]
+    ]);
+
+    await tester.pumpWidget(const SizedBox());
+    songModel.dispose();
+  });
+
+  testWidgets('TC-008: marcar una sección como dominada llama setSectionMastered y muestra ✓', (tester) async {
+    tester.view.physicalSize = const Size(411, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await StorageManager.sharedPreferences.setString('${ChoralPracticeModel.kSectionsPrefix}${choral.key}',
+        '[{"name":"Coro","start":10000,"end":20000}]');
+    final progress = RehearsalProgressModel(prefs: StorageManager.sharedPreferences);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<LyricsRepository>.value(value: lyrics),
+          ChangeNotifierProvider<SongModel>.value(value: songModel),
+          ChangeNotifierProvider<RehearsalProgressModel>.value(value: progress),
+        ],
+        child: MaterialApp(home: ChoralPracticePage(song: choral)),
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    expect(find.textContaining('Coro · 0:10'), findsOneWidget);
+    expect(find.textContaining('✓'), findsNothing);
+
+    await tester.longPress(find.textContaining('Coro · 0:10'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Marcar como dominada'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pumpAndSettle();
+    expect(progress.isMastered(choral.key, 'Soprano 1', 'Coro'), isTrue);
+    expect(find.textContaining('✓ Coro'), findsOneWidget);
+
+    await tester.longPress(find.textContaining('Coro · 0:10'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quitar dominada'), findsOneWidget);
+    await tester.tap(find.text('Quitar dominada'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pumpAndSettle();
+    expect(progress.isMastered(choral.key, 'Soprano 1', 'Coro'), isFalse);
+
+    // Al cerrar la práctica tras 40 s sonando, el progreso suma una sesión.
+    await tester.runAsync(() async {
+      for (var i = 1; i <= 40; i++) {
+        engine.emit(isPlaying: true, at: Duration(seconds: i));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    });
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    expect(progress.of(choral.key, 'Soprano 1').sessions, 1);
+    songModel.dispose();
+  });
+
+  SheetMusic sheetOf(SheetKind kind) => SheetMusic(
+      songKey: choral.key, path: '/docs/partituras/x.${kind.name}', kind: kind, name: 'x', addedAt: DateTime(2026));
+
+  Future<void> mountSheets(WidgetTester tester, FakeSheets sheets, FakeOpener opener) async {
+    tester.view.physicalSize = const Size(411, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<LyricsRepository>.value(value: lyrics),
+          ChangeNotifierProvider<SongModel>.value(value: songModel),
+          ChangeNotifierProvider<SheetMusicModel>.value(value: sheets),
+        ],
+        child: MaterialApp(home: ChoralPracticePage(song: choral, fileOpener: opener)),
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+  }
+
+  Future<void> unmount(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    songModel.dispose();
+  }
+
+  testWidgets('TC-004: partitura en imagen abre SheetMusicPage; en PDF va al FileOpener', (tester) async {
+    final sheets = FakeSheets(sheetOf(SheetKind.image), StorageManager.sharedPreferences);
+    final opener = FakeOpener(true);
+    await mountSheets(tester, sheets, opener);
+    expect(find.byTooltip('Opciones de partitura'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.library_music));
+    await tester.pumpAndSettle();
+    expect(find.byType(SheetMusicPage), findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(opener.calls, isEmpty);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    sheets.sheet = sheetOf(SheetKind.pdf);
+    sheets.notifyListeners();
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.library_music));
+    await tester.pumpAndSettle();
+    expect(opener.calls, [('/docs/partituras/x.pdf', 'application/pdf')]);
+    expect(find.byType(SheetMusicPage), findsNothing);
+    expect(find.text('No hay una app para abrir PDF'), findsNothing);
+    expect(sheets.imported, isEmpty);
+    await unmount(tester);
+  });
+
+  testWidgets('TC-005: sin partitura importa con la clave del canto; sin visor de PDF avisa', (tester) async {
+    final sheets = FakeSheets(null, StorageManager.sharedPreferences);
+    final opener = FakeOpener(false);
+    await mountSheets(tester, sheets, opener);
+    expect(find.byTooltip('Opciones de partitura'), findsNothing, reason: 'sin partitura no hay Reemplazar/Quitar');
+
+    await tester.tap(find.byIcon(Icons.library_music));
+    await tester.pumpAndSettle();
+    expect(sheets.imported, [choral.key]);
+    expect(opener.calls, isEmpty);
+
+    sheets.sheet = sheetOf(SheetKind.pdf);
+    sheets.notifyListeners();
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.library_music));
+    await tester.pumpAndSettle();
+    expect(opener.calls, hasLength(1));
+    expect(find.text('No hay una app para abrir PDF'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Opciones de partitura'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reemplazar'));
+    await tester.pumpAndSettle();
+    expect(sheets.imported, [choral.key, choral.key]);
+    await unmount(tester);
+  });
+
+  testWidgets('sin SheetMusicModel en el árbol no aparece «Partitura»', (tester) async {
+    await mountSheets(tester, FakeSheets(null, StorageManager.sharedPreferences), FakeOpener(true));
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<LyricsRepository>.value(value: lyrics),
+          ChangeNotifierProvider<SongModel>.value(value: songModel),
+        ],
+        child: MaterialApp(home: ChoralPracticePage(song: choral)),
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    expect(find.byIcon(Icons.library_music), findsNothing);
+    await unmount(tester);
   });
 }
