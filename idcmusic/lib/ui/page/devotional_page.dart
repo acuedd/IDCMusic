@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -53,6 +55,10 @@ class DevotionalPage extends StatefulWidget {
   /// «Hoy» de la tira; fijo en tests.
   final DateTime? today;
 
+  /// Reloj del que sale «hoy» si no se fija [today]; por defecto
+  /// [DateTime.now].
+  final DateTime Function()? clock;
+
   /// Cómo reproducir el canto; por defecto abre el reproductor.
   final void Function(BuildContext context, Song song)? onPlay;
 
@@ -60,7 +66,7 @@ class DevotionalPage extends StatefulWidget {
   /// [StoryShareSheet].
   final void Function(BuildContext context, Song song, DevotionalText devotional)? onShareStory;
 
-  const DevotionalPage({super.key, this.day, this.today, this.onPlay, this.onShareStory});
+  const DevotionalPage({super.key, this.day, this.today, this.clock, this.onPlay, this.onShareStory});
 
   static Future<void> open(BuildContext context, {DateTime? day}) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => DevotionalPage(day: day)));
@@ -69,9 +75,51 @@ class DevotionalPage extends StatefulWidget {
   State<DevotionalPage> createState() => _DevotionalPageState();
 }
 
-class _DevotionalPageState extends State<DevotionalPage> {
-  late final DateTime _today = _dateOnly(widget.today ?? DateTime.now());
+class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObserver {
+  late DateTime _today = _dateOnly(_now());
   late DateTime _day = _initialDay();
+  Timer? _midnight;
+
+  DateTime _now() => widget.today ?? (widget.clock ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleMidnight();
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshToday(follow: true);
+  }
+
+  /// Con la página a la vista, el día nuevo aparece en la tira a medianoche.
+  void _scheduleMidnight() {
+    _midnight?.cancel();
+    if (widget.today != null) return;
+    final now = _now();
+    _midnight = Timer(DateTime(now.year, now.month, now.day + 1).difference(now), _refreshToday);
+  }
+
+  /// Recalcula «hoy». Con [follow], quien estaba en el devocional de hoy pasa
+  /// al del día nuevo; sin él no se cambia el texto a mitad de lectura.
+  void _refreshToday({bool follow = false}) {
+    _scheduleMidnight();
+    final today = _dateOnly(_now());
+    if (today == _today) return;
+    setState(() {
+      if (follow && _day == _today || _day.isAfter(today)) _day = today;
+      _today = today;
+    });
+  }
 
   DateTime _initialDay() {
     final d = _dateOnly(widget.day ?? _today);

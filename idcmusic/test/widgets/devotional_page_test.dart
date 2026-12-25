@@ -169,4 +169,58 @@ void main() {
     await pump(tester, day: DateTime(2027, 6, 20));
     expect(find.text(messageFor(today).text), findsOneWidget);
   });
+
+  group('H-02 la página sigue abierta tras la medianoche', () {
+    late DateTime clock;
+
+    Future<void> pumpAt(WidgetTester tester, DateTime now) async {
+      clock = now;
+      SharedPreferences.setMockInitialValues({});
+      final model = DailyMessageModel(songs: () => songs);
+      await tester.runAsync(model.load);
+      await tester.pumpWidget(ChangeNotifierProvider<DailyMessageModel>.value(
+        value: model,
+        child: MaterialApp(home: DevotionalPage(clock: () => clock)),
+      ));
+      await tester.pump();
+    }
+
+    void lifecycle(WidgetTester tester, List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+
+    Future<void> backgroundUntil(WidgetTester tester, DateTime now) async {
+      lifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]);
+      clock = now;
+      lifecycle(tester, [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]);
+      await tester.pump();
+    }
+
+    testWidgets('al volver al primer plano la tira llega a hoy y muestra su mensaje', (tester) async {
+      await pumpAt(tester, DateTime(2027, 6, 15, 23, 50));
+      await backgroundUntil(tester, DateTime(2027, 6, 16, 7));
+      expect(chip(DateTime(2027, 6, 16)), findsOneWidget);
+      expect(chip(DateTime(2027, 6, 9)), findsNothing);
+      expect(find.text(messageFor(DateTime(2027, 6, 16)).text), findsOneWidget);
+    });
+
+    testWidgets('al volver respeta el día anterior que se estaba leyendo', (tester) async {
+      await pumpAt(tester, DateTime(2027, 6, 15, 23, 50));
+      await tester.tap(chip(DateTime(2027, 6, 13)));
+      await backgroundUntil(tester, DateTime(2027, 6, 16, 7));
+      expect(chip(DateTime(2027, 6, 16)), findsOneWidget);
+      expect(find.text(messageFor(DateTime(2027, 6, 13)).text), findsOneWidget);
+    });
+
+    testWidgets('en primer plano aparece el día nuevo sin cambiar lo que se lee', (tester) async {
+      await pumpAt(tester, DateTime(2027, 6, 15, 23, 50));
+      clock = DateTime(2027, 6, 16);
+      await tester.pump(const Duration(minutes: 10));
+      expect(chip(DateTime(2027, 6, 16)), findsOneWidget);
+      expect(find.text(messageFor(today).text), findsOneWidget);
+      // Y vuelve a programarse para la medianoche siguiente.
+      clock = DateTime(2027, 6, 17);
+      await tester.pump(const Duration(days: 1));
+      expect(chip(DateTime(2027, 6, 17)), findsOneWidget);
+    });
+  });
 }
