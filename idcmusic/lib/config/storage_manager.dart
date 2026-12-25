@@ -19,6 +19,10 @@ class StorageManager {
   static late Directory temporaryDirectory;
   static late Directory documentsDirectory;
 
+  /// Datos propios de la app (en Android, `filesDir`): ahí van las partituras,
+  /// que el FileProvider comparte desde `files/partituras/`.
+  static late Directory supportDirectory;
+
   /// Nombre del archivo que usaba `localstorage` para favoritas y descargas.
   static const legacyBucket = 'kLocalStorageSearch';
 
@@ -26,6 +30,7 @@ class StorageManager {
     sharedPreferences = await SharedPreferences.getInstance();
     temporaryDirectory = await getTemporaryDirectory();
     documentsDirectory = await getApplicationDocumentsDirectory();
+    supportDirectory = await getApplicationSupportDirectory();
   }
 
   /// Lee una lista de mapas guardada bajo [key]; si no existe, migra la del

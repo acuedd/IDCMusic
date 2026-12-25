@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Partituras importadas: SheetMusicModel las copia a getApplicationSupportDirectory()
+     (en Android, filesDir) + partituras/. -->
+<paths>
+    <files-path name="partituras" path="partituras/" />
+</paths>

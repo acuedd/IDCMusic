@@ -1,5 +1,6 @@
 import 'package:church_of_christ/model/rehearsal_plans_model.dart';
 import 'package:church_of_christ/model/rehearsal_progress_model.dart';
+import 'package:church_of_christ/model/sheet_music_model.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
@@ -8,4 +9,5 @@ import 'package:provider/single_child_widget.dart';
 List<SingleChildWidget> rehearsalProviders() => <SingleChildWidget>[
       ChangeNotifierProvider<RehearsalProgressModel>(create: (_) => RehearsalProgressModel()),
       ChangeNotifierProvider<RehearsalPlansModel>(create: (_) => RehearsalPlansModel()),
+      ChangeNotifierProvider<SheetMusicModel>(create: (_) => SheetMusicModel()),
     ];

@@ -10,9 +10,11 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import kotlin.concurrent.thread
 
 class MainActivity : AudioServiceActivity() {
@@ -21,6 +23,7 @@ class MainActivity : AudioServiceActivity() {
         private const val CHANNEL = "gt.com.acuedd.idcmusic/playback_controls"
         private const val WIDGET_CHANNEL = "gt.com.acuedd.idcmusic/widget"
         private const val STORY_CHANNEL = "gt.com.acuedd.idcmusic/story"
+        private const val FILES_CHANNEL = "gt.com.acuedd.idcmusic/files"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -45,6 +48,14 @@ class MainActivity : AudioServiceActivity() {
                 "pin" -> result.success(pinWidget())
                 else -> result.notImplemented()
             }
+        }
+        // Partituras: abre el archivo con la app del sistema; false si no hay visor.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, FILES_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method != "open") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            result.success(openFile(call.argument<String>("path"), call.argument<String>("mime") ?: "*/*"))
         }
         // Estado con audio: el MP4 se codifica en un hilo propio y la respuesta vuelve al principal.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, STORY_CHANNEL).setMethodCallHandler { call, result ->
@@ -79,6 +90,22 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
         }
+    }
+
+    /** ACTION_VIEW con permiso de lectura temporal sobre el content:// del FileProvider. */
+    private fun openFile(path: String?, mime: String): Boolean {
+        val file = path?.let { File(it) } ?: return false
+        if (!file.exists()) return false
+        val uri = try {
+            FileProvider.getUriForFile(this, "$packageName.files", file)
+        } catch (e: IllegalArgumentException) {
+            return false
+        }
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // startSafely atrapa ActivityNotFoundException: sin visor devuelve false.
+        return startSafely(intent)
     }
 
     /** Anclar widgets desde la app existe desde Android 8 y depende del lanzador. */
