@@ -194,9 +194,12 @@ class ChoralSongs {
     final t = song.choralTrack;
     if (t == null) return null;
     final all = [for (final s in catalog) if (s.choralTrack case final ChoralTrack x) x];
-    if (!all.any((x) => x.song == song)) all.add(t);
+    // La canción puede ser otra instancia (cola, enlace): se usa la pista del
+    // catálogo con el mismo songid, porque [_keys] se indexa por instancia.
+    final own = all.where((x) => x.song.songid == song.songid).firstOrNull;
+    if (own == null) all.add(t);
     final keys = _keys(all);
-    final key = keys[t]!;
+    final key = keys[own ?? t]!;
     return _build(key, [for (final x in all) if (keys[x] == key) x]);
   }
 
