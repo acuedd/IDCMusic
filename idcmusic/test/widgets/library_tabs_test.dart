@@ -89,6 +89,31 @@ void main() {
     expect(find.text('ÁLBUM 0 (10)'), findsOneWidget);
   });
 
+  testWidgets('Descargadas vacía explica qué hacer; sin a dónde ir no ofrece el botón', (tester) async {
+    await show(tester, const DownloadsTab(), downloads: _FakeDownloads(const [], 0));
+    expect(find.text('Aún no tienes descargas'), findsOneWidget);
+    expect(find.text('Descarga canciones con el icono de nube en cualquier lista'), findsOneWidget);
+    expect(find.text('Explorar el catálogo'), findsNothing);
+  });
+
+  testWidgets('Descargadas vacía abierta encima de Inicio: «Explorar el catálogo» vuelve', (tester) async {
+    await show(
+        tester,
+        Builder(
+            builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const Scaffold(body: DownloadsTab()))),
+                child: const Text('abrir'))),
+        downloads: _FakeDownloads(const [], 0));
+    await tester.tap(find.text('abrir'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Explorar el catálogo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DownloadsTab), findsNothing);
+    expect(find.text('abrir'), findsOneWidget);
+  });
+
   testWidgets('TC-003 Álbumes construye menos portadas que álbumes', (tester) async {
     final collections = List.generate(
         200, (i) => Collection(id: i, name_collection: 'Álbum $i', release_date: '2020-01-01', fullname: 'Coro'));

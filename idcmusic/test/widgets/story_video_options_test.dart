@@ -29,7 +29,7 @@ class _FakeImages extends StoryShareService {
   Future<ui.Image?> loadCover(Song song) async => null;
 
   @override
-  Future<void> share(Song song, StoryStyle style, {List<String> lyricLines = const []}) async => lines.add(lyricLines);
+  Future<void> share(Song song, StoryStyle style, {List<String> lyricLines = const [], DevotionalText? devotional}) async => lines.add(lyricLines);
 }
 
 /// Vídeo sin nativo: anota lo que recibe.
@@ -56,7 +56,8 @@ class _FakeVideo extends StoryVideoService {
       Duration start = Duration.zero,
       WidgetMascot? mascot,
       MascotCorner mascotCorner = MascotCorner.bottomRight,
-      CoverMotion coverMotion = CoverMotion.zoom}) async {
+      CoverMotion coverMotion = CoverMotion.zoom,
+      DevotionalText? devotional}) async {
     mascots.add(mascot);
     corners.add(mascotCorner);
     motions.add(coverMotion);

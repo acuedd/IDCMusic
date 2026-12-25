@@ -8,7 +8,9 @@ import 'package:church_of_christ/ui/page/album_page.dart';
 import 'package:church_of_christ/ui/page/artist_detail_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/empty_state.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
+import 'package:church_of_christ/ui/widgets/tab_switcher.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
@@ -420,18 +422,11 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
     }
 
     if (all.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.cloud_download_outlined, size: 48, color: AppPalette.mutedOf(context)),
-            const SizedBox(height: 12),
-            Text('No tienes descargas', style: GetTextStyle.L(context)),
-            const SizedBox(height: 6),
-            Text('Descarga canciones con el icono de nube en cualquier lista',
-                textAlign: TextAlign.center, style: GetTextStyle.S(context)),
-          ]),
-        ),
+      return const EmptyState(
+        icon: Icons.cloud_download_outlined,
+        title: 'Aún no tienes descargas',
+        message: 'Descarga canciones con el icono de nube en cualquier lista',
+        action: ExploreCatalogButton(),
       );
     }
 

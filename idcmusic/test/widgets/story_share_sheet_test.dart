@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:church_of_christ/config/storage_manager.dart';
@@ -18,9 +19,13 @@ import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
+import 'package:church_of_christ/ui/widgets/story_scroll_fill.dart';
+import 'package:church_of_christ/ui/widgets/story_share_options.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
+import 'package:church_of_christ/ui/widgets/story_video_options.dart';
 import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,13 +37,16 @@ class _FakeService extends StoryShareService {
   _FakeService({this.fail = false});
   final bool fail;
   final calls = <(Song, StoryStyle)>[];
+  final devotionals = <DevotionalText?>[];
 
   @override
   Future<ui.Image?> loadCover(Song song) async => null;
 
   @override
-  Future<void> share(Song song, StoryStyle style, {List<String> lyricLines = const []}) async {
+  Future<void> share(Song song, StoryStyle style,
+      {List<String> lyricLines = const [], DevotionalText? devotional}) async {
     calls.add((song, style));
+    devotionals.add(devotional);
     if (fail) throw Exception('sin espacio');
   }
 }
@@ -54,6 +62,7 @@ class _FakeVideoService extends StoryVideoService {
   final calls = <(Song, StoryStyle, bool)>[];
   final starts = <Duration>[];
   final mascots = <WidgetMascot?>[];
+  final devotionals = <DevotionalText?>[];
 
   @override
   bool get isSupported => true;
@@ -74,8 +83,10 @@ class _FakeVideoService extends StoryVideoService {
       Duration start = Duration.zero,
       WidgetMascot? mascot,
       MascotCorner mascotCorner = MascotCorner.bottomRight,
-      CoverMotion coverMotion = CoverMotion.zoom}) async {
+      CoverMotion coverMotion = CoverMotion.zoom,
+      DevotionalText? devotional}) async {
     calls.add((song, style, withAudio));
+    devotionals.add(devotional);
     starts.add(start);
     mascots.add(mascot);
     if (gate != null) await gate!.future;
@@ -146,7 +157,8 @@ void main() {
       Duration? startAt,
       Duration? duration,
       StoryPreviewPlayer Function()? previewPlayer,
-      WidgetSettingsModel? widgets}) async {
+      WidgetSettingsModel? widgets,
+      DevotionalText? devotional}) async {
     tester.view.physicalSize = const Size(411, 891);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -161,7 +173,8 @@ void main() {
                 videoSupported: videoSupported,
                 startAt: startAt,
                 duration: duration,
-                previewPlayer: previewPlayer),
+                previewPlayer: previewPlayer,
+                devotional: devotional),
             child: const Text('abrir'),
           ),
         ),
@@ -195,6 +208,14 @@ void main() {
       }));
     return LyricsCache(path: file.path);
   }
+
+  testWidgets('tirar de la hoja hacia abajo la cierra aunque el contenido se desplace', (tester) async {
+    await open(tester, _FakeService(), emptyCache(), video: null);
+    expect(find.text('Compartir como estado'), findsOneWidget);
+    await tester.fling(find.byType(StoryCard), const Offset(0, 700), 2500);
+    await tester.pumpAndSettle();
+    expect(find.text('Compartir como estado'), findsNothing, reason: 'el gesto de cerrar debe llegar a la hoja');
+  });
 
   testWidgets('TC-010 sin letra: chips Oscuro y Claro, vista previa oscura', (tester) async {
     await open(tester, _FakeService(), emptyCache());
@@ -304,6 +325,47 @@ void main() {
     await open(tester, _FakeService(), emptyCache(),
         video: _FakeVideoService(), videoSupported: true, previewPlayer: _FakePreview.new);
     expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Con el audio (20 s)')).value, isTrue);
+  });
+
+  group('devocional', () {
+    const devotional = DevotionalText('Jehová es mi pastor; nada me faltará.', 'Salmos 23:1', 'David fue pastor.');
+    Finder chip() => find.widgetWithText(ChoiceChip, 'Devocional');
+
+    testWidgets('TC-004 con texto el chip va primero, elegido, y la vista previa lo usa', (tester) async {
+      final service = _FakeService();
+      await open(tester, service, cacheWithLyrics(), devotional: devotional);
+      final chips = tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)).toList();
+      expect([for (final c in chips) (c.label as Text).data], ['Devocional', 'Oscuro', 'Claro', 'Con letra']);
+      expect([for (final c in chips) c.selected], [true, false, false, false]);
+      final card = tester.widget<StoryCard>(find.byType(StoryCard));
+      expect(card.style, StoryStyle.devotional);
+      expect(card.devotional, same(devotional));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Compartir estado'));
+      await tester.pumpAndSettle();
+      expect(service.calls, [(song, StoryStyle.devotional)]);
+      expect(service.devotionals, [same(devotional)]);
+    });
+
+    testWidgets('TC-004 sin texto no hay chip y abre en Oscuro', (tester) async {
+      await open(tester, _FakeService(), emptyCache());
+      expect(chip(), findsNothing);
+      expect(tester.widget<StoryCard>(find.byType(StoryCard)).style, StoryStyle.dark);
+    });
+
+    testWidgets('TC-004 el vídeo y su imagen de respaldo reciben el texto', (tester) async {
+      final images = _FakeService();
+      final video = _FakeVideoService(fail: true);
+      await open(tester, images, emptyCache(),
+          video: video, videoSupported: true, previewPlayer: _FakePreview.new, devotional: devotional);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+      await tester.tap(find.text('Compartir estado'));
+      await tester.pumpAndSettle();
+      expect(video.calls, [(song, StoryStyle.devotional, true)]);
+      expect(video.devotionals, [same(devotional)]);
+      expect(images.devotionals, [same(devotional)]);
+    });
   });
 
   group('fragmento del audio', () {
@@ -548,6 +610,28 @@ void main() {
       expect(tester.widget<SwitchListTile>(tile()).value, isFalse);
     });
 
+    testWidgets('en Devocional no se elige esquina; al volver a otro estilo reaparece la guardada', (tester) async {
+      final model = await widgets(tester, 'choir', extra: {kStoryWithAudio: true, kStoryMascotCorner: 'top_left'});
+      await open(tester, _FakeService(), emptyCache(),
+          video: _FakeVideoService(),
+          videoSupported: true,
+          widgets: model,
+          previewPlayer: _FakePreview.new,
+          devotional: const DevotionalText('Dios es amor.', '1 Juan 4:8', ''));
+      final previewTap = find.byKey(const ValueKey('story-preview-tap'));
+      expect(tile(), findsOneWidget);
+      expect(find.text('Esquina'), findsNothing);
+      expect(previewTap, findsNothing, reason: 'tocar la vista previa tampoco cambia la esquina');
+
+      final dark = find.widgetWithText(ChoiceChip, 'Oscuro');
+      await tester.tap(dark);
+      await tester.pumpAndSettle();
+      expect(find.text('Esquina'), findsOneWidget);
+      expect(previewTap, findsOneWidget);
+      expect(tester.widget<StoryCard>(find.byType(StoryCard)).mascotCorner, MascotCorner.topLeft);
+      expect(StorageManager.sharedPreferences.getString(kStoryMascotCorner), 'top_left');
+    });
+
     testWidgets('en modo imagen la mascota nunca va', (tester) async {
       final model = await widgets(tester, 'choir');
       final images = _FakeService();
@@ -558,5 +642,117 @@ void main() {
       await tester.pumpAndSettle();
       expect(images.calls.length, 1);
     });
+  });
+
+  group('pantalla pequeña y letra grande', () {
+    const devotional = DevotionalText('El Señor es mi pastor', 'Salmos 23:1', 'Una línea.');
+
+    setUpAll(() async {
+      final loader = FontLoader('Nunito');
+      for (final f in ['Regular', 'Bold']) {
+        loader.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Nunito-$f.ttf').readAsBytesSync())));
+      }
+      await loader.load();
+    });
+
+    Widget scaled(double scale, Widget child) => Builder(
+        builder: (c) =>
+            MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: child));
+
+    for (final style in [StoryStyle.dark, StoryStyle.devotional]) {
+      testWidgets('H-03 la vista previa ${style.name} no hereda la letra del sistema ni desborda', (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        for (final scale in [1.0, 1.5, 2.0]) {
+          await tester.pumpWidget(MaterialApp(
+            theme: ThemeData(fontFamily: 'Nunito'),
+            home: Scaffold(
+              body: scaled(
+                scale,
+                StoryStylePicker(
+                  song: Song(
+                      songid: 9,
+                      title: 'Cuán grande es la fidelidad del Señor para con todos los que le buscan',
+                      author: 'Coro de la Iglesia'),
+                  style: style,
+                  onChanged: (_) {},
+                  devotional: devotional,
+                ),
+              ),
+            ),
+          ));
+          expect(tester.takeException(), isNull, reason: 'x$scale');
+          expect(MediaQuery.textScalerOf(tester.element(find.byType(StoryCard))), TextScaler.noScaling);
+        }
+      });
+    }
+
+    for (final size in const [Size(320, 568), Size(360, 640), Size(411, 891)]) {
+      testWidgets('H-14 a ${size.width.toInt()}×${size.height.toInt()} todo es alcanzable y la vista previa se ve',
+          (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        // Con audio la portada se anima sin fin y pumpAndSettle no terminaría.
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        for (final scale in [1.0, 1.3, 1.5, 2.0]) {
+          for (final audio in [false, true]) {
+            final reason = 'x$scale audio=$audio';
+            SharedPreferences.setMockInitialValues({kStoryWithAudio: audio});
+            await tester.pumpWidget(MaterialApp(
+              key: UniqueKey(),
+              theme: ThemeData(fontFamily: 'Nunito'),
+              builder: (_, child) => scaled(scale, child!),
+              home: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => StoryShareSheet.show(context, longSong,
+                      service: _FakeService(),
+                      lyricsCache: emptyCache(),
+                      video: _FakeVideoService(),
+                      videoSupported: true,
+                      mascot: WidgetMascot.voice,
+                      devotional: devotional),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ));
+            await tester.tap(find.text('abrir'));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: reason);
+            expect(find.byType(StoryFragmentPicker), audio ? findsOneWidget : findsNothing, reason: reason);
+            final preview = find.ancestor(of: find.byType(StoryCard), matching: find.byType(AspectRatio)).first;
+            final zone = tester.getSize(find.byType(StoryScrollFill)).height;
+            final height = tester.getSize(preview).height;
+            expect(height, greaterThanOrEqualTo(audio ? math.max(160, zone / 2 - 0.01) : 160),
+                reason: '$reason zona=$zone');
+            if (scale == 1.0) {
+              // Con audio crece solo hasta media zona; sin él no empuja el interruptor bajo el pliegue.
+              if (audio) expect(height, closeTo(math.max(160, zone / 2), 0.01), reason: reason);
+              expect(find.text('Con el audio (20 s)').hitTestable(), findsOneWidget, reason: reason);
+            }
+            // El botón queda fijo, sin tener que desplazar.
+            expect(find.text('Compartir estado').hitTestable(), findsOneWidget, reason: reason);
+            for (final style in [StoryStyle.light, StoryStyle.dark, StoryStyle.devotional]) {
+              final chip = find.widgetWithText(ChoiceChip, style.label);
+              await tester.ensureVisible(chip);
+              await tester.pumpAndSettle();
+              expect(chip.hitTestable(), findsOneWidget, reason: '$reason ${style.label}');
+              await tester.tap(chip);
+              await tester.pumpAndSettle();
+              expect(tester.widget<StoryCard>(find.byType(StoryCard)).style, style, reason: reason);
+            }
+            if (audio) {
+              final mascot = find.text('Con la mascota');
+              await tester.ensureVisible(mascot);
+              await tester.pumpAndSettle();
+              expect(mascot.hitTestable(), findsOneWidget, reason: reason);
+            }
+          }
+        }
+      });
+    }
   });
 }

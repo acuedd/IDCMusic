@@ -19,6 +19,7 @@ import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_home_page.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/tab_navigator.dart';
+import 'package:church_of_christ/ui/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -164,6 +165,27 @@ void main() {
     expect(find.descendant(of: bar, matching: find.text('Inicio')), findsOneWidget);
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.byType(RehearsalHomePage), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('«Explorar el catálogo» en Favoritas salta a Inicio y su icono deja de animarse', (tester) async {
+    await tester.pumpWidget(shell(AppModeModel(prefs: StorageManager.sharedPreferences)));
+    await tester.pump(const Duration(milliseconds: 100));
+    BottomNavigationBar bar() => tester.widget(find.byType(BottomNavigationBar));
+    bool ticking() => TickerMode.valuesOf(tester.element(find.byType(EmptyState, skipOffstage: false))).enabled;
+
+    await tester.tap(find.text('Favoritas'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(bar().currentIndex, 2);
+    expect(ticking(), isTrue);
+
+    await tester.tap(find.text('Explorar el catálogo'));
+    await tester.pump();
+    expect(bar().currentIndex, 0);
+    expect(ticking(), isFalse, reason: 'la pestaña sigue viva, pero quieta');
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));

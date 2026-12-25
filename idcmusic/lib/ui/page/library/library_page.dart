@@ -86,6 +86,13 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
         onPressed: () => StatsPage.open(context),
       );
 
+  /// La pestaña sigue viva fuera de la vista: ahí se pausan sus animaciones.
+  Widget _live(int index, Widget child) => AnimatedBuilder(
+        animation: _tabs.animation!,
+        child: child,
+        builder: (_, child) => TickerMode(enabled: (_tabs.animation!.value - index).abs() < 1, child: child!),
+      );
+
   @override
   Widget build(BuildContext context) {
     final home = context.watch<HomeModel>();
@@ -136,8 +143,8 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
               guarded((c) => AlbumsTab(catalog: c)),
               guarded((c) => ArtistsTab(catalog: c)),
               guarded((c) => SongsTab(catalog: c)),
-              if (_hasDownloads) const DownloadsTab(),
-              if (_hasDownloads) const LocalTab(),
+              if (_hasDownloads) _live(3, const DownloadsTab()),
+              if (_hasDownloads) _live(4, const LocalTab()),
             ]),
           ),
         ]),

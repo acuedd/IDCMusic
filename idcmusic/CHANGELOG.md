@@ -1,6 +1,22 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [4.4.0] - 25 de diciembre de 2026
+Llega el Devocional musical con su propia plantilla para compartir, y las pantallas vacías de la biblioteca ahora ayudan a empezar.
+
+### Inicio
+* Devocional musical: al tocar el «Mensaje de hoy» (o la notificación diaria) se abre el devocional del día, con una tira de los últimos 7 días, el versículo, una reflexión y una oración breves, y el canto del día elegido para ese pasaje; desde ahí se reproduce, se guarda o se comparte. La tarjeta de inicio ofrece «Leer devocional ›» y mantener pulsado copia el mensaje.
+* «Guardados» pasa a ser «Mis devocionales», agrupados por mes; cada uno abre su devocional completo.
+* Compartir como estado estrena la plantilla «Devocional»: versículo, referencia, primera frase de la reflexión y el canto del día sobre la portada, en imagen o en vídeo con audio, desde el botón «Como estado» del devocional o el chip «Devocional» de la hoja de compartir.
+
+### Biblioteca
+* Cuando Favoritas, Descargas, Listas o Archivos locales están vacías, la pantalla explica qué hacer y trae un botón para empezar: explorar el catálogo, crear una lista o importar archivos. Favoritas además sugiere canciones con su corazón a la vista, de lo último que escuchaste o del catálogo guardado, también sin conexión. El icono se mueve suavemente, salvo con «Animaciones» apagado.
+* La hoja de compartir como estado se desplaza en pantallas pequeñas y con letra grande, y su vista previa ya no cambia de tamaño con la letra del sistema.
+
+### Corregido
+* El mensaje del día ya no se repite el día siguiente de entrar el horario de verano en las zonas que lo usan, y el devocional avanza al día nuevo si la app sigue abierta al pasar la medianoche.
+* La hoja «Compartir como estado» del devocional ya se cierra deslizando hacia abajo: con la vista previa alta el contenido se desplazaba y el gesto de cerrar no llegaba a la hoja.
+
 ## [4.3.0] - 25 de diciembre de 2026
 Llega el Modo ensayo para coros, el estado con vídeo, mascota y portada animada, y unos Ajustes reorganizados en siete temas con un interruptor para teléfonos lentos.
 

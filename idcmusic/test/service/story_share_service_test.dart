@@ -91,6 +91,20 @@ void main() {
     expect(got!.files!.single.path, endsWith('estado_cancion.png'));
   });
 
+  testWidgets('TC-003 devocional: buildFile y share producen el PNG con su texto', (tester) async {
+    const devotional = DevotionalText('Jehová es mi pastor; nada me faltará.', 'Salmos 23:1', 'David fue pastor.');
+    final service = StoryShareService(cache: _FakeCache(), tempDir: dir, sharer: (_) async {});
+    final file = await tester.runAsync(() => service.buildFile(song, StoryStyle.devotional, devotional: devotional));
+    final first = file!.readAsBytesSync();
+    expect(String.fromCharCodes(first.sublist(12, 16)), 'IHDR');
+    expect(_be32(first, 16), 1080);
+    expect(_be32(first, 20), 1920);
+
+    const other = DevotionalText('Dios es amor.', '1 Juan 4:8', '');
+    await tester.runAsync(() => service.share(song, StoryStyle.devotional, devotional: other));
+    expect(file.readAsBytesSync(), isNot(first), reason: 'share dibuja el texto que recibe');
+  });
+
   testWidgets('buildCoverFile guarda portada_<id>.png con la portada decodificada', (tester) async {
     Future<ui.Image?> img() {
       final recorder = ui.PictureRecorder();

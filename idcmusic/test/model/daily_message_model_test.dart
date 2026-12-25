@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/utils/daily_messages.dart';
+import 'package:church_of_christ/utils/devotionals.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -51,9 +54,31 @@ void main() {
       final n = kDailyMessages.length;
       expect(n, greaterThanOrEqualTo(366));
       for (final year in [2026, 2027, 2028]) {
-        final days = DateTime(year + 1).difference(DateTime(year)).inDays;
+        final days = DateTime.utc(year + 1).difference(DateTime.utc(year)).inDays;
         final seen = {for (var i = 0; i < days; i++) messageIndexFor(DateTime(year, 1, 1 + i), n)};
         expect(seen.length, days, reason: '$year');
+      }
+    });
+
+    // H-01. El fallo solo se ve en una zona con horario de verano:
+    // `TZ=America/New_York fvm flutter test test/model/daily_message_model_test.dart`.
+    test('la rotación sigue el día del calendario en cualquier zona horaria', () {
+      // Fórmula anterior sobre fechas sin horario de verano (UTC): es el
+      // contrato de lo que ya ve quien está en Guatemala.
+      int before(DateTime day, int n) {
+        int raw(DateTime d) {
+          final order = List<int>.generate(n, (i) => i)..shuffle(Random(d.year));
+          return order[d.difference(DateTime.utc(d.year)).inDays % n];
+        }
+
+        final index = raw(day);
+        if (day.month != 1 || day.day != 1 || index != raw(DateTime.utc(day.year - 1, 12, 31))) return index;
+        return (List<int>.generate(n, (i) => i)..shuffle(Random(day.year)))[n ~/ 2];
+      }
+
+      final n = kDailyMessages.length;
+      for (var d = DateTime.utc(2026); d.year < 2029; d = DateTime.utc(d.year, d.month, d.day + 1)) {
+        expect(messageIndexFor(DateTime(d.year, d.month, d.day), n), before(d, n), reason: dayKey(d));
       }
     });
   });
@@ -76,6 +101,48 @@ void main() {
       expect(catalog, contains(a));
       expect(a, b);
       expect(songFor(m, const [], DateTime(2027, 5, 1)), isNull);
+    });
+  });
+
+  group('songFor con devocional', () {
+    final curated = [
+      Song(songid: 10, title: 'Paz en la tormenta'),
+      Song(songid: 20, title: 'Santo'),
+      Song(songid: 30, title: 'El buen pastor'),
+    ];
+    const m = DailyMessage('x', 'y', ['zzz']);
+
+    // TC-005
+    test('el primer id curado presente gana sobre las palabras clave, cualquier día', () {
+      const d = Devotional(reflection: 'r', songIds: [99, 20, 10]);
+      const withKeyword = DailyMessage('x', 'y', ['pastor']);
+      for (var i = 0; i < 30; i++) {
+        expect(songFor(withKeyword, curated, DateTime(2027, 5, 1 + i), devotional: d)?.songid, 20);
+      }
+    });
+
+    // TC-006
+    test('con ids ausentes del catálogo usa las palabras clave del devocional', () {
+      const d = Devotional(reflection: 'r', songIds: [99], keywords: ['pastor']);
+      for (var i = 0; i < 30; i++) {
+        expect(songFor(m, curated, DateTime(2027, 5, 1 + i), devotional: d)?.songid, 30);
+      }
+    });
+
+    // TC-006
+    test('sin ids ni coincidencias devuelve el mismo canto durante el día', () {
+      const d = Devotional(reflection: 'r', songIds: [99], keywords: ['nada']);
+      final a = songFor(m, curated, DateTime(2027, 5, 1, 8), devotional: d);
+      expect(curated, contains(a));
+      expect(songFor(m, curated, DateTime(2027, 5, 1, 20), devotional: d), a);
+    });
+
+    test('sin devocional explícito usa el del versículo', () {
+      const psalm = DailyMessage('x', 'Salmos 23:1', ['zzz']);
+      final songs = [Song(songid: 1, title: 'Santo'), Song(songid: 2, title: 'Bajo su cuidado')];
+      for (var i = 0; i < 30; i++) {
+        expect(songFor(psalm, songs, DateTime(2027, 5, 1 + i))?.songid, 2);
+      }
     });
   });
 
