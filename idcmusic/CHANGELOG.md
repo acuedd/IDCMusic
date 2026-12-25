@@ -6,6 +6,7 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 ### Biblioteca
 * Compartir como estado: desde el menú de una canción («Compartir como estado») o el botón «Compartir» del reproductor («Como estado») se crea una imagen vertical 9:16 con la portada, el título, el autor y el enlace al canto, en estilo oscuro, claro o con las primeras líneas de la letra, lista para publicarla como estado en Instagram, Facebook o WhatsApp. «Compartir» con enlace y texto sigue igual.
 * El estado puede llevar los primeros 20 s del canto como vídeo con sonido (Android): en «Compartir como estado», el interruptor «Con el audio (20 s)» crea un vídeo vertical con la misma tarjeta y el canto, listo para historias de Instagram, Facebook o WhatsApp. Si el vídeo no se puede crear, se comparte la imagen; la app recuerda la última elección.
+* En el estado con audio se puede elegir qué 20 s del canto van en el vídeo, con un deslizador y preescucha; desde el reproductor arranca en el punto que se está escuchando.
 
 ## [4.2.0] - 24 de diciembre de 2026
 El widget de inicio estrena marca, portada y una mascota animada que se elige desde Ajustes.
