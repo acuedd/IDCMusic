@@ -19,9 +19,9 @@ void main() {
   final songs = [Song(songid: 900001, title: 'Canción del día', author: 'Coro')];
 
   Future<DailyMessageModel> pump(WidgetTester tester,
-      {DateTime? now, DateTime? day, void Function(BuildContext, Song)? onPlay}) async {
+      {DateTime? now, DateTime? day, List<Song>? catalog, void Function(BuildContext, Song)? onPlay}) async {
     SharedPreferences.setMockInitialValues({});
-    final model = DailyMessageModel(songs: () => songs);
+    final model = DailyMessageModel(songs: () => catalog ?? songs);
     await tester.runAsync(model.load);
     await tester.pumpWidget(ChangeNotifierProvider<DailyMessageModel>.value(
       value: model,
@@ -47,14 +47,21 @@ void main() {
     expect(chip(DateTime(2027, 6, 8)), findsNothing);
   });
 
-  testWidgets('tocar un día cambia el mensaje', (tester) async {
-    await pump(tester);
+  testWidgets('tocar un día cambia el mensaje y su canto', (tester) async {
+    final model = await pump(tester,
+        catalog: [for (var i = 0; i < 20; i++) Song(songid: 900100 + i, title: 'Canto número $i', author: 'Coro')]);
     final other = DateTime(2027, 6, 13);
+    final before = model.songOf(today)!.title!;
+    final after = model.songOf(other)!.title!;
+    expect(before, isNot(after));
+    expect(find.text(before), findsOneWidget);
     await tester.tap(chip(other));
     await tester.pump();
     expect(find.text(messageFor(other).text), findsOneWidget);
     expect(find.text(messageFor(today).text), findsNothing);
     expect(find.text('DOMINGO · 13 JUN'), findsOneWidget);
+    expect(find.text(after), findsOneWidget);
+    expect(find.text(before), findsNothing);
   });
 
   testWidgets('con devocional muestra reflexión y oración', (tester) async {

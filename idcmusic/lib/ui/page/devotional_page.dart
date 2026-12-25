@@ -76,7 +76,7 @@ class _DevotionalPageState extends State<DevotionalPage> {
         ? [AppPalette.brandSwatch.shade900, AppPalette.surface2]
         : CoverArt.colorsFor(song.songid, song.title ?? '');
     // Velo oscuro: algunos colores de portada no dan contraste con el blanco.
-    final top = Color.lerp(colors.first, Colors.black, 0.3)!;
+    final top = Color.lerp(colors.first, Colors.black, 0.35)!;
     final bottom = Color.lerp(colors.last, Colors.black, 0.15)!;
     final devotional = message.devotional;
 
