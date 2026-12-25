@@ -2,7 +2,7 @@ name: church_of_christ
 description: Acaplayer - música acapella
 publish_to: "none"
 
-version: 4.4.2+63
+version: 4.4.3+64
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -16,7 +16,6 @@ dependencies:
 
   # Red
   dio: ^5.9.0
-  http: ^1.7.0
 
   # Persistencia y dispositivo
   shared_preferences: ^2.5.6

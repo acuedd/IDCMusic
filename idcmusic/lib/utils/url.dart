@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:church_of_christ/config/net/app_http.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -75,9 +76,13 @@ class Url {
                                 "\n\n" +
                                 "Si quieres formar parte del equipo y apoyar con tiempo, mantenimiento o nuevas ideas también pínchale a \"Contáctame\"";
 
-  static const String disclaimer = "Esta app es completamente gratuita y no lucramos con el contenido, los derechos de las canciones pertenecen a sus respectivos autores y asociados" +
-                " y esta app no pretende adueñarse de ninguno de esos derechos. \nNo almacenamos los archivos de audio de la música en nuestros servidores, la extraemos de lugares donde los creadores la han colocado como pública.\n"+
-                "Esta aplicación solamente hace una recopilación de canciones acapella que se encuentran públicas. \n\nSi alguna canción infringe en derechos de autor o no tiene los permisos para compartir, por favor repórtala en nuestro apartado de 'Platiquemos del app' para hacer las gestiones pertinentes y evitar procesos legales";
+  static const String disclaimer =
+      "Acaplayer es gratuita, sin anuncios y sin fines de lucro. Los cantos a capela, las portadas y las letras del catálogo "
+      "son grabaciones de los coros de la Iglesia de Cristo, publicadas por la propia Iglesia en acaplayer.info para que cualquiera "
+      "pueda escucharlas y descargarlas para uso personal. Los derechos de cada canto pertenecen a sus autores e intérpretes; "
+      "esta app no se adueña de ninguno.\n\n"
+      "Si crees que algún contenido no debería estar aquí o no cuenta con los permisos necesarios, escríbenos desde "
+      "«Platiquemos de la app» y lo retiraremos mientras lo revisamos.";
 }
 
 class Connection {
@@ -90,11 +95,9 @@ class Connection {
     "getAnnotations": "0675d959-57c6-11ec-a43c-0242ac190002",
   };
 
-  /// Conectar: 10 s bastan para saber que no hay servidor; con 45 s Inicio
-  /// quedaba en esqueletos casi un minuto sin red. Recibir: entre trozos de
-  /// respuesta, holgado para el catálogo completo en redes lentas.
-  static const Duration connectTimeout = Duration(seconds: 10);
-  static const Duration receiveTimeout = Duration(seconds: 30);
+  /// Tiempos de espera del cliente compartido (ver [AppHttp]).
+  static const Duration connectTimeout = AppHttp.connectTimeout;
+  static const Duration receiveTimeout = AppHttp.receiveTimeout;
 
   /// Registra URL, parámetros y respuesta de cada petición. En release queda
   /// apagado y ni siquiera se convierte la respuesta a texto.
@@ -104,13 +107,11 @@ class Connection {
   final Dio? _client;
   Connection({Dio? dio}) : _client = dio;
 
-  Dio _dio() =>
-      _client ??
-      Dio(BaseOptions(
-        connectTimeout: connectTimeout,
-        receiveTimeout: receiveTimeout,
-        headers: {"X-Requested-With": "XMLHttpRequest"},
-      ));
+  /// El cliente en uso: el inyectado o el compartido de la app.
+  @visibleForTesting
+  Dio get client => _dio();
+
+  Dio _dio() => _client ?? AppHttp.dio;
 
   /// Llama a una operación de `webservice.php`. Devuelve el JSON decodificado
   /// (normalmente un `Map` con `valido` y `razon`).

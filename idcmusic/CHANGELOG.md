@@ -1,6 +1,16 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [4.4.3] - 25 de diciembre de 2026
+Aviso de derechos actualizado y conexiones más seguras y ligeras.
+
+### Ajustes
+* El aviso de derechos de «Acerca de» describe el catálogo tal como es: grabaciones de los coros de la Iglesia de Cristo publicadas en acaplayer.info, con un canal para reportar contenido.
+
+### Corregido
+* La app ya no permite conexiones sin cifrar en la versión publicada (todo el contenido viaja por https) y se retiró una imagen de prueba que apuntaba a un dominio ajeno.
+* Las descargas y la portada del widget usan la misma conexión que el resto de la app, que ahora se reutiliza entre peticiones en vez de abrirse de nuevo cada vez.
+
 ## [4.4.2] - 25 de diciembre de 2026
 Más fluidez en teléfonos de gama baja y menos espera sin conexión.
 
