@@ -104,12 +104,6 @@ class _SettingsPageState extends State<SettingsPage>
                 onTap: () => Navigator.of(context).pushNamed('/changelog'),
               ),
             ]),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-              child: Text('Hecho con ♥ por Ed Acu 👽',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: muted)),
-            ),
           ],
         ),
       ),

@@ -1,7 +1,8 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## [Sin publicar]
+## [4.3.0] - 25 de diciembre de 2026
+Llega el Modo ensayo para coros, el estado con vídeo, mascota y portada animada, y unos Ajustes reorganizados en siete temas con un interruptor para teléfonos lentos.
 
 ### Biblioteca
 * Compartir como estado: desde el menú de una canción («Compartir como estado») o el botón «Compartir» del reproductor («Como estado») se crea una imagen vertical 9:16 con la portada, el título, el autor y el enlace al canto, en estilo oscuro, claro o con las primeras líneas de la letra, lista para publicarla como estado en Instagram, Facebook o WhatsApp. «Compartir» con enlace y texto sigue igual.
@@ -15,7 +16,7 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * La vista previa del estado con audio ya muestra el movimiento de la portada: con «Acercar» se acerca y vuelve despacio, con «Girar» da vueltas como un disco; antes «Acercar» se veía igual que «Fija». El acercamiento del vídeo es más marcado (22 %), y con «Quitar animaciones» del sistema la vista previa queda quieta. El selector de esquina de la mascota pasa a ser un marco con un punto por esquina y la etiqueta «Esquina», en lugar de cuatro flechas que parecían un botón de ampliar.
 
 ### Ajustes
-* La pestaña General ahora es una portada corta con siete temas: Apariencia, Reproducción, Modo ensayo, Inicio y widget, Descargas y archivos, e Historial y respaldo; «Acerca de» se queda en la portada porque sus filas ya abren otra pantalla. Debajo de cada uno se lee cómo está ahora (por ejemplo, «Oscuro · Lato» o «12 canciones · 48 MB») y al tocarlo se abre su propia página. Están todas las opciones de antes y se conserva lo que ya tenías elegido. «Invítame un café» sigue en la portada.
+* La pestaña General ahora es una portada corta con siete temas: Apariencia, Reproducción, Modo ensayo, Inicio y widget, Descargas y archivos, e Historial y respaldo; «Acerca de» se queda en la portada porque sus filas ya abren otra pantalla. Debajo de cada uno se lee cómo está ahora (por ejemplo, «Oscuro · Lato» o «12 canciones · 48 MB») y al tocarlo se abre su propia página. Están todas las opciones de antes y se conserva lo que ya tenías elegido. «Invítame un café» sigue en la portada, ahora con la firma «Hecho con ♥ por Ed Acu» al pie de la tarjeta.
 * Nuevo interruptor «Animaciones» en Apariencia, activado por defecto. Apagado, la app queda más ligera en teléfonos lentos: las pantallas cambian al instante, y dejan de moverse el pulso del arranque, el disco de Descargas, los esqueletos de carga, la rueda de carga, la mascota y la portada del estado. El ajuste «Quitar animaciones» del teléfono se respeta igual. La rueda de carga ya no redibuja la pantalla en cada fotograma.
 * «Descargas y archivos» y la pestaña de archivos locales ya no leen el tamaño de cada archivo del disco al dibujarse: se lee una vez al cargar o importar, así la pantalla abre sin tirones.
 
