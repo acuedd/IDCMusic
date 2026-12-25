@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
+import 'package:church_of_christ/model/repertoires_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/song_notes_model.dart';
 
@@ -22,6 +23,9 @@ class BackupData {
 
   /// Mensajes del día guardados.
   final List<SavedMessage> messages;
+
+  /// Repertorios del modo ensayo (vacío en respaldos anteriores).
+  final List<Repertoire> repertoires;
   final DateTime? exportedAt;
 
   const BackupData({
@@ -29,10 +33,12 @@ class BackupData {
     this.playlists = const [],
     this.notes = const [],
     this.messages = const [],
+    this.repertoires = const [],
     this.exportedAt,
   });
 
-  bool get isEmpty => favorites.isEmpty && playlists.isEmpty && notes.isEmpty && messages.isEmpty;
+  bool get isEmpty =>
+      favorites.isEmpty && playlists.isEmpty && notes.isEmpty && messages.isEmpty && repertoires.isEmpty;
 }
 
 /// Resultado de combinar un respaldo con los datos del teléfono.
@@ -41,6 +47,7 @@ class BackupMerge {
   final List<Playlist> playlists;
   final List<SongNote> notes;
   final List<SavedMessage> messages;
+  final List<Repertoire> repertoires;
 
   /// Favoritas que no estaban.
   final int addedFavorites;
@@ -54,15 +61,20 @@ class BackupMerge {
   /// Mensajes guardados que no estaban (mismo texto y día).
   final int importedMessages;
 
+  /// Repertorios que no estaban (por id).
+  final int importedRepertoires;
+
   const BackupMerge({
     required this.favorites,
     required this.playlists,
     this.notes = const [],
     this.messages = const [],
+    this.repertoires = const [],
     required this.addedFavorites,
     required this.importedPlaylists,
     this.importedNotes = 0,
     this.importedMessages = 0,
+    this.importedRepertoires = 0,
   });
 }
 
@@ -85,6 +97,7 @@ class BackupService {
     required List<Playlist> playlists,
     List<SongNote> notes = const [],
     List<SavedMessage> messages = const [],
+    List<Repertoire> repertoires = const [],
     DateTime? now,
   }) {
     return const JsonEncoder.withIndent('  ').convert({
@@ -95,6 +108,7 @@ class BackupService {
       'playlists': playlists.map((p) => p.toJson()).toList(),
       'notes': notes.map((n) => n.toJson()).toList(),
       'messages': messages.map((m) => m.toJson()).toList(),
+      'repertoires': repertoires.map((r) => r.toJson()).toList(),
     });
   }
 
@@ -163,11 +177,23 @@ class BackupService {
         } catch (_) {}
       }
     }
+    // Respaldos anteriores no traen repertorios.
+    final rawRepertoires = json['repertoires'];
+    final repertoires = <Repertoire>[];
+    if (rawRepertoires is List) {
+      for (final m in rawRepertoires.whereType<Map>()) {
+        try {
+          final r = Repertoire.fromJson(Map<String, dynamic>.from(m));
+          if (r != null && !repertoires.any((e) => e.id == r.id)) repertoires.add(r);
+        } catch (_) {}
+      }
+    }
     return BackupData(
       favorites: favorites,
       playlists: playlists,
       notes: notes,
       messages: messages,
+      repertoires: repertoires,
       exportedAt: DateTime.tryParse('${json['exportedAt'] ?? ''}'),
     );
   }
@@ -182,6 +208,7 @@ class BackupService {
     required List<Playlist> playlists,
     List<SongNote> notes = const [],
     List<SavedMessage> messages = const [],
+    List<Repertoire> repertoires = const [],
     required BackupData incoming,
     String Function()? newId,
   }) {
@@ -229,11 +256,22 @@ class BackupService {
         addedMsgs++;
       }
     }
+    // Repertorios: entran los que no existen por id; no se borra ninguno.
+    final reps = List<Repertoire>.from(repertoires);
+    var addedReps = 0;
+    for (final r in incoming.repertoires) {
+      if (!reps.any((e) => e.id == r.id)) {
+        reps.add(r);
+        addedReps++;
+      }
+    }
     return BackupMerge(
       favorites: favs,
       playlists: lists,
       notes: mergedNotes.notes,
       messages: msgs,
+      repertoires: reps,
+      importedRepertoires: addedReps,
       importedMessages: addedMsgs,
       addedFavorites: addedFavs,
       importedPlaylists: imported,

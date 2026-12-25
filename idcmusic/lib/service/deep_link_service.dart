@@ -4,10 +4,11 @@ import 'package:app_links/app_links.dart';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
+import 'package:church_of_christ/model/repertoires_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:flutter/foundation.dart';
 
-/// Destino de un enlace aceptado: una canción o una lista compartida.
+/// Destino de un enlace aceptado: una canción, una lista o un repertorio.
 sealed class DeepLinkTarget {
   const DeepLinkTarget();
 }
@@ -23,6 +24,17 @@ class PlaylistLink extends DeepLinkTarget {
   final List<String> songIds;
   final String name;
   const PlaylistLink(this.songIds, this.name);
+}
+
+/// `https://acaplayer.info/s/<id1>,<id2>,…?l=<nombre>&r=1[&v=<voz>]`: los ids
+/// son todas las voces de cada canto del repertorio.
+class RepertoireLink extends DeepLinkTarget {
+  final List<String> songIds;
+  final String name;
+
+  /// Voz sugerida, o null.
+  final String? voice;
+  const RepertoireLink(this.songIds, this.name, this.voice);
 }
 
 /// Enlaces para compartir una canción o una lista y abrirlas en la app.
@@ -45,6 +57,10 @@ class DeepLinks {
   /// Máximo de canciones en un enlace de lista; más largo se rechaza.
   static const maxPlaylistIds = 200;
 
+  /// Marca de repertorio (`r=1`) y voz sugerida (`v`).
+  static const repertoireParam = 'r';
+  static const voiceParam = 'v';
+
   /// Nombre cuando el enlace de lista no trae uno.
   static const defaultPlaylistName = 'Lista compartida';
 
@@ -65,6 +81,26 @@ class DeepLinks {
     }
     if (ids.isEmpty || ids.length > maxPlaylistIds) return null;
     return Uri.https(host, '/$segment/${ids.join(',')}', {nameParam: p.name});
+  }
+
+  /// Enlace público de un repertorio con las pistas de todas las voces de
+  /// [songs] (en ese orden), o `null` si no hay pistas o pasan de
+  /// [maxPlaylistIds].
+  static Uri? repertoireShareUri(Repertoire r, List<ChoralSong> songs) {
+    final ids = <String>[];
+    for (final c in songs) {
+      for (final s in c.songs) {
+        final id = _idOf(s);
+        if (id != null && !ids.contains(id)) ids.add(id);
+      }
+    }
+    if (ids.isEmpty || ids.length > maxPlaylistIds) return null;
+    final voice = r.voice?.trim() ?? '';
+    return Uri.https(host, '/$segment/${ids.join(',')}', {
+      nameParam: r.name,
+      repertoireParam: '1',
+      if (voice.isNotEmpty) voiceParam: voice,
+    });
   }
 
   /// Destino de un enlace aceptado, o `null` si el enlace no es nuestro o no
@@ -93,9 +129,13 @@ class DeepLinks {
     }
     if (ids.isEmpty || ids.length > maxPlaylistIds) return null;
     final rawName = uri.queryParameters[nameParam];
-    final isPlaylist = raw.contains(',') || rawName != null;
+    final isPlaylist = raw.contains(',') || rawName != null || uri.queryParameters[repertoireParam] == '1';
     if (!isPlaylist) return SongLink(ids.single);
     final name = PlaylistsModel.normalizeName(rawName ?? '') ?? defaultPlaylistName;
+    if (uri.queryParameters[repertoireParam] == '1') {
+      final voice = uri.queryParameters[voiceParam]?.trim() ?? '';
+      return RepertoireLink(ids, name, voice.isEmpty ? null : voice);
+    }
     return PlaylistLink(ids, name);
   }
 
@@ -119,6 +159,23 @@ class DeepLinks {
       byId.putIfAbsent('${s.songid}'.trim(), () => s);
     }
     return [for (final id in ids) if (byId[id] != null) byId[id]!];
+  }
+
+  /// Cantos corales de un enlace de repertorio, en el orden del enlace
+  /// (cada canto aparece una vez aunque traiga varias voces).
+  static List<ChoralSong> repertoireFor(Catalog catalog, RepertoireLink link) {
+    final byId = <String, ChoralSong>{};
+    for (final c in ChoralSongs.group(catalog.choralSongs)) {
+      for (final s in c.songs) {
+        byId.putIfAbsent('${s.songid}'.trim(), () => c);
+      }
+    }
+    final out = <ChoralSong>[];
+    for (final id in link.songIds) {
+      final c = byId[id];
+      if (c != null && !out.any((e) => e.key == c.key)) out.add(c);
+    }
+    return out;
   }
 
   /// Canto y voz para un enlace a una pista Vox Estudio (se abre el modo

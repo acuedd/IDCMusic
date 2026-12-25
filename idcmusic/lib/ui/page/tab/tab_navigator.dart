@@ -81,6 +81,7 @@ class _TabNavigatorState extends State<Tabnavigator> {
   Future<void> _onDeepLink(DeepLinkTarget target) => switch (target) {
         SongLink(:final songId) => _openSharedSong(songId),
         PlaylistLink() => _importSharedPlaylist(target),
+        RepertoireLink(:final songIds, :final name) => _importSharedPlaylist(PlaylistLink(songIds, name)),
       };
 
   /// Catálogo listo para resolver enlaces (espera la carga inicial).
