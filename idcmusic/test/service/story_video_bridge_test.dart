@@ -1,0 +1,40 @@
+import 'package:church_of_christ/service/story_video_bridge.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('gt.com.acuedd.idcmusic/story');
+  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test('TC-007 encode manda las cinco claves y devuelve la respuesta del canal', () async {
+    MethodCall? got;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      got = call;
+      return '/tmp/salida.mp4';
+    });
+    final out = await const MethodChannelStoryVideoBridge()
+        .encode(png: '/tmp/e.png', audio: '/tmp/a', startMs: 0, durationMs: 20000, out: '/tmp/estado_7.mp4');
+    expect(out, '/tmp/salida.mp4');
+    expect(got!.method, 'encode');
+    expect(got!.arguments, {
+      'png': '/tmp/e.png',
+      'audio': '/tmp/a',
+      'startMs': 0,
+      'durationMs': 20000,
+      'out': '/tmp/estado_7.mp4',
+    });
+  });
+
+  test('un error del nativo se propaga como PlatformException', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      throw PlatformException(code: 'encode_failed', message: 'sin códec');
+    });
+    expect(
+      () => const MethodChannelStoryVideoBridge()
+          .encode(png: 'p', audio: 'a', startMs: 0, durationMs: 1, out: 'o'),
+      throwsA(isA<PlatformException>()),
+    );
+  });
+}

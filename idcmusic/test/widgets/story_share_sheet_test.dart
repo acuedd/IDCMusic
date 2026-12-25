@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -9,6 +10,7 @@ import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
+import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
@@ -35,6 +37,25 @@ class _FakeService extends StoryShareService {
   }
 }
 
+/// Servicio de vídeo sin nativo: anota las llamadas, espera a [gate] si se
+/// da y lanza [StoryVideoUnavailable] si [fail].
+class _FakeVideoService extends StoryVideoService {
+  _FakeVideoService({this.fail = false, this.gate}) : super(images: StoryShareService());
+  final bool fail;
+  final Completer<void>? gate;
+  final calls = <(Song, StoryStyle, bool)>[];
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<void> share(Song song, StoryStyle style, {List<String> lyricLines = const [], bool withAudio = true}) async {
+    calls.add((song, style, withAudio));
+    if (gate != null) await gate!.future;
+    if (fail) throw const StoryVideoUnavailable('sin códec');
+  }
+}
+
 void main() {
   final song = Song(songid: 9, title: 'Cuán grande es Él', author: 'Coro', name_collection: 'Himnos', url: 'https://x/9.mp3');
   late Directory dir;
@@ -49,7 +70,8 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   /// Abre la hoja con un botón y deja que la letra llegue del disco.
-  Future<void> open(WidgetTester tester, _FakeService service, LyricsCache cache) async {
+  Future<void> open(WidgetTester tester, _FakeService service, LyricsCache cache,
+      {StoryVideoService? video, bool? videoSupported}) async {
     tester.view.physicalSize = const Size(411, 891);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -57,7 +79,8 @@ void main() {
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
-            onPressed: () => StoryShareSheet.show(context, song, service: service, lyricsCache: cache),
+            onPressed: () => StoryShareSheet.show(context, song,
+                service: service, lyricsCache: cache, video: video, videoSupported: videoSupported),
             child: const Text('abrir'),
           ),
         ),
@@ -141,5 +164,57 @@ void main() {
     expect(story, findsOneWidget);
     expect(find.text('Imagen para Instagram, Facebook o WhatsApp'), findsOneWidget);
     expect(tester.getTopLeft(story).dy, greaterThan(tester.getTopLeft(share).dy));
+  });
+
+  testWidgets('TC-008 «Con el audio (20 s)» solo con servicio de vídeo disponible, apagado', (tester) async {
+    await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true);
+    final tile = find.widgetWithText(SwitchListTile, 'Con el audio (20 s)');
+    expect(tile, findsOneWidget);
+    expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+    expect(find.text('Vídeo para historias con sonido'), findsOneWidget);
+  });
+
+  testWidgets('TC-008 sin servicio de vídeo no hay interruptor', (tester) async {
+    await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: false);
+    expect(find.text('Con el audio (20 s)'), findsNothing);
+  });
+
+  testWidgets('TC-009 con audio: «Creando vídeo…», solo el servicio de vídeo y la hoja se cierra', (tester) async {
+    final images = _FakeService();
+    final gate = Completer<void>();
+    final video = _FakeVideoService(gate: gate);
+    await open(tester, images, emptyCache(), video: video, videoSupported: true);
+    await tester.tap(find.text('Con el audio (20 s)'));
+    await tester.pump();
+    await tester.tap(find.text('Compartir estado'));
+    await tester.pump();
+    expect(find.text('Creando vídeo…'), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(video.calls, [(song, StoryStyle.dark, true)]);
+    expect(images.calls, isEmpty);
+    expect(find.byType(StoryShareSheet), findsNothing);
+    expect(StorageManager.sharedPreferences.getBool('story_with_audio'), isTrue);
+  });
+
+  testWidgets('TC-010 si el vídeo no se puede crear avisa y comparte la imagen', (tester) async {
+    final images = _FakeService();
+    final video = _FakeVideoService(fail: true);
+    await open(tester, images, emptyCache(), video: video, videoSupported: true);
+    await tester.tap(find.text('Con el audio (20 s)'));
+    await tester.pump();
+    await tester.tap(find.text('Compartir estado'));
+    await tester.pumpAndSettle();
+    expect(find.text('No se pudo crear el vídeo; se comparte la imagen'), findsOneWidget);
+    expect(video.calls.length, 1);
+    expect(images.calls, [(song, StoryStyle.dark)]);
+    expect(find.byType(StoryShareSheet), findsNothing);
+  });
+
+  testWidgets('TC-011 con story_with_audio guardado el interruptor abre activo', (tester) async {
+    SharedPreferences.setMockInitialValues({'story_with_audio': true});
+    StorageManager.sharedPreferences = await SharedPreferences.getInstance();
+    await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true);
+    expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Con el audio (20 s)')).value, isTrue);
   });
 }
