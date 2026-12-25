@@ -14,6 +14,7 @@ import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
+import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/haptics.dart';
@@ -23,7 +24,8 @@ import 'package:provider/provider.dart';
 
 /// Menú contextual de una canción (mantener pulsado en cualquier lista):
 /// reproducir, poner a continuación, añadir a la cola o a una lista,
-/// favorita, descarga, mis notas, compartir e ir al artista o al álbum.
+/// favorita, descarga, mis notas, compartir (texto o estado) e ir al
+/// artista o al álbum.
 class SongActionsSheet extends StatelessWidget {
   final Song song;
   final List<Song> songs;
@@ -169,6 +171,12 @@ class SongActionsSheet extends StatelessWidget {
           leading: const Icon(Icons.share_rounded),
           title: const Text('Compartir'),
           onTap: () => run(() => Utils.share(song)),
+        ),
+        ListTile(
+          leading: const Icon(Icons.smartphone_outlined),
+          title: const Text('Compartir como estado'),
+          subtitle: Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(color: muted)),
+          onTap: () => run(() => StoryShareSheet.show(context, song)),
         ),
         if (author.isNotEmpty)
           ListTile(

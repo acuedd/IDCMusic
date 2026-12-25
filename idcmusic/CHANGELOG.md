@@ -1,6 +1,11 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [Sin publicar]
+
+### Biblioteca
+* Compartir como estado: desde el menú de una canción («Compartir como estado») o el botón «Compartir» del reproductor («Como estado») se crea una imagen vertical 9:16 con la portada, el título, el autor y el enlace al canto, en estilo oscuro, claro o con las primeras líneas de la letra, lista para publicarla como estado en Instagram, Facebook o WhatsApp. «Compartir» con enlace y texto sigue igual.
+
 ## [4.2.0] - 24 de diciembre de 2026
 El widget de inicio estrena marca, portada y una mascota animada que se elige desde Ajustes.
 
