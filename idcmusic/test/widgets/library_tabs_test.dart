@@ -138,4 +138,17 @@ void main() {
     expect(find.byType(CoverArt), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('un álbum sin canciones se atenúa sin Opacity (capa extra por tarjeta)', (tester) async {
+    final collections = [
+      Collection(id: 1, name_collection: 'Himnos', release_date: '2020-01-01', fullname: 'Coro'),
+      Collection(id: 2, name_collection: 'Vacío', release_date: '2020-01-01', fullname: 'Coro'),
+    ];
+    final songs = [Song(songid: 1, title: 'Canción', author: 'Coro', name_collection: 'Himnos', idCollection: 1)];
+    await show(tester, AlbumsTab(catalog: Catalog(collections: collections, songs: songs)));
+    // Cabecera de sección «Sin canciones» (en mayúsculas) más la etiqueta de la tarjeta.
+    expect(find.text('SIN CANCIONES'), findsNWidgets(2));
+    expect(find.byType(Opacity), findsNothing);
+  });
+
 }
