@@ -1,9 +1,10 @@
 import 'dart:io';
 
-import 'package:church_of_christ/ui/widgets/empty_widget.dart';
+import 'package:church_of_christ/ui/widgets/empty_state.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/ui/widgets/song_list_controls.dart';
+import 'package:church_of_christ/ui/widgets/tab_switcher.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/utils/haptics.dart';
@@ -86,12 +87,11 @@ class _MusicPageState extends State<MusicPage>
             ),
             Expanded(
               child: downloadModel.downloadSong.length == 0
-                  ? Center(
-                      child: EmptyWidget(
-                        title: 'No tienes descargas',
-                        description:
-                            'Aún no descargas\n ninguna de tus canciones favoritas',
-                      ),
+                  ? const EmptyState(
+                      icon: Icons.cloud_download_outlined,
+                      title: 'Aún no tienes descargas',
+                      message: 'Descarga canciones con el icono de nube en cualquier lista',
+                      action: ExploreCatalogButton(),
                     )
                   : SongListFilter(
                       screenKey: 'downloads',

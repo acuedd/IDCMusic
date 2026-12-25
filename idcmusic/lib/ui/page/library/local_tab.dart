@@ -1,6 +1,7 @@
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/empty_state.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -113,20 +114,11 @@ class _LocalTabState extends State<LocalTab> with AutomaticKeepAliveClientMixin 
     final songs = model.songs;
 
     if (songs.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.folder_open, size: 48, color: AppPalette.mutedOf(context)),
-            const SizedBox(height: 12),
-            Text('Sin archivos locales', style: GetTextStyle.L(context)),
-            const SizedBox(height: 6),
-            Text('Importa canciones de tu teléfono para escucharlas aquí junto al resto.',
-                textAlign: TextAlign.center, style: GetTextStyle.S(context)),
-            const SizedBox(height: 16),
-            const ImportLocalButton(),
-          ]),
-        ),
+      return const EmptyState(
+        icon: Icons.folder_open,
+        title: 'Sin archivos locales',
+        message: 'Importa canciones de tu teléfono para escucharlas aquí',
+        action: ImportLocalButton(),
       );
     }
 

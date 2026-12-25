@@ -13,6 +13,7 @@ import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/playlists/playlist_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/empty_state.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/playlists/playlist_dialogs.dart';
 import 'package:church_of_christ/utils/functions.dart';
@@ -25,6 +26,12 @@ class PlaylistsPage extends StatelessWidget {
   /// Con [showBack] se abre como pantalla propia (desde Inicio) y no como pestaña.
   final bool showBack;
   const PlaylistsPage({super.key, this.showBack = false});
+
+  /// Pide el nombre, crea la lista y la abre.
+  static Future<void> _create(BuildContext context) async {
+    final created = await PlaylistDialogs.createFlow(context);
+    if (created != null && context.mounted) PlaylistPage.open(context, created.id);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,10 +50,7 @@ class PlaylistsPage extends StatelessWidget {
       bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'new-playlist',
-        onPressed: () async {
-          final created = await PlaylistDialogs.createFlow(context);
-          if (created != null && context.mounted) PlaylistPage.open(context, created.id);
-        },
+        onPressed: () => _create(context),
         icon: const Icon(Icons.playlist_add),
         label: const Text('Nueva lista'),
       ),
@@ -79,23 +83,14 @@ class PlaylistsPage extends StatelessWidget {
             ),
             Expanded(
               child: playlists.isEmpty && smart.isEmpty && !rehearsal
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.queue_music, size: 48, color: AppPalette.mutedOf(context)),
-                            const SizedBox(height: 12),
-                            Text('Aún no tienes listas', style: GetTextStyle.L(context)),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Crea una con el botón de abajo, o toca «Agregar a lista» en cualquier canción',
-                              textAlign: TextAlign.center,
-                              style: GetTextStyle.S(context),
-                            ),
-                          ],
-                        ),
+                  ? EmptyState(
+                      icon: Icons.queue_music,
+                      title: 'Aún no tienes listas',
+                      message: 'Crea una o toca «Agregar a lista» en cualquier canción',
+                      action: FilledButton.tonalIcon(
+                        onPressed: () => _create(context),
+                        icon: const Icon(Icons.playlist_add),
+                        label: const Text('Crear una lista'),
                       ),
                     )
                   : ListView(

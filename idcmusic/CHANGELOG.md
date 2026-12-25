@@ -1,6 +1,12 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [Sin publicar]
+
+### Biblioteca
+
+* Cuando Favoritas, Descargas, Listas o Archivos locales están vacías, la pantalla explica qué hacer y trae un botón para empezar: explorar el catálogo, crear una lista o importar archivos. Favoritas además sugiere canciones con su corazón a la vista, de lo último que escuchaste o del catálogo guardado, también sin conexión. El icono se mueve suavemente, salvo con «Animaciones» apagado.
+
 ## [4.3.0] - 25 de diciembre de 2026
 Llega el Modo ensayo para coros, el estado con vídeo, mascota y portada animada, y unos Ajustes reorganizados en siete temas con un interruptor para teléfonos lentos.
 

@@ -4,6 +4,7 @@ import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/empty_state.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
@@ -11,6 +12,8 @@ import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/ui/widgets/song_list_controls.dart';
 import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
+import 'package:church_of_christ/ui/widgets/starter_songs.dart';
+import 'package:church_of_christ/ui/widgets/tab_switcher.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -61,21 +64,13 @@ class _FavoritePageState extends State<FavoritePage>
             child: Text('Favoritas', style: GetTextStyle.XL(context)),
           ),
           if (all.isEmpty)
-            Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.favorite_border, size: 48, color: muted),
-                    const SizedBox(height: 12),
-                    Text('No tienes favoritas', style: GetTextStyle.L(context)),
-                    const SizedBox(height: 6),
-                    Text(
-                        'Toca el corazón en cualquier canción para guardarla aquí',
-                        textAlign: TextAlign.center,
-                        style: GetTextStyle.S(context)),
-                  ]),
-                ),
+            const Expanded(
+              child: EmptyState(
+                icon: Icons.favorite_border,
+                title: 'Aún no tienes favoritas',
+                message: 'Toca el corazón en cualquier canción para guardarla aquí',
+                action: ExploreCatalogButton(),
+                child: StarterSongs(),
               ),
             )
           else ...[

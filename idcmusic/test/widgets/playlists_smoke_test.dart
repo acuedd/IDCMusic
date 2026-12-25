@@ -45,14 +45,21 @@ void main() {
           ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()),
           ChangeNotifierProvider<SongNotesModel>(create: (_) => SongNotesModel()),
         ],
-        child: MaterialApp(home: child),
+        child: MaterialApp(
+          // Sin animaciones: el icono de la lista vacía late en bucle y
+          // pumpAndSettle no terminaría.
+          builder: (context, child) =>
+              MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!),
+          home: child,
+        ),
       );
 
   testWidgets('pestaña Listas vacía muestra la ayuda y el botón Nueva lista', (tester) async {
     await tester.pumpWidget(wrap(const PlaylistsPage()));
     expect(find.text('Mis listas'), findsOneWidget);
     expect(find.text('Nueva lista'), findsOneWidget);
-    expect(find.textContaining('Crea una con el botón'), findsOneWidget);
+    expect(find.text('Aún no tienes listas'), findsOneWidget);
+    expect(find.text('Crea una o toca «Agregar a lista» en cualquier canción'), findsOneWidget);
   });
 
   testWidgets('Nueva lista: el diálogo valida el nombre y crea la lista', (tester) async {
@@ -69,6 +76,17 @@ void main() {
     // Se abre el detalle de la lista recién creada.
     expect(find.byType(PlaylistPage), findsOneWidget);
     expect(find.textContaining('Esta lista está vacía'), findsOneWidget);
+  });
+
+  testWidgets('«Crear una lista» del estado vacío abre el mismo diálogo', (tester) async {
+    await tester.pumpWidget(wrap(const PlaylistsPage()));
+    await tester.tap(find.text('Crear una lista'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Culto');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(playlists.playlists.single.name, 'Culto');
+    expect(find.byType(PlaylistPage), findsOneWidget);
   });
 
   testWidgets('detalle con canciones: Reproducir arma la cola en el SongModel', (tester) async {
@@ -118,6 +136,7 @@ void main() {
     await tester.pump();
     expect(find.text('REPERTORIOS'), findsNothing);
     expect(find.text('Navidad'), findsNothing);
-    expect(find.textContaining('Crea una con el botón'), findsOneWidget);
+    expect(find.text('Aún no tienes listas'), findsOneWidget);
+    expect(find.text('Crea una o toca «Agregar a lista» en cualquier canción'), findsOneWidget);
   });
 }

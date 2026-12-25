@@ -21,6 +21,7 @@ import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/repertoire_import.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
+import 'package:church_of_christ/ui/widgets/tab_switcher.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
@@ -274,16 +275,21 @@ class _TabNavigatorState extends State<Tabnavigator> {
             model1: _favList,
             model2: _dlList,
             builder: (context, model1, model2, child) {
-              return PageView.builder(
-                itemBuilder: (ctx, index) => pages[index],
-                itemCount: pages.length,
-                controller: _pageController,
-                physics: NeverScrollableScrollPhysics(),
-                onPageChanged: (index) {
-                  setState(() {
-                    _selectedIndex = index;
-                  });
-                },
+              return TabSwitcher(
+                onGoTo: _pageController.jumpToPage,
+                child: PageView.builder(
+                  // Las pestañas siguen vivas al salir de ellas: sin esto, sus
+                  // animaciones en bucle seguirían gastando batería sin verse.
+                  itemBuilder: (ctx, index) => TickerMode(enabled: index == _selectedIndex, child: pages[index]),
+                  itemCount: pages.length,
+                  controller: _pageController,
+                  physics: NeverScrollableScrollPhysics(),
+                  onPageChanged: (index) {
+                    setState(() {
+                      _selectedIndex = index;
+                    });
+                  },
+                ),
               );
             }),
         bottomNavigationBar: Container(
