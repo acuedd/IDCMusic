@@ -204,11 +204,12 @@ class ChoralPracticeModel extends ChangeNotifier {
 
   /// Descarga las voces que faltan y, al terminar, vuelve a empezar (en
   /// mezcla si ya están todas).
-  Future<void> downloadMissing() async {
+  Future<DownloadBatchResult?> downloadMissing() async {
     final d = downloads;
-    if (d == null || missingVoices.isEmpty) return;
-    await d.downloadMany([for (final t in missingVoices) t.song]);
+    if (d == null || missingVoices.isEmpty) return null;
+    final r = await d.downloadMany([for (final t in missingVoices) t.song]);
     if (!_disposed) await start();
+    return r;
   }
 
   /// Reporta la sesión ([onSessionEnd], una vez) y libera el motor de mezcla.
