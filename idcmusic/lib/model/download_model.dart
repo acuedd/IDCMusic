@@ -6,7 +6,8 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/view_state_list_model.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:church_of_christ/config/net/app_http.dart';
+import 'package:dio/dio.dart';
 
 const String kDownloadList = 'kDownloadList';
 const String kDirectoryPath = 'kDirectoryPath';
@@ -62,9 +63,12 @@ class DownloadModel with ChangeNotifier {
   ///
   /// [lyrics]: si se da, al terminar cada descarga se guarda también la letra
   /// para verla sin conexión, y se borra al quitar la descarga.
-  DownloadModel({Future<bool> Function()? connectivityProbe, LyricsRepository? lyrics})
+  ///
+  /// [dio]: cliente HTTP; por defecto el compartido de la app ([AppHttp]).
+  DownloadModel({Future<bool> Function()? connectivityProbe, LyricsRepository? lyrics, Dio? dio})
       : _connectivityProbe = connectivityProbe ?? _onWifiOrEthernet,
-        _lyrics = lyrics {
+        _lyrics = lyrics,
+        _dio = dio {
     _directoryPath = StorageManager.sharedPreferences.getString(kDirectoryPath) ??
         StorageManager.documentsDirectory.path;
     _wifiOnly = StorageManager.sharedPreferences.getBool(kDownloadWifiOnly) ?? true;
@@ -72,6 +76,7 @@ class DownloadModel with ChangeNotifier {
 
   final Future<bool> Function() _connectivityProbe;
   final LyricsRepository? _lyrics;
+  final Dio? _dio;
 
   /// Letras pidiéndose en segundo plano tras una descarga.
   final Set<Future<void>> _lyricsTasks = {};
@@ -250,19 +255,20 @@ class DownloadModel with ChangeNotifier {
   /// para no dejar archivos a medias si se corta la red. Informa el avance
   /// (0..1) cuando el servidor manda `Content-Length`; si no, `null`.
   Future<void> _fetchTo(String url, File target, void Function(double?) onProgress) async {
-    final client = http.Client();
     final tmp = File('${target.path}.part');
     try {
-      final response = await client.send(http.Request('GET', Uri.parse(url)));
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw HttpException('HTTP ${response.statusCode}', uri: Uri.parse(url));
+      final response = await (_dio ?? AppHttp.dio).get<ResponseBody>(url,
+          options: Options(responseType: ResponseType.stream, validateStatus: (_) => true));
+      final status = response.statusCode ?? 0;
+      if (status < 200 || status >= 300) {
+        throw HttpException('HTTP $status', uri: Uri.parse(url));
       }
-      final total = response.contentLength;
+      final total = int.tryParse(response.headers.value(Headers.contentLengthHeader) ?? '');
       var received = 0;
       var lastNotified = 0.0;
       final sink = tmp.openWrite();
       try {
-        await for (final chunk in response.stream) {
+        await for (final chunk in response.data!.stream) {
           sink.add(chunk);
           received += chunk.length;
           if (total != null && total > 0) {
@@ -282,8 +288,6 @@ class DownloadModel with ChangeNotifier {
     } catch (_) {
       if (await tmp.exists()) await tmp.delete();
       rethrow;
-    } finally {
-      client.close();
     }
   }
 
