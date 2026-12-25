@@ -6,9 +6,11 @@ import 'package:church_of_christ/model/rehearsal_progress_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/rehearsal/rehearsal_engine.dart';
+import 'package:church_of_christ/service/file_opener.dart';
 import 'package:church_of_christ/ui/widgets/choral_mix_section.dart';
 import 'package:church_of_christ/ui/widgets/choral_section_chips.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
+import 'package:church_of_christ/ui/widgets/sheet_music_actions.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/speed_sheet.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
@@ -29,7 +31,11 @@ class ChoralPracticePage extends StatefulWidget {
   /// Motor de mezcla (tests); por defecto el de just_audio.
   final RehearsalEngine Function()? engineFactory;
 
-  const ChoralPracticePage({super.key, required this.song, this.initial, this.engineFactory});
+  /// Abre las partituras en PDF (tests); por defecto el canal nativo.
+  final FileOpener fileOpener;
+
+  const ChoralPracticePage(
+      {super.key, required this.song, this.initial, this.engineFactory, this.fileOpener = const MethodChannelFileOpener()});
 
   static Future<void> open(BuildContext context, ChoralSong song, {ChoralTrack? initial}) =>
       Navigator.of(context).push(SlideLeftRouteBuilder(ChoralPracticePage(song: song, initial: initial)));
@@ -109,6 +115,7 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
               Text('Práctica coral · ${m.song.tracks.length} voces', style: TextStyle(fontSize: 12, color: muted)),
             ]),
             actions: [
+              SheetMusicActions(songKey: m.song.key, title: m.song.title, opener: widget.fileOpener),
               IconButton(
                 tooltip: 'Mis notas',
                 icon: const Icon(Icons.edit_note_rounded),
