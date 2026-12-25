@@ -79,7 +79,7 @@ const List<TourStop> kFeatureTour = [
     body: 'Crea una imagen o un vídeo vertical con el canto, listo para tus estados de WhatsApp, Instagram o Facebook.',
     steps: [
       'Mantén pulsada una canción y elige «Compartir como estado», o en el reproductor toca Compartir › «Como estado».',
-      'Elige el estilo: Oscuro, Claro o Con letra; con letra puedes escoger qué bloque aparece.',
+      'Elige el estilo: Oscuro, Claro, Con letra o Devocional (el versículo y el canto del día); con letra puedes escoger qué bloque aparece.',
       'Activa «Con el audio (20 s)» y desliza la onda para elegir el fragmento.',
       'En el vídeo, la portada puede ir en Acercar, Girar o Fija, y la mascota en la esquina que quieras.',
       'Toca «Compartir estado» y elige la app.',
