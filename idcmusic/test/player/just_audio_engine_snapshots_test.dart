@@ -33,4 +33,12 @@ void main() {
     final engine = JustAudioEngine();
     expect(identical(engine.snapshots, engine.snapshots), isTrue);
   });
+
+  test('la posición se muestrea a un periodo fijo de 200–300 ms, no según la duración de la pista', () {
+    // just_audio por defecto emite cada duración/800 con mínimo 16 ms: una
+    // pista de 20 s repintaba el reproductor a 40 fps.
+    expect(JustAudioEngine.positionPeriod, greaterThanOrEqualTo(const Duration(milliseconds: 200)));
+    expect(JustAudioEngine.positionPeriod, lessThanOrEqualTo(const Duration(milliseconds: 300)));
+  });
+
 }
