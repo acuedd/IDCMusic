@@ -17,9 +17,11 @@ import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
+import 'package:church_of_christ/ui/widgets/story_share_options.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -600,5 +602,50 @@ void main() {
       await tester.pumpAndSettle();
       expect(images.calls.length, 1);
     });
+  });
+
+  group('pantalla pequeña y letra grande', () {
+    const devotional = DevotionalText('El Señor es mi pastor', 'Salmos 23:1', 'Una línea.');
+
+    setUpAll(() async {
+      final loader = FontLoader('Nunito');
+      for (final f in ['Regular', 'Bold']) {
+        loader.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Nunito-$f.ttf').readAsBytesSync())));
+      }
+      await loader.load();
+    });
+
+    Widget scaled(double scale, Widget child) => Builder(
+        builder: (c) =>
+            MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: child));
+
+    for (final style in [StoryStyle.dark, StoryStyle.devotional]) {
+      testWidgets('H-03 la vista previa ${style.name} no hereda la letra del sistema ni desborda', (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        for (final scale in [1.0, 1.5, 2.0]) {
+          await tester.pumpWidget(MaterialApp(
+            theme: ThemeData(fontFamily: 'Nunito'),
+            home: Scaffold(
+              body: scaled(
+                scale,
+                StoryStylePicker(
+                  song: Song(
+                      songid: 9,
+                      title: 'Cuán grande es la fidelidad del Señor para con todos los que le buscan',
+                      author: 'Coro de la Iglesia'),
+                  style: style,
+                  onChanged: (_) {},
+                  devotional: devotional,
+                ),
+              ),
+            ),
+          ));
+          expect(tester.takeException(), isNull, reason: 'x$scale');
+          expect(MediaQuery.textScalerOf(tester.element(find.byType(StoryCard))), TextScaler.noScaling);
+        }
+      });
+    }
   });
 }

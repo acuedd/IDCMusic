@@ -46,13 +46,17 @@ class StoryStylePicker extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: FittedBox(
-                child: StoryCard(
-                  song: song,
-                  style: style,
-                  cover: cover,
-                  lyricLines: lyricLines,
-                  mascot: mascot,
-                  devotional: devotional,
+                // Como el PNG: sin la letra grande ni la negrita del sistema.
+                child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling, boldText: false),
+                  child: StoryCard(
+                    song: song,
+                    style: style,
+                    cover: cover,
+                    lyricLines: lyricLines,
+                    mascot: mascot,
+                    devotional: devotional,
+                  ),
                 ),
               ),
             ),
