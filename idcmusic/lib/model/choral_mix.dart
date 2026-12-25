@@ -95,7 +95,10 @@ extension ChoralTransport on ChoralPracticeModel {
   /// Avisa cuando cambia la posición o el estado de lo que suena.
   Stream<Object?> get transportChanges => _engine?.snapshots ?? songModel.snapshots;
 
-  Future<void> seek(Duration position) => _engine?.seek(position) ?? songModel.seek(position);
+  Future<void> seek(Duration position) {
+    _clock.rebase();
+    return _engine?.seek(position) ?? songModel.seek(position);
+  }
   Future<void> pause() => _engine?.pause() ?? songModel.pause();
 
   Future<void> playOrPause() {
@@ -137,6 +140,7 @@ extension ChoralTransport on ChoralPracticeModel {
     await _sub?.cancel();
     _sub = null;
     _engine = engine;
+    _clock.rebase();
     _levels.load();
     for (final t in song.tracks) {
       await engine.setVolume(ChoralMixLevels.idOf(t), _levels.effective(ChoralMixLevels.idOf(t)));
