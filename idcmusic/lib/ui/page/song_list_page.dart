@@ -4,6 +4,7 @@ import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
+import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
@@ -215,15 +216,4 @@ class _DownloadAllButtonState extends State<DownloadAllButton> {
       if (mounted) setState(() => _busy = false);
     }
   }
-}
-
-/// Texto para el aviso tras [DownloadModel.downloadMany].
-String downloadResultMessage(DownloadBatchResult r) {
-  if (r.blocked && r.done == 0) return const DownloadBlocked().message;
-  final parts = <String>[
-    '${r.done} ${r.done == 1 ? 'canción descargada' : 'canciones descargadas'}',
-    if (r.failed > 0) '${r.failed} ${r.failed == 1 ? 'falló' : 'fallaron'}',
-    if (r.blocked) 'se pausó sin wifi',
-  ];
-  return parts.join(' · ');
 }

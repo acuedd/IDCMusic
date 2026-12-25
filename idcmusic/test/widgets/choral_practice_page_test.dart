@@ -24,7 +24,10 @@ import '../model/choral_practice_model_test.dart' show ChoralFakeEngine;
 class FakeDownloads extends DownloadModel {
   final Set<int> local;
   final requested = <List<int>>[];
-  FakeDownloads(this.local) : super(connectivityProbe: () async => true);
+
+  /// `true` simula «sin wifi»: con wifiOnly activo el lote sale bloqueado.
+  final bool offWifi;
+  FakeDownloads(this.local, {this.offWifi = false}) : super(connectivityProbe: () async => !offWifi);
   @override
   bool isDownload(Song s) => local.contains(s.songid);
   @override
@@ -32,6 +35,7 @@ class FakeDownloads extends DownloadModel {
   @override
   Future<DownloadBatchResult> downloadMany(List<Song> songs) async {
     requested.add([for (final s in songs) s.songid as int]);
+    if (!await canDownloadNow()) return DownloadBatchResult(skipped: 0, blocked: true);
     return const DownloadBatchResult();
   }
 }
@@ -218,6 +222,30 @@ void main() {
     expect(downloads.requested, [
       [12, 13]
     ]);
+
+    await tester.pumpWidget(const SizedBox());
+    songModel.dispose();
+  });
+
+  testWidgets('«Solo con wifi» sin wifi: avisa y «Usar datos» apaga la preferencia y reintenta', (tester) async {
+    final mixer = FakeRehearsalEngine();
+    final downloads = FakeDownloads({11}, offWifi: true);
+    downloads.wifiOnly = true;
+    await mount(tester, trio, downloads, mixer);
+
+    await tester.tap(find.text('Descargar todas las voces'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(downloads.requested.length, 1);
+    expect(find.text(const DownloadBlocked().message), findsOneWidget, reason: 'antes no avisaba nada');
+    expect(find.text('Usar datos'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400)); // el snackbar termina de entrar
+
+    await tester.tap(find.text('Usar datos'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(downloads.wifiOnly, isFalse);
+    expect(downloads.requested.length, 2, reason: 'reintenta con datos');
 
     await tester.pumpWidget(const SizedBox());
     songModel.dispose();

@@ -2,6 +2,7 @@ import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
+import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 
 /// «Mezcla»: una fila por voz real del canto con volumen, solo, silencio y
 /// desfase.
@@ -174,9 +175,14 @@ class _ChoralDownloadAllCardState extends State<ChoralDownloadAllCard> {
   bool _busy = false;
 
   Future<void> _download() async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final downloads = widget.model.downloads;
     setState(() => _busy = true);
     try {
-      await widget.model.downloadMissing();
+      final r = await widget.model.downloadMissing();
+      if (r != null && downloads != null) {
+        showDownloadResult(messenger, downloads, r, retry: _download);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
