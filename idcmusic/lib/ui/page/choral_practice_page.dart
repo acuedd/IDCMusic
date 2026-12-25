@@ -139,6 +139,12 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
                   ),
               ]),
               if (m.mixing)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('Tu voz se resalta en la mezcla y es la que manda en «Mi voz» y «Sin mi voz»',
+                      style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+                ),
+              if (m.mixing)
                 ChoralMixSection(model: m)
               else if (m.downloads != null && m.song.tracks.length >= 2 && m.missingVoices.isNotEmpty)
                 ChoralDownloadAllCard(model: m),

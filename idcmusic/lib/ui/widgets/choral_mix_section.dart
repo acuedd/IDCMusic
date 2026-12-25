@@ -14,14 +14,42 @@ class ChoralMixSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = AppPalette.mutedOf(context);
     final accent = AppPalette.accentOnOf(context);
+    final mode = model.listenMode;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 2),
+        padding: const EdgeInsets.only(top: 8, bottom: 6),
         child: Text('MEZCLA',
             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: muted)),
       ),
+      // Modo de escucha respecto de «Tu voz». Con solo o silencios puestos a
+      // mano no hay segmento marcado; «Todas» siempre vuelve a oírlo todo.
+      SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<ListenMode>(
+          segments: const [
+            ButtonSegment(value: ListenMode.all, label: Text('Todas'), icon: Icon(Icons.groups_rounded)),
+            ButtonSegment(value: ListenMode.mine, label: Text('Mi voz'), icon: Icon(Icons.headphones)),
+            ButtonSegment(value: ListenMode.withoutMine, label: Text('Sin mi voz'), icon: Icon(Icons.mic_rounded)),
+          ],
+          selected: mode == ListenMode.custom ? const {} : {mode},
+          emptySelectionAllowed: true,
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          onSelectionChanged: (s) {
+            if (s.isEmpty) return;
+            Haptics.select();
+            model.setListenMode(s.single);
+          },
+        ),
+      ),
+      if (mode == ListenMode.custom)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('Mezcla personalizada · «Todas» vuelve a oír todo', style: TextStyle(fontSize: 12, color: muted)),
+        ),
+      const SizedBox(height: 4),
       for (final l in model.mix)
-        _VoiceRow(model: model, level: l, accent: accent, muted: muted),
+        _VoiceRow(model: model, level: l, accent: accent, muted: muted, mine: l.track.song == model.current.song),
     ]);
   }
 }
@@ -31,21 +59,32 @@ class _VoiceRow extends StatelessWidget {
   final VoiceLevel level;
   final Color accent;
   final Color muted;
-  const _VoiceRow({required this.model, required this.level, required this.accent, required this.muted});
+
+  /// `true` en la fila de «Tu voz»: se resalta.
+  final bool mine;
+  const _VoiceRow(
+      {required this.model, required this.level, required this.accent, required this.muted, this.mine = false});
 
   @override
   Widget build(BuildContext context) {
     final l = level;
     final silent = l.muted || (!l.soloed && model.mix.any((x) => x.soloed));
     final ms = l.offset.inMilliseconds;
-    return Column(children: [
+    final nameColor = silent ? muted : (mine ? accent : null);
+    final rows = Column(children: [
       Row(children: [
-        Icon(Icons.mic_none, size: 20, color: silent ? muted : null),
+        Icon(mine ? Icons.person_rounded : Icons.mic_none, size: 20, color: silent ? muted : (mine ? accent : null)),
         const SizedBox(width: 8),
-        Expanded(child: Text(l.track.voice, style: TextStyle(color: silent ? muted : null))),
+        Expanded(
+          child: Text.rich(TextSpan(children: [
+            TextSpan(text: l.track.voice, style: TextStyle(color: nameColor, fontWeight: mine ? FontWeight.w700 : null)),
+            if (mine)
+              TextSpan(text: '  Tu voz', style: TextStyle(fontSize: 11, color: silent ? muted : accent, letterSpacing: 0.4)),
+          ])),
+        ),
         Text('${(l.volume * 100).round()} %', style: TextStyle(fontSize: 12, color: muted)),
         IconButton(
-          tooltip: 'Solo esta voz',
+          tooltip: l.soloed ? 'Quitar solo' : 'Solo esta voz',
           isSelected: l.soloed,
           color: l.soloed ? accent : null,
           icon: const Icon(Icons.headphones),
@@ -78,6 +117,16 @@ class _VoiceRow extends StatelessWidget {
         ),
       ]),
     ]);
+    if (!mine) return rows;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.fromLTRB(8, 2, 0, 2),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.08),
+        border: Border(left: BorderSide(color: accent, width: 3)),
+      ),
+      child: rows,
+    );
   }
 
   Future<void> _offsetSheet(BuildContext context) => showModalBottomSheet<void>(

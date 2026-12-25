@@ -11,6 +11,7 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * En el estado con audio la portada se acerca despacio durante el vídeo y puede ir la mascota del widget cantando en una esquina: el interruptor «Con la mascota» (con el nombre de la mascota elegida en Ajustes) la incluye o la quita, y la vista previa la muestra; con «Sin mascota» en Ajustes no aparece. La app recuerda la última elección.
 
 ### Modo ensayo
+* En la mezcla hay un modo de escucha «Todas · Mi voz · Sin mi voz» que sigue a la voz marcada en «Tu voz», y esa voz se resalta en su fila; con solo o silencios puestos a mano, «Todas» vuelve a oírlo todo.
 * «Descargar todas las voces» (práctica coral y repertorios) ahora avisa cuando la descarga queda limitada por «Solo con wifi» y ofrece «Usar datos» para descargar igual; antes el botón no hacía nada visible.
 * Nuevo «Modo ensayo» en Ajustes, pensado para coros, cuartetos y agrupaciones: la pestaña de inicio pasa a ser «Ensayo», con los cantos que tienen voces separadas y cuántas voces hay descargadas. El modo clásico sigue igual.
 * Mezcla de voces en la práctica coral: con todas las voces de un canto descargadas, suenan a la vez y sincronizadas, con volumen por voz, «Solo» y «Silenciar», desfase fino por voz y los mandos de siempre (velocidad, tono, A-B, cuenta) aplicados a todas. Si falta alguna voz, «Descargar todas las voces».
