@@ -1,5 +1,20 @@
 part of 'choral_practice_model.dart';
 
+/// Qué se oye de la mezcla respecto de «Tu voz».
+enum ListenMode {
+  /// Todas las voces (sin solo ni silencios).
+  all,
+
+  /// Solo tu voz.
+  mine,
+
+  /// Todas menos tu voz (para cantarla encima).
+  withoutMine,
+
+  /// Solo o silencios puestos a mano, fuera de los tres anteriores.
+  custom,
+}
+
 /// Nivel de una voz en la mezcla.
 class VoiceLevel {
   final ChoralTrack track;
@@ -56,6 +71,39 @@ class ChoralMixLevels {
   /// Solo en [id]; otra vez sobre la misma lo quita.
   void toggleSolo(String id) => _solo = _solo == id ? null : id;
 
+  /// Modo que describe el estado actual respecto de la voz [mine].
+  ListenMode modeFor(String mine) {
+    if (_solo == null && _muted.isEmpty) return ListenMode.all;
+    if (_solo == mine) return ListenMode.mine;
+    if (_solo == null && _muted.length == 1 && _muted.contains(mine)) return ListenMode.withoutMine;
+    return ListenMode.custom;
+  }
+
+  /// Deja solo y silencios como pide [mode] para la voz [mine]; `custom` no toca nada.
+  void setMode(ListenMode mode, String mine) {
+    switch (mode) {
+      case ListenMode.all:
+        _solo = null;
+        _muted.clear();
+      case ListenMode.mine:
+        _solo = mine;
+        _muted.clear();
+      case ListenMode.withoutMine:
+        _solo = null;
+        _muted
+          ..clear()
+          ..add(mine);
+      case ListenMode.custom:
+        break;
+    }
+  }
+
+  /// Al cambiar «Tu voz» de [from] a [to], el modo «Mi voz» / «Sin mi voz» la sigue.
+  void follow(String from, String to) {
+    final mode = modeFor(from);
+    if (mode == ListenMode.mine || mode == ListenMode.withoutMine) setMode(mode, to);
+  }
+
   void toggleMute(String id) {
     if (!_muted.remove(id)) _muted.add(id);
   }
@@ -100,6 +148,16 @@ extension ChoralTransport on ChoralPracticeModel {
     return _engine?.seek(position) ?? songModel.seek(position);
   }
   Future<void> pause() => _engine?.pause() ?? songModel.pause();
+
+  /// Modo de escucha actual respecto de «Tu voz».
+  ListenMode get listenMode => _levels.modeFor(ChoralMixLevels.idOf(current));
+
+  /// Aplica un modo de escucha a la mezcla.
+  Future<void> setListenMode(ListenMode mode) async {
+    _levels.setMode(mode, ChoralMixLevels.idOf(current));
+    _notify();
+    await _applyAll();
+  }
 
   Future<void> playOrPause() {
     final e = _engine;

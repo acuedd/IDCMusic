@@ -145,11 +145,13 @@ class ChoralPracticeModel extends ChangeNotifier {
     if (_disposed) return;
     final wasPlaying = songModel.isPlaying;
     final position = songModel.position;
+    final before = _id(current);
     current = track;
     prefs?.setString('$kVoicePrefix${song.key}', '${track.song.songid}');
     prefs?.setString(kLastVoiceGroup, track.voiceGroup.name);
+    if (mixing) _levels.follow(before, _id(track));
     notifyListeners();
-    if (mixing) return;
+    if (mixing) return _applyAll();
     songModel.setQueue([track.song], localPathOf: localPathOf);
     await songModel.open(startIndex: 0, position: position, autoplay: wasPlaying);
     if (_semitones != 0) await _applyPitch(_semitones);
@@ -160,6 +162,7 @@ class ChoralPracticeModel extends ChangeNotifier {
   double _mixSpeed = 1.0;
 
   static String _id(ChoralTrack t) => ChoralMixLevels.idOf(t);
+  void _notify() => notifyListeners(); // para la extensión ChoralTransport
 
   /// Una fila por voz del canto, en su orden.
   List<VoiceLevel> get mix => _levels.levels;

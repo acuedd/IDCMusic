@@ -171,6 +171,39 @@ void main() {
     songModel.dispose();
   });
 
+  testWidgets('en mezcla: «Tu voz» se resalta y «Sin mi voz» / «Todas» cambian la mezcla', (tester) async {
+    final mixer = FakeRehearsalEngine();
+    await mount(tester, trio, FakeDownloads({11, 12, 13}), mixer);
+    expect(find.byType(SegmentedButton<ListenMode>), findsOneWidget);
+    expect(find.textContaining('Tu voz', findRichText: true), findsNWidgets(2),
+        reason: 'la pista bajo los chips y la marca en la fila de Soprano');
+    expect(find.textContaining('se resalta en la mezcla'), findsOneWidget);
+
+    await tester.tap(find.text('Sin mi voz'));
+    await tester.pump();
+    expect(mixer.volumes, {'11': 0.0, '12': 1.0, '13': 1.0});
+
+    // La fila resaltada sigue a «Tu voz»: ahora Contralto, y «Sin mi voz» la sigue.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Contralto'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(mixer.volumes, {'11': 1.0, '12': 0.0, '13': 1.0});
+
+    // Un solo a mano deja la mezcla personalizada; «Todas» lo deshace.
+    await tester.tap(find.byTooltip('Solo esta voz').last);
+    await tester.pump();
+    expect(find.textContaining('Mezcla personalizada'), findsOneWidget);
+    expect(find.byTooltip('Quitar solo'), findsOneWidget);
+    await tester.tap(find.text('Todas'));
+    await tester.pump();
+    expect(mixer.volumes.values, everyElement(1.0));
+    expect(find.textContaining('Mezcla personalizada'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    songModel.dispose();
+  });
+
   testWidgets('TC-011: faltan 2 voces → «Descargar todas las voces» las pide', (tester) async {
     final mixer = FakeRehearsalEngine();
     final downloads = FakeDownloads({11});

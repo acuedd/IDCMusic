@@ -142,6 +142,34 @@ void main() {
     m.dispose();
   });
 
+  test('modo de escucha: Mi voz / Sin mi voz / Todas, y sigue a «Tu voz»', () async {
+    final m = await started();
+    expect(m.listenMode, ListenMode.all);
+    expect(m.current.voice, 'Soprano');
+
+    await m.setListenMode(ListenMode.mine);
+    expect(mixer.volumes, {'1': 1.0, '2': 0.0, '3': 0.0, '4': 0.0});
+    expect(m.listenMode, ListenMode.mine);
+
+    // Cambiar «Tu voz» en mezcla mueve el solo a la voz nueva.
+    await m.selectVoice(voice(m, 'Tenor'));
+    expect(mixer.volumes, {'1': 0.0, '2': 0.0, '3': 1.0, '4': 0.0});
+    expect(m.listenMode, ListenMode.mine);
+
+    await m.setListenMode(ListenMode.withoutMine);
+    expect(mixer.volumes, {'1': 1.0, '2': 1.0, '3': 0.0, '4': 1.0});
+    expect(m.listenMode, ListenMode.withoutMine);
+
+    // Un silencio a mano deja la mezcla en «personalizada».
+    await m.mute(voice(m, 'Bajo'));
+    expect(m.listenMode, ListenMode.custom);
+
+    await m.setListenMode(ListenMode.all);
+    expect(mixer.volumes.values, everyElement(1.0));
+    expect(m.mix.any((l) => l.muted || l.soloed), isFalse);
+    m.dispose();
+  });
+
   test('TC-007: volumen y desfase se restauran por canto', () async {
     final m = await started();
     await m.setVolume(voice(m, 'Bajo'), 0.6);
