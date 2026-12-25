@@ -1,0 +1,81 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/service/story_share_service.dart';
+import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:share_plus/share_plus.dart';
+
+/// Caché de portadas que falla o no responde nunca.
+class _FakeCache extends Fake implements BaseCacheManager {
+  _FakeCache({this.hang = false});
+  final bool hang;
+  int calls = 0;
+
+  @override
+  Future<Never> getSingleFile(String url, {String? key, Map<String, String>? headers}) {
+    calls++;
+    if (hang) return Completer<Never>().future;
+    return Future.error(const SocketException('sin red'));
+  }
+}
+
+int _be32(List<int> b, int at) => (b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3];
+
+void main() {
+  final song = Song(songid: 7, title: 'Sublime gracia', author: 'Coro', name_collection: 'Himnos', pic: 'https://x/p.jpg');
+  late Directory dir;
+
+  setUp(() => dir = Directory.systemTemp.createTempSync('estado_test'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  testWidgets('TC-005 renderPng devuelve un PNG de 1080×1920', (tester) async {
+    final bytes = await tester.runAsync(
+        () => StoryShareService(cache: _FakeCache(), tempDir: dir).renderPng(StoryCard(song: song, style: StoryStyle.dark)));
+    expect(bytes!.sublist(0, 8), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+    expect(String.fromCharCodes(bytes.sublist(12, 16)), 'IHDR');
+    expect(_be32(bytes, 16), 1080);
+    expect(_be32(bytes, 20), 1920);
+  });
+
+  testWidgets('TC-006 buildFile escribe estado_<id>.png aunque falle la portada', (tester) async {
+    final cache = _FakeCache();
+    final file = await tester.runAsync(
+        () => StoryShareService(cache: cache, tempDir: dir).buildFile(song, StoryStyle.dark));
+    expect(cache.calls, 1);
+    expect(file!.path, '${dir.path}/estado_7.png');
+    expect(file.existsSync(), isTrue);
+    expect(file.lengthSync(), greaterThan(0));
+  });
+
+  testWidgets('TC-007 buildFile no espera a una portada que no llega', (tester) async {
+    final watch = Stopwatch()..start();
+    final file = await tester.runAsync(() => StoryShareService(
+            cache: _FakeCache(hang: true), tempDir: dir, coverTimeout: const Duration(milliseconds: 100))
+        .buildFile(song, StoryStyle.light));
+    watch.stop();
+    expect(file!.existsSync(), isTrue);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+  });
+
+  testWidgets('TC-008 share entrega el PNG y el enlace', (tester) async {
+    ShareParams? got;
+    await tester.runAsync(() => StoryShareService(cache: _FakeCache(), tempDir: dir, sharer: (p) async => got = p)
+        .share(song, StoryStyle.light));
+    expect(got!.files!.single.path, endsWith('estado_7.png'));
+    expect(got!.files!.single.mimeType, 'image/png');
+    expect(got!.text, contains('acaplayer.info/s/7'));
+    expect(got!.subject, 'Acaplayer');
+  });
+
+  testWidgets('TC-009 sin id comparte la tienda', (tester) async {
+    ShareParams? got;
+    await tester.runAsync(() => StoryShareService(cache: _FakeCache(), tempDir: dir, sharer: (p) async => got = p)
+        .share(Song(title: 'Sin id', author: 'Coro'), StoryStyle.dark));
+    expect(got!.text, contains('play.google.com'));
+    expect(got!.text, isNot(contains('acaplayer.info/s/')));
+    expect(got!.files!.single.path, endsWith('estado_cancion.png'));
+  });
+}

@@ -94,13 +94,17 @@ class Utils {
   /// Comparte la canción con su enlace directo; quien tenga la app la abre
   /// en el reproductor y quien no, llega a la tienda desde la web.
   static Future<void> share(Song s) async {
+    await SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: songShareText(s)));
+  }
+
+  /// Texto con que se comparte una canción: su enlace y la tienda, o solo
+  /// la tienda si no tiene id.
+  static String songShareText(Song s) {
     final store = (Platform.isIOS) ? Url.appStore : Url.playStore;
     final link = DeepLinks.shareUri(s);
-    final text = link == null
+    return link == null
         ? 'Escucha *${s.title}* de ${s.author} en ${Url.appName}\n$store'
         : 'Escucha *${s.title}* de ${s.author} en ${Url.appName}\n$link\n\n¿No tienes la app? $store';
-
-    await SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
   }
 
   /// Comparte un texto ya armado (p. ej. el mensaje del día con su canción).
