@@ -197,4 +197,32 @@ void main() {
     expect(mixer.calls.last, 'seek:0');
     m.dispose();
   });
+
+  test('una voz → descargar lo que falta → mezcla; al salir se suelta la cola y se restaura el tono', () async {
+    final local = <int>{1, 3, 4};
+    final m = ChoralPracticeModel(
+      songModel: songModel,
+      song: satb(),
+      prefs: prefs,
+      localPathOf: (s) => local.contains(s.songid) ? '/m/${s.songid}' : null,
+      engineFactory: () => mixer,
+    );
+    await m.start();
+    await tick();
+    expect(m.mixing, isFalse);
+    expect(songModel.practiceLock, isTrue);
+    await m.setSemitones(2);
+    local.add(2);
+    await m.start();
+    await tick();
+    expect(m.mixing, isTrue);
+    expect(songModel.isPlaying, isFalse);
+    expect(mixer.calls, contains('pitch:2.0'), reason: 'el tono sigue en la mezcla');
+    songEngine.calls.clear();
+    m.dispose();
+    await tick();
+    expect(mixer.disposed, isTrue);
+    expect(songModel.practiceLock, isFalse);
+    expect(songEngine.calls, contains('pitch:0.0'));
+  });
 }

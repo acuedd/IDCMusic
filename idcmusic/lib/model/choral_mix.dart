@@ -143,6 +143,11 @@ extension ChoralTransport on ChoralPracticeModel {
       final off = _levels.offsetOf(ChoralMixLevels.idOf(t));
       if (off != Duration.zero) await engine.setOffset(ChoralMixLevels.idOf(t), off);
     }
+    // Misma velocidad y tono que una voz tendría (o tenía, si se acaba de
+    // descargar lo que faltaba).
+    _mixSpeed = songModel.speed.clamp(ChoralPracticeModel.minSpeed, ChoralPracticeModel.maxSpeed).toDouble();
+    if (_mixSpeed != 1.0) await engine.setSpeed(_mixSpeed);
+    if (_semitones != 0) await _applyPitch(_semitones);
     _mixSub = engine.snapshots.listen((s) => _onPosition(s.position, s.playing, s.completed));
     await engine.play();
     return true;

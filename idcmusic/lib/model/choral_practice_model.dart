@@ -356,9 +356,18 @@ class ChoralPracticeModel extends ChangeNotifier {
   int _semitones = 0;
   int get semitones => _semitones;
 
+  /// Tono que quedó puesto en [SongModel] (antes de pasar a la mezcla).
+  int _songSemitones = 0;
+
   Future<bool> _applyPitch(int semitones) async {
     try {
-      await (_engine?.setPitch(semitones.toDouble()) ?? songModel.engine.setPitch(semitones.toDouble()));
+      final e = _engine;
+      if (e != null) {
+        await e.setPitch(semitones.toDouble());
+      } else {
+        await songModel.engine.setPitch(semitones.toDouble());
+        _songSemitones = semitones;
+      }
       return true;
     } catch (e) {
       // UnsupportedError / PlatformException: el control se apaga.
@@ -434,14 +443,11 @@ class ChoralPracticeModel extends ChangeNotifier {
     _sub?.cancel();
     _pauseTimer?.cancel();
     _countTimer?.cancel();
-    if (mixing) {
-      end();
-      super.dispose();
-      return;
-    }
-    // Se vuelve al tono que el usuario tiene en el reproductor (0 si no lo cambió).
+    if (mixing) end();
+    // Se vuelve al tono que el usuario tiene en el reproductor (0 si no lo
+    // cambió). La mezcla no toca SongModel; solo lo que se hizo antes en una voz.
     final userPitch = songModel.pitch;
-    final restorePitch = _semitones != userPitch && pitchAvailable;
+    final restorePitch = _songSemitones != userPitch && pitchAvailable;
     final speed = _previousSpeed;
     // En una microtarea: dispose puede correr mientras se desmonta la página
     // y SongModel notifica al cambiar la velocidad.
