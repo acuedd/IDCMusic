@@ -16,6 +16,7 @@ import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:flutter/material.dart';
@@ -44,8 +45,10 @@ class _FakeService extends StoryShareService {
 /// Servicio de vídeo sin nativo: anota las llamadas, espera a [gate] si se
 /// da y lanza [StoryVideoUnavailable] si [fail].
 class _FakeVideoService extends StoryVideoService {
-  _FakeVideoService({this.fail = false, this.gate}) : super(images: StoryShareService());
+  _FakeVideoService({this.fail = false, this.gate, this.wave}) : super(images: StoryShareService());
   final bool fail;
+  final List<double>? wave;
+  int waveAsks = 0;
   final Completer<void>? gate;
   final calls = <(Song, StoryStyle, bool)>[];
   final starts = <Duration>[];
@@ -56,6 +59,12 @@ class _FakeVideoService extends StoryVideoService {
 
   @override
   String? previewSourceFor(Song song) => song.url;
+
+  @override
+  Future<List<double>?> waveformFor(Song song, {int buckets = 240}) async {
+    waveAsks++;
+    return wave;
+  }
 
   @override
   Future<void> share(Song song, StoryStyle style,
@@ -71,14 +80,26 @@ class _FakeVideoService extends StoryVideoService {
   }
 }
 
-/// Preescucha que solo anota lo que se le pide.
+/// Preescucha que solo anota lo que se le pide; el test empuja posiciones.
 class _FakePreview implements StoryPreviewPlayer {
   final plays = <(String, Duration)>[];
+  final seeks = <Duration>[];
   int stops = 0;
   bool disposed = false;
+  final positions = StreamController<Duration>.broadcast();
+  final playing = StreamController<bool>.broadcast();
 
   @override
   Future<void> play(String source, Duration from) async => plays.add((source, from));
+
+  @override
+  Future<void> seek(Duration to) async => seeks.add(to);
+
+  @override
+  Stream<Duration> get positionStream => positions.stream;
+
+  @override
+  Stream<bool> get playingStream => playing.stream;
 
   @override
   Future<void> stop() async => stops++;
@@ -267,30 +288,41 @@ void main() {
   });
 
   group('fragmento del audio', () {
-    testWidgets('con el audio activo y canto largo aparece el deslizador en 0:00 – 0:20', (tester) async {
+    final strip = find.byKey(const ValueKey('story-fragment-strip'));
+
+    Future<void> openAudio(WidgetTester tester,
+        {_FakeVideoService? video, Song? which, Duration? startAt, _FakePreview? preview}) async {
+      await open(tester, _FakeService(), emptyCache(),
+          video: video ?? _FakeVideoService(),
+          videoSupported: true,
+          which: which ?? longSong,
+          startAt: startAt,
+          previewPlayer: preview == null ? null : () => preview);
+      await tester.tap(find.text('Con el audio (20 s)'));
+      await tester.pump();
+    }
+
+    StoryFragmentPicker picker(WidgetTester tester) => tester.widget<StoryFragmentPicker>(find.byType(StoryFragmentPicker));
+
+    testWidgets('con el audio activo y canto largo aparece la tira en 0:00 – 0:20', (tester) async {
       await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, which: longSong);
-      expect(find.byType(Slider), findsNothing);
+      expect(find.byType(StoryFragmentPicker), findsNothing);
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
       expect(find.text('Fragmento: 0:00 – 0:20'), findsOneWidget);
-      final slider = tester.widget<Slider>(find.byType(Slider));
-      expect(slider.max, 200);
+      expect(picker(tester).total, const Duration(minutes: 3, seconds: 40));
     });
 
-    testWidgets('un canto de menos de 20 s no ofrece deslizador', (tester) async {
-      await open(tester, _FakeService(), emptyCache(), video: _FakeVideoService(), videoSupported: true, which: shortSong);
-      await tester.tap(find.text('Con el audio (20 s)'));
-      await tester.pump();
-      expect(find.byType(Slider), findsNothing);
+    testWidgets('un canto de menos de 20 s no ofrece selector', (tester) async {
+      await openAudio(tester, which: shortSong);
+      expect(find.byType(StoryFragmentPicker), findsNothing);
       expect(find.textContaining('Fragmento:'), findsNothing);
     });
 
-    testWidgets('mover el deslizador cambia el rótulo y el inicio que recibe el servicio', (tester) async {
+    testWidgets('mover el inicio cambia el rótulo y el inicio que recibe el servicio', (tester) async {
       final video = _FakeVideoService();
-      await open(tester, _FakeService(), emptyCache(), video: video, videoSupported: true, which: longSong);
-      await tester.tap(find.text('Con el audio (20 s)'));
-      await tester.pump();
-      tester.widget<Slider>(find.byType(Slider)).onChanged!(65);
+      await openAudio(tester, video: video);
+      picker(tester).onStartChanged(const Duration(seconds: 65));
       await tester.pump();
       expect(find.text('Fragmento: 1:05 – 1:25'), findsOneWidget);
       await tester.tap(find.text('Compartir estado'));
@@ -299,27 +331,65 @@ void main() {
     });
 
     testWidgets('startAt del reproductor fija el inicio, recortado al máximo', (tester) async {
-      await open(tester, _FakeService(), emptyCache(),
-          video: _FakeVideoService(), videoSupported: true, which: longSong, startAt: const Duration(minutes: 9));
-      await tester.tap(find.text('Con el audio (20 s)'));
-      await tester.pump();
+      await openAudio(tester, startAt: const Duration(minutes: 9));
       expect(find.text('Fragmento: 3:20 – 3:40'), findsOneWidget);
     });
 
-    testWidgets('la preescucha reproduce desde el inicio elegido, se detiene al tocar de nuevo y se desecha al cerrar',
+    testWidgets('arrastrar la tira a la izquierda avanza, arranca la preescucha y no la detiene', (tester) async {
+      final preview = _FakePreview();
+      await openAudio(tester, preview: preview);
+      final gesture = await tester.startGesture(tester.getCenter(strip));
+      await gesture.moveBy(const Offset(-30, 0));
+      await tester.pump();
+      expect(preview.plays, hasLength(1));
+      await gesture.moveBy(const Offset(-60, 0));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(picker(tester).start, greaterThan(Duration.zero));
+      expect(find.text('Fragmento: 0:00 – 0:20'), findsNothing);
+      expect(preview.stops, 0);
+      expect(preview.seeks, isNotEmpty, reason: 'salto agrupado durante el arrastre');
+      await gesture.up();
+      await tester.pump();
+      expect(preview.seeks.last, picker(tester).start);
+      expect(preview.stops, 0);
+      expect(find.byTooltip('Pausar'), findsOneWidget);
+    });
+
+    testWidgets('arrastrar a la derecha desde el inicio no baja de 0:00', (tester) async {
+      await openAudio(tester, preview: _FakePreview());
+      await tester.drag(strip, const Offset(300, 0));
+      await tester.pump();
+      expect(picker(tester).start, Duration.zero);
+    });
+
+    testWidgets('al llegar al final del fragmento vuelve a su inicio (bucle)', (tester) async {
+      final preview = _FakePreview();
+      await openAudio(tester, preview: preview, startAt: const Duration(seconds: 30));
+      await tester.tap(find.byTooltip('Escuchar fragmento'));
+      await tester.pump();
+      preview.playing.add(true);
+      preview.positions.add(const Duration(seconds: 40));
+      await tester.pump();
+      expect(preview.seeks, isEmpty);
+      expect(picker(tester).position, const Duration(seconds: 40));
+      preview.positions.add(const Duration(seconds: 50));
+      await tester.pump();
+      expect(preview.seeks, [const Duration(seconds: 30)]);
+      expect(preview.stops, 0);
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.byTooltip('Pausar'), findsOneWidget);
+    });
+
+    testWidgets('la preescucha reproduce desde el inicio elegido, se pausa al tocar de nuevo y se desecha al cerrar',
         (tester) async {
       final preview = _FakePreview();
-      await open(tester, _FakeService(), emptyCache(),
-          video: _FakeVideoService(), videoSupported: true, which: longSong, previewPlayer: () => preview);
-      await tester.tap(find.text('Con el audio (20 s)'));
-      await tester.pump();
-      tester.widget<Slider>(find.byType(Slider)).onChanged!(30);
+      await openAudio(tester, preview: preview);
+      picker(tester).onStartChanged(const Duration(seconds: 30));
       await tester.pump();
       await tester.tap(find.byTooltip('Escuchar fragmento'));
       await tester.pump();
       expect(preview.plays, [('https://x/9.mp3', const Duration(seconds: 30))]);
-      expect(find.byTooltip('Detener'), findsOneWidget);
-      await tester.tap(find.byTooltip('Detener'));
+      await tester.tap(find.byTooltip('Pausar'));
       await tester.pump();
       expect(preview.stops, 1);
       expect(find.byTooltip('Escuchar fragmento'), findsOneWidget);
@@ -329,17 +399,22 @@ void main() {
       expect(preview.disposed, isTrue);
     });
 
-    testWidgets('la preescucha se detiene sola al acabar el fragmento', (tester) async {
-      final preview = _FakePreview();
-      await open(tester, _FakeService(), emptyCache(),
-          video: _FakeVideoService(), videoSupported: true, which: longSong, previewPlayer: () => preview);
-      await tester.tap(find.text('Con el audio (20 s)'));
+    testWidgets('sin forma de onda dibuja barras planas', (tester) async {
+      final video = _FakeVideoService();
+      await openAudio(tester, video: video);
       await tester.pump();
-      await tester.tap(find.byTooltip('Escuchar fragmento'));
+      expect(video.waveAsks, 1);
+      expect(picker(tester).waveform, isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('con forma de onda la pasa al selector', (tester) async {
+      final wave = List<double>.generate(240, (i) => (i % 10) / 10);
+      final video = _FakeVideoService(wave: wave);
+      await openAudio(tester, video: video);
       await tester.pump();
-      await tester.pump(const Duration(seconds: 21));
-      expect(preview.stops, 1);
-      expect(find.byTooltip('Escuchar fragmento'), findsOneWidget);
+      expect(picker(tester).waveform, wave);
+      expect(tester.takeException(), isNull);
     });
   });
 
