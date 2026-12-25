@@ -9,6 +9,7 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * En el estado con audio se puede elegir qué 20 s del canto van en el vídeo, con un deslizador y preescucha; desde el reproductor arranca en el punto que se está escuchando.
 * El fragmento del estado con audio se elige como en las historias: la forma de onda del canto se desliza bajo un marco fijo de 20 s y el audio sigue sonando en bucle mientras se arrastra, con un cursor que marca lo que se oye; sin descarga la tira muestra barras planas.
 * En el estado con audio la portada se acerca despacio durante el vídeo y puede ir la mascota del widget cantando en una esquina: el interruptor «Con la mascota» (con el nombre de la mascota elegida en Ajustes) la incluye o la quita, y la vista previa la muestra; con «Sin mascota» en Ajustes no aparece. La app recuerda la última elección.
+* El selector del fragmento de audio ya aparece aunque el catálogo no traiga la duración del canto: se usa la del reproductor o se lee del propio audio; si no se puede leer, la hoja lo dice y van los primeros 20 s.
 
 ### Modo ensayo
 * En la mezcla hay un modo de escucha «Todas · Mi voz · Sin mi voz» que sigue a la voz marcada en «Tu voz», y esa voz se resalta en su fila; con solo o silencios puestos a mano, «Todas» vuelve a oírlo todo.
