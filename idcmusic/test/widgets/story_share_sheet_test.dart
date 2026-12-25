@@ -209,6 +209,14 @@ void main() {
     return LyricsCache(path: file.path);
   }
 
+  testWidgets('tirar de la hoja hacia abajo la cierra aunque el contenido se desplace', (tester) async {
+    await open(tester, _FakeService(), emptyCache(), video: null);
+    expect(find.text('Compartir como estado'), findsOneWidget);
+    await tester.fling(find.byType(StoryCard), const Offset(0, 700), 2500);
+    await tester.pumpAndSettle();
+    expect(find.text('Compartir como estado'), findsNothing, reason: 'el gesto de cerrar debe llegar a la hoja');
+  });
+
   testWidgets('TC-010 sin letra: chips Oscuro y Claro, vista previa oscura', (tester) async {
     await open(tester, _FakeService(), emptyCache());
     expect(find.widgetWithText(ChoiceChip, 'Oscuro'), findsOneWidget);

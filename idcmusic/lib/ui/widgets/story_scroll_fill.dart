@@ -7,7 +7,11 @@ import 'package:flutter/rendering.dart';
 /// los dos (pantalla pequeña o letra grande), el conjunto se desplaza en vez
 /// de desbordar.
 class StoryScrollFill extends StatelessWidget {
-  const StoryScrollFill({super.key, required this.top, this.bottom});
+  const StoryScrollFill({super.key, required this.top, this.bottom, this.controller});
+
+  /// Controlador del desplazable; con el de una hoja arrastrable, tirar hacia
+  /// abajo estando arriba del todo la cierra.
+  final ScrollController? controller;
 
   /// Su mínimo es su alto intrínseco, así que puede llevar `Expanded`.
   final Widget top;
@@ -18,6 +22,7 @@ class StoryScrollFill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
+          controller: controller,
           child: _Fill(viewport: box.maxHeight, children: [top, if (bottom != null) bottom!]),
         ),
       );
