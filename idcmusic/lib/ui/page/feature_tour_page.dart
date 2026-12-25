@@ -1,3 +1,4 @@
+import 'package:church_of_christ/ui/page/devotional_page.dart';
 import 'package:church_of_christ/ui/page/equalizer_page.dart';
 import 'package:church_of_christ/ui/page/saved_messages_page.dart';
 import 'package:church_of_christ/ui/page/settings/appearance_settings_page.dart';
@@ -86,6 +87,8 @@ class _FeatureTourPageState extends State<FeatureTourPage> {
         EqualizerPage.open(context);
       case TourAction.savedMessages:
         SavedMessagesPage.open(context);
+      case TourAction.devotional:
+        DevotionalPage.open(context);
       case TourAction.rehearsalSettings:
         _push(const RehearsalSettingsPage());
       case TourAction.homeSettings:

@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 
 /// Versión que describe la guía. Al cambiarla, la guía vuelve a mostrarse
 /// una vez a quien actualice.
-const kFeatureTourVersion = '4.3.0';
+const kFeatureTourVersion = '4.4.0';
 
 /// Clave de preferencias: última versión cuya guía se dio por vista.
 const kFeatureTourSeen = 'featureTourSeen';
@@ -19,6 +19,7 @@ enum TourAction {
   stats,
   equalizer,
   savedMessages,
+  devotional,
   rehearsalSettings,
   homeSettings,
   appearanceSettings,
@@ -58,6 +59,21 @@ const _copper = Color(0xFFE08A3C);
 
 // Las rutas empiezan en la pestaña General, que es donde está Ajustes.
 const List<TourStop> kFeatureTour = [
+  TourStop(
+    icon: Icons.menu_book_outlined,
+    color: _amber,
+    title: 'Devocional musical',
+    body: 'El «Mensaje de hoy» ahora abre un devocional completo: versículo, una reflexión y una oración breves, '
+        'y el canto del día elegido para ese pasaje. Funciona sin conexión.',
+    steps: [
+      'En Inicio, toca la tarjeta «Mensaje de hoy» o «Leer devocional ›» (también desde la notificación diaria).',
+      'Arriba hay una tira con los últimos 7 días; toca uno para leerlo.',
+      'Desde el devocional reproduces el canto, lo guardas con el marcador o lo compartes.',
+      '«Como estado» crea una imagen o un vídeo con el versículo y el canto, con la plantilla «Devocional».',
+      '«Mis devocionales» (antes «Guardados») agrupa los que guardaste por mes.',
+    ],
+    action: TourAction.devotional,
+  ),
   TourStop(
     icon: Icons.mic,
     color: _teal,
@@ -99,21 +115,6 @@ const List<TourStop> kFeatureTour = [
     action: TourAction.homeSettings,
   ),
   TourStop(
-    icon: Icons.wb_sunny_outlined,
-    color: _amber,
-    title: 'Mensaje de hoy',
-    body: 'Cada día un versículo o una frase de ánimo en Inicio, con una canción que va con el mensaje. '
-        'Funciona sin conexión.',
-    steps: [
-      'En Inicio, la tarjeta «Mensaje de hoy» está debajo del buscador.',
-      'Toca el marcador para guardarlo; «Mis devocionales» abre tu colección.',
-      'Toca ▶ para oír la canción sugerida o el icono de compartir para enviar mensaje y canción.',
-      'Mantén pulsado el texto para copiarlo.',
-      'En la pestaña General: Ajustes › Inicio y widget eliges la hora de la notificación diaria o la apagas.',
-    ],
-    action: TourAction.savedMessages,
-  ),
-  TourStop(
     icon: Icons.directions_car_outlined,
     color: _blue,
     title: 'Android Auto',
@@ -151,6 +152,18 @@ const List<TourStop> kFeatureTour = [
       'En la pestaña General: Ajustes › Reproducción › «Fundido entre canciones».',
     ],
     action: TourAction.equalizer,
+  ),
+  TourStop(
+    icon: Icons.inbox_outlined,
+    color: _copper,
+    title: 'Empezar es más fácil',
+    body: 'Cuando Favoritas, Descargas, Listas o Archivos locales están vacías, la pantalla explica qué hacer '
+        'y te propone por dónde empezar.',
+    steps: [
+      'En Biblioteca entra a una pestaña vacía: verás un botón para explorar el catálogo, crear una lista o importar archivos.',
+      'En Favoritas vacía, «Empieza por estas» sugiere cantos de lo último que escuchaste o del catálogo, con su corazón a la vista.',
+      'Toca el corazón de una sugerencia y ya tienes tu primera favorita.',
+    ],
   ),
   TourStop(
     icon: Icons.auto_awesome_outlined,

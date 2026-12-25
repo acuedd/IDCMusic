@@ -7,6 +7,12 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 * En teléfonos de gama baja la app va más fluida: el reproductor y el mini reproductor ya no se redibujan decenas de veces por segundo con pistas cortas, la búsqueda espera a que termines de teclear en vez de filtrar con cada letra, las portadas grandes del reproductor y de los artistas se decodifican al tamaño de la pantalla, las filas de las listas se pintan por separado y la caché de imágenes ocupa menos memoria.
 * Sin conexión, Inicio deja de esperar 45 segundos al servidor: a los 10 segundos pasa a lo guardado.
 
+## [4.4.1] - 25 de diciembre de 2026
+La Guía de novedades se pone al día con el devocional y las pantallas vacías de la biblioteca.
+
+### Ajustes
+* La Guía de novedades (Ajustes › Acerca de) estrena la parada «Devocional musical», con «Abrir ahora» que lleva al devocional del día, y «Empezar es más fácil» sobre las pantallas vacías de la biblioteca; vuelve a mostrarse una vez tras actualizar.
+
 ## [4.4.0] - 25 de diciembre de 2026
 Llega el Devocional musical con su propia plantilla para compartir, y las pantallas vacías de la biblioteca ahora ayudan a empezar.
 
