@@ -511,7 +511,7 @@ class _DailyMessageSettings extends StatelessWidget {
       ),
       ListTile(
         leading: const LeadIcon(Icons.bookmark_border, Color(0xFF6A8DDE)),
-        title: const Text('Mensajes guardados'),
+        title: const Text('Mis devocionales'),
         subtitle: Text(daily.saved.isEmpty
             ? 'Aún no hay ninguno'
             : '${daily.saved.length} ${daily.saved.length == 1 ? 'mensaje' : 'mensajes'}'),
