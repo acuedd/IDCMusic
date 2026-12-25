@@ -260,7 +260,7 @@ void main() {
         'Seguir con canciones parecidas al terminar la cola',
       ],
       'rehearsal': ['Agrupar pistas Vox Estudio por canto'],
-      'home': ['Mensaje del día en Inicio', 'Mensajes guardados', 'Notificación diaria', 'Hora del aviso'],
+      'home': ['Mensaje del día en Inicio', 'Mis devocionales', 'Notificación diaria', 'Hora del aviso'],
       'storage': ['Canciones descargadas', 'Archivos locales', 'Solo con wifi'],
       'data': ['Estadísticas de escucha', 'Borrar historial de escucha', 'Exportar respaldo', 'Importar respaldo'],
     };

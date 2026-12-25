@@ -9,6 +9,7 @@ import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/ui/page/playlists/playlist_page.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
+import 'package:church_of_christ/ui/page/devotional_page.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
@@ -69,9 +70,13 @@ class _TabNavigatorState extends State<Tabnavigator> {
 
   DailyMessageModel? _daily;
 
-  /// Al tocar la notificación del mensaje del día: la canción sugerida ese
-  /// día va al reproductor (si el catálogo la tiene).
+  /// Al tocar la notificación del mensaje del día: se abre su devocional y la
+  /// canción sugerida ese día va al reproductor (si el catálogo la tiene).
   Future<void> _openDailySong(DateTime day) async {
+    // En frío esto llega desde initState: no se puede navegar en ese frame.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    unawaited(DevotionalPage.open(context, day: day));
     final home = await _readyCatalog();
     if (!mounted) return;
     final song = songFor(messageFor(day), home.catalog.songs, day);

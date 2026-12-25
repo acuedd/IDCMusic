@@ -11,9 +11,11 @@ import 'package:church_of_christ/service/story_preview_player.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/story_scroll_fill.dart';
 import 'package:church_of_christ/ui/widgets/story_share_deps.dart';
 import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
 import 'package:church_of_christ/ui/widgets/story_lyric_blocks.dart';
+import 'package:church_of_christ/ui/widgets/story_share_options.dart';
 import 'package:church_of_christ/ui/widgets/story_video_options.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -46,6 +48,7 @@ class StoryShareSheet extends StatefulWidget {
     this.duration,
     this.previewPlayer,
     this.mascot,
+    this.devotional,
   });
 
   final Song song;
@@ -70,6 +73,9 @@ class StoryShareSheet extends StatefulWidget {
   /// el interruptor y [WidgetMascot.none] lo ofrece apagado.
   final WidgetMascot? mascot;
 
+  /// Texto del devocional; con él la hoja ofrece esa plantilla y abre en ella.
+  final DevotionalText? devotional;
+
   static Future<void> show(BuildContext context, Song song,
       {StoryShareService? service,
       LyricsCache? lyricsCache,
@@ -78,7 +84,8 @@ class StoryShareSheet extends StatefulWidget {
       Duration? startAt,
       Duration? duration,
       StoryPreviewPlayer Function()? previewPlayer,
-      WidgetMascot? mascot}) {
+      WidgetMascot? mascot,
+      DevotionalText? devotional}) {
     final cache = lyricsCache ?? storyAppLyricsCache(context);
     final widgetMascot = mascot ?? storyWidgetMascot(context);
     final images = service ?? StoryShareService();
@@ -101,6 +108,7 @@ class StoryShareSheet extends StatefulWidget {
           duration: duration,
           previewPlayer: previewPlayer,
           mascot: widgetMascot,
+          devotional: devotional,
         ),
       ),
     );
@@ -111,7 +119,7 @@ class StoryShareSheet extends StatefulWidget {
 }
 
 class _StoryShareSheetState extends State<StoryShareSheet> {
-  StoryStyle _style = StoryStyle.dark;
+  late StoryStyle _style = widget.devotional == null ? StoryStyle.dark : StoryStyle.devotional;
   List<List<String>> _lyricBlocks = const [];
   int _block = 0;
   List<String> get _lyricLines => _lyricBlocks.isEmpty ? const [] : _lyricBlocks[_block];
@@ -341,7 +349,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
       if (_asVideo) {
         await _shareVideo();
       } else {
-        await widget.service.share(widget.song, _style, lyricLines: _lyricLines);
+        await _shareImage();
       }
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -354,6 +362,9 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     }
   }
 
+  Future<void> _shareImage() =>
+      widget.service.share(widget.song, _style, lyricLines: _lyricLines, devotional: widget.devotional);
+
   /// Vídeo con audio; si no se puede crear, avisa y comparte la imagen.
   Future<void> _shareVideo() async {
     try {
@@ -363,7 +374,8 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
           start: _start,
           mascot: _videoMascot,
           mascotCorner: _choices.corner,
-          coverMotion: _choices.motion);
+          coverMotion: _choices.motion,
+          devotional: widget.devotional);
     } on StoryVideoUnavailable catch (e) {
       debugPrint('StoryShareSheet: $e');
       if (mounted) {
@@ -371,7 +383,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
           ..hideCurrentSnackBar()
           ..showSnackBar(const SnackBar(content: Text('No se pudo crear el vídeo; se comparte la imagen')));
       }
-      await widget.service.share(widget.song, _style, lyricLines: _lyricLines);
+      await _shareImage();
     }
   }
 
@@ -394,7 +406,6 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   @override
   Widget build(BuildContext context) {
     final muted = AppPalette.mutedOf(context);
-    final styles = StoryStyle.values.where((s) => s != StoryStyle.lyrics || _lyricLines.isNotEmpty);
     // Mensajero propio: el SnackBar de error se ve encima de la hoja y no
     // debajo de la barrera del modal.
     return ScaffoldMessenger(
@@ -404,76 +415,50 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
             child: Column(children: [
-              Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
-              const SizedBox(height: 14),
-              const Text('Compartir como estado', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(fontSize: 13, color: muted)),
-              const SizedBox(height: 16),
-              // Todo desplazable sobre el botón: en vídeo la vista previa cede
-              // alto a sus controles.
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, box) => SingleChildScrollView(
-                    child: Column(children: [
-                      SizedBox(
-                        height: box.maxHeight * (_asVideo ? 0.5 : 0.62),
-                        child: Center(
-                          child: AspectRatio(
-                            aspectRatio: 9 / 16,
-                            child: StoryPreviewTapTarget(
-                              choices: _choices,
-                              onChanged: _videoMascot != null && !_busy ? _setChoices : null,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: FittedBox(
-                                  child: StoryCard(
-                                    song: widget.song,
-                                    style: _style,
-                                    cover: _cover,
-                                    lyricLines: _lyricLines,
-                                    mascot: _videoMascot,
-                                    mascotCorner: _choices.corner,
-                                    coverMotion: _asVideo ? _choices.motion : null,
-                                    animateCover: true,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                child: StoryScrollFill(
+                  top: Column(children: [
+                    Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
+                    const SizedBox(height: 14),
+                    const Text('Compartir como estado', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(fontSize: 13, color: muted)),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: StoryStylePicker(
+                        song: widget.song,
+                        style: _style,
+                        onChanged: _busy ? null : (s) => setState(() => _style = s),
+                        cover: _cover,
+                        lyricLines: _lyricLines,
+                        choices: _asVideo ? _choices : null,
+                        onChoicesChanged: _busy ? null : _setChoices,
+                        devotional: widget.devotional,
                       ),
-                      const SizedBox(height: 16),
-                      Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
-                        for (final s in styles)
-                          ChoiceChip(
-                            label: Text(s.label),
-                            selected: _style == s,
-                            onSelected: _busy ? null : (_) => setState(() => _style = s),
-                          ),
-                      ]),
-                      if (_style == StoryStyle.lyrics)
-                        StoryLyricBlockPicker(
-                            index: _block,
-                            count: _lyricBlocks.length,
-                            enabled: !_busy,
-                            onChanged: (i) => setState(() => _block = i)),
-                      if (widget.video != null)
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Con el audio (20 s)'),
-                          subtitle: const Text('Vídeo para historias con sonido'),
-                          value: _withAudio,
-                          onChanged: _busy ? null : _setWithAudio,
-                        ),
-                      if (_asVideo && _maxStart != null) _fragmentPicker(),
-                      if (_asVideo && (_probing || _probeFailed)) StoryDurationNote(probing: _probing),
-                      if (_asVideo) StoryVideoOptions(choices: _choices, enabled: !_busy, onChanged: _setChoices),
-                    ]),
-                  ),
+                    ),
+                  ]),
+                  bottom: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (_style == StoryStyle.lyrics)
+                      StoryLyricBlockPicker(
+                          index: _block,
+                          count: _lyricBlocks.length,
+                          enabled: !_busy,
+                          onChanged: (i) => setState(() => _block = i)),
+                    if (widget.video != null)
+                      StoryAudioOptions(
+                        enabled: !_busy,
+                        withAudio: _withAudio,
+                        onAudioChanged: _setWithAudio,
+                        fragmentPicker: _asVideo && _maxStart != null ? _fragmentPicker() : null,
+                        probing: _probing,
+                        probeFailed: _probeFailed,
+                        choices: _choices,
+                        onChoicesChanged: _setChoices,
+                      ),
+                  ]),
                 ),
               ),
               const SizedBox(height: 12),

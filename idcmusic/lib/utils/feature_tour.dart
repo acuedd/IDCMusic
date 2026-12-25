@@ -106,7 +106,7 @@ const List<TourStop> kFeatureTour = [
         'Funciona sin conexión.',
     steps: [
       'En Inicio, la tarjeta «Mensaje de hoy» está debajo del buscador.',
-      'Toca el marcador para guardarlo; «Guardados» abre tu colección.',
+      'Toca el marcador para guardarlo; «Mis devocionales» abre tu colección.',
       'Toca ▶ para oír la canción sugerida o el icono de compartir para enviar mensaje y canción.',
       'Mantén pulsado el texto para copiarlo.',
       'En la pestaña General: Ajustes › Inicio y widget eliges la hora de la notificación diaria o la apagas.',

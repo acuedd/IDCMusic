@@ -4,6 +4,15 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 ## [4.3.0] - 25 de diciembre de 2026
 Llega el Modo ensayo para coros, el estado con vídeo, mascota y portada animada, y unos Ajustes reorganizados en siete temas con un interruptor para teléfonos lentos.
 
+### Inicio
+* Devocional musical: al tocar el «Mensaje de hoy» (o la notificación diaria) se abre el devocional del día, con una tira de los últimos 7 días, el versículo, una reflexión y una oración breves, y el canto del día elegido para ese pasaje; desde ahí se reproduce, se guarda o se comparte. La tarjeta de inicio ofrece «Leer devocional ›» y mantener pulsado copia el mensaje.
+* «Guardados» pasa a ser «Mis devocionales», agrupados por mes; cada uno abre su devocional completo.
+* Compartir como estado estrena la plantilla «Devocional»: versículo, referencia, primera frase de la reflexión y el canto del día sobre la portada, en imagen o en vídeo con audio, desde el botón «Como estado» del devocional o el chip «Devocional» de la hoja de compartir.
+* La hoja de compartir como estado se desplaza en pantallas pequeñas y con letra grande, y su vista previa ya no cambia de tamaño con la letra del sistema.
+
+### Corregido
+* El mensaje del día ya no se repite el día siguiente de entrar el horario de verano en las zonas que lo usan, y el devocional avanza al día nuevo si la app sigue abierta al pasar la medianoche.
+
 ### Biblioteca
 * Compartir como estado: desde el menú de una canción («Compartir como estado») o el botón «Compartir» del reproductor («Como estado») se crea una imagen vertical 9:16 con la portada, el título, el autor y el enlace al canto, en estilo oscuro, claro o con las primeras líneas de la letra, lista para publicarla como estado en Instagram, Facebook o WhatsApp. «Compartir» con enlace y texto sigue igual.
 * El estado puede llevar los primeros 20 s del canto como vídeo con sonido (Android): en «Compartir como estado», el interruptor «Con el audio (20 s)» crea un vídeo vertical con la misma tarjeta y el canto, listo para historias de Instagram, Facebook o WhatsApp. Si el vídeo no se puede crear, se comparte la imagen; la app recuerda la última elección.

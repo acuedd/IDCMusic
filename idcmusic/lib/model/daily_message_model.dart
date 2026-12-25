@@ -6,6 +6,7 @@ import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/service/widget_bridge.dart';
 import 'package:church_of_christ/service/widget_cover_store.dart';
 import 'package:church_of_christ/utils/daily_messages.dart';
+import 'package:church_of_christ/utils/devotionals.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,7 +23,8 @@ const kDailyNotificationDays = 7;
 
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-int _dayOfYear(DateTime d) => _dateOnly(d).difference(DateTime(d.year)).inDays + 1;
+/// En UTC: con horario de verano hay días locales de 23 h e `inDays` trunca.
+int _dayOfYear(DateTime d) => DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(d.year)).inDays + 1;
 
 int _daySeed(DateTime d) => d.year * 1000 + _dayOfYear(d);
 
@@ -88,13 +90,22 @@ bool _matches(Song s, List<String> keywords) {
   return false;
 }
 
-/// Canción sugerida para [message] en [day]: una cuyo título, álbum o temas
-/// contengan alguna palabra clave; si no hay ninguna, una cualquiera. La
-/// elección es estable durante el día. `null` si el catálogo está vacío.
-Song? songFor(DailyMessage message, List<Song> catalog, DateTime day) {
+/// Canción sugerida para [message] en [day]: la primera del catálogo entre las
+/// curadas en su devocional; si no hay, una cuyo título, álbum o temas
+/// contengan alguna palabra clave del mensaje o del devocional; si tampoco, una
+/// cualquiera. La elección es estable durante el día. `null` si el catálogo
+/// está vacío. [devotional] es por defecto el de [message].
+Song? songFor(DailyMessage message, List<Song> catalog, DateTime day, {Devotional? devotional}) {
   final pool = catalog.where((s) => s.songid != null).toList();
   if (pool.isEmpty) return null;
-  final matches = pool.where((s) => _matches(s, message.keywords)).toList();
+  final dev = devotional ?? message.devotional;
+  for (final id in dev?.songIds ?? const <int>[]) {
+    for (final s in pool) {
+      if ('${s.songid}' == '$id') return s;
+    }
+  }
+  final keywords = [...message.keywords, ...?dev?.keywords];
+  final matches = pool.where((s) => _matches(s, keywords)).toList();
   final from = matches.isNotEmpty ? matches : pool;
   return from[Random(_daySeed(day)).nextInt(from.length)];
 }

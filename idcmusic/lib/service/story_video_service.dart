@@ -78,15 +78,17 @@ class StoryVideoService {
   /// por defecto el inicio. [mascot] (la del widget, o `null` para no
   /// incluirla) se dibuja en la tarjeta en [mascotCorner] y la anima el
   /// codificador. [coverMotion] dice si la portada se acerca, gira como un
-  /// disco o queda fija.
+  /// disco o queda fija. [devotional] es el texto del fotograma con
+  /// [StoryStyle.devotional].
   Future<void> share(Song song, StoryStyle style,
       {List<String> lyricLines = const [],
       bool withAudio = true,
       Duration start = Duration.zero,
       WidgetMascot? mascot,
       MascotCorner mascotCorner = MascotCorner.bottomRight,
-      CoverMotion coverMotion = CoverMotion.zoom}) async {
-    if (!withAudio) return _images.share(song, style, lyricLines: lyricLines);
+      CoverMotion coverMotion = CoverMotion.zoom,
+      DevotionalText? devotional}) async {
+    if (!withAudio) return _images.share(song, style, lyricLines: lyricLines, devotional: devotional);
     if (!_bridge.isSupported) throw const StoryVideoUnavailable('sin soporte');
     final audio = await _audioFor(song);
     final m = mascot == null ? WidgetMascot.none : resolveMascot(mascot, song);
@@ -94,7 +96,8 @@ class StoryVideoService {
         lyricLines: lyricLines,
         mascot: m == WidgetMascot.none ? null : m,
         mascotCorner: mascotCorner,
-        roundCover: coverMotion == CoverMotion.spin);
+        roundCover: coverMotion == CoverMotion.spin,
+        devotional: devotional);
     final cover = await _images.buildCoverFile(song);
     final String out;
     try {
