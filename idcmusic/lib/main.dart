@@ -12,6 +12,7 @@ import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
+import 'package:church_of_christ/model/repertoires_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
@@ -260,6 +261,8 @@ class _MyAppState extends State<MyApp> {
         // Modo clásico / ensayo (Ajustes › Reproducción) y lo del modo ensayo.
         ChangeNotifierProvider<AppModeModel>(create: (_) => AppModeModel()),
         ...rehearsalProviders(),
+        // Repertorios del modo ensayo (Listas y enlaces compartidos).
+        ChangeNotifierProvider<RepertoiresModel>(create: (_) => RepertoiresModel()..load()),
       ],
       child: Consumer<ThemeModel>(
         builder: (context, themeModel, child) {

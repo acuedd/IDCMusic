@@ -18,6 +18,7 @@ import 'package:church_of_christ/ui/page/rehearsal/rehearsal_home_page.dart';
 import 'package:church_of_christ/ui/page/tab/favorite_page.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
+import 'package:church_of_christ/ui/page/tab/repertoire_import.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -81,6 +82,8 @@ class _TabNavigatorState extends State<Tabnavigator> {
   Future<void> _onDeepLink(DeepLinkTarget target) => switch (target) {
         SongLink(:final songId) => _openSharedSong(songId),
         PlaylistLink() => _importSharedPlaylist(target),
+        RepertoireLink() => importRepertoire(context, target,
+            readyCatalog: _readyCatalog, waitForRefresh: _waitForRefresh, toast: _toast),
       };
 
   /// Catálogo listo para resolver enlaces (espera la carga inicial).
