@@ -21,6 +21,9 @@ class StoryStylePicker extends StatelessWidget {
     this.devotional,
   });
 
+  /// Alto mínimo de la vista previa dentro de un [StoryScrollFill].
+  static const minPreviewHeight = 160.0;
+
   final Song song;
   final StoryStyle style;
   final ValueChanged<StoryStyle>? onChanged;
@@ -40,27 +43,36 @@ class StoryStylePicker extends StatelessWidget {
     final onChanged = this.onChanged;
     return Column(children: [
       Expanded(
-        child: Center(
-          child: AspectRatio(
-            aspectRatio: 9 / 16,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: FittedBox(
-                // Como el PNG: sin la letra grande ni la negrita del sistema.
-                child: MediaQuery(
-                  data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling, boldText: false),
-                  child: StoryCard(
-                    song: song,
-                    style: style,
-                    cover: cover,
-                    lyricLines: lyricLines,
-                    mascot: mascot,
-                    devotional: devotional,
+        // `Positioned` no cuenta en los intrínsecos: la vista previa pide solo
+        // su mínimo y ocupa lo que sobre.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: minPreviewHeight),
+          child: Stack(children: [
+            Positioned.fill(
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: 9 / 16,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: FittedBox(
+                      // Como el PNG: sin la letra grande ni la negrita del sistema.
+                      child: MediaQuery(
+                        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling, boldText: false),
+                        child: StoryCard(
+                          song: song,
+                          style: style,
+                          cover: cover,
+                          lyricLines: lyricLines,
+                          mascot: mascot,
+                          devotional: devotional,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+          ]),
         ),
       ),
       const SizedBox(height: 16),

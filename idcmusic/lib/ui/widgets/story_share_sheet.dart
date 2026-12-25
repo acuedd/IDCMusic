@@ -12,6 +12,7 @@ import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/story_scroll_fill.dart';
 import 'package:church_of_christ/ui/widgets/story_share_deps.dart';
 import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
 import 'package:church_of_christ/ui/widgets/story_share_options.dart';
@@ -425,36 +426,45 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
             child: Column(children: [
-              Container(
-                  width: 36, height: 4, decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
-              const SizedBox(height: 14),
-              const Text('Compartir como estado', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(fontSize: 13, color: muted)),
-              const SizedBox(height: 16),
               Expanded(
-                child: StoryStylePicker(
-                  song: widget.song,
-                  style: _style,
-                  onChanged: _busy ? null : (s) => setState(() => _style = s),
-                  cover: _cover,
-                  lyricLines: _lyricLines,
-                  mascot: _previewMascot,
-                  devotional: widget.devotional,
+                child: StoryScrollFill(
+                  top: Column(children: [
+                    Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
+                    const SizedBox(height: 14),
+                    const Text('Compartir como estado', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(fontSize: 13, color: muted)),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: StoryStylePicker(
+                        song: widget.song,
+                        style: _style,
+                        onChanged: _busy ? null : (s) => setState(() => _style = s),
+                        cover: _cover,
+                        lyricLines: _lyricLines,
+                        mascot: _previewMascot,
+                        devotional: widget.devotional,
+                      ),
+                    ),
+                  ]),
+                  bottom: widget.video == null
+                      ? null
+                      : StoryAudioOptions(
+                          enabled: !_busy,
+                          withAudio: _withAudio,
+                          onAudioChanged: _setWithAudio,
+                          fragmentPicker: _asVideo && _maxStart != null ? _fragmentPicker() : null,
+                          probing: _probing,
+                          probeFailed: _probeFailed,
+                          mascot: _hasMascot ? widget.mascot : null,
+                          withMascot: _withMascot,
+                          onMascotChanged: _setWithMascot,
+                        ),
                 ),
               ),
-              if (widget.video != null)
-                StoryAudioOptions(
-                  enabled: !_busy,
-                  withAudio: _withAudio,
-                  onAudioChanged: _setWithAudio,
-                  fragmentPicker: _asVideo && _maxStart != null ? _fragmentPicker() : null,
-                  probing: _probing,
-                  probeFailed: _probeFailed,
-                  mascot: _hasMascot ? widget.mascot : null,
-                  withMascot: _withMascot,
-                  onMascotChanged: _setWithMascot,
-                ),
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,

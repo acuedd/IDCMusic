@@ -647,5 +647,60 @@ void main() {
         }
       });
     }
+
+    for (final size in const [Size(320, 568), Size(360, 640), Size(411, 891)]) {
+      testWidgets('H-14 a ${size.width.toInt()}×${size.height.toInt()} todo es alcanzable y la vista previa se ve',
+          (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        for (final scale in [1.0, 1.3, 1.5, 2.0]) {
+          for (final audio in [false, true]) {
+            final reason = 'x$scale audio=$audio';
+            SharedPreferences.setMockInitialValues({kStoryWithAudio: audio});
+            await tester.pumpWidget(MaterialApp(
+              key: UniqueKey(),
+              theme: ThemeData(fontFamily: 'Nunito'),
+              builder: (_, child) => scaled(scale, child!),
+              home: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => StoryShareSheet.show(context, longSong,
+                      service: _FakeService(),
+                      lyricsCache: emptyCache(),
+                      video: _FakeVideoService(),
+                      videoSupported: true,
+                      mascot: WidgetMascot.voice,
+                      devotional: devotional),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ));
+            await tester.tap(find.text('abrir'));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: reason);
+            expect(find.byType(StoryFragmentPicker), audio ? findsOneWidget : findsNothing, reason: reason);
+            final preview = find.ancestor(of: find.byType(StoryCard), matching: find.byType(AspectRatio)).first;
+            expect(tester.getSize(preview).height, greaterThanOrEqualTo(160), reason: reason);
+            // El botón queda fijo, sin tener que desplazar.
+            expect(find.text('Compartir estado').hitTestable(), findsOneWidget, reason: reason);
+            for (final style in [StoryStyle.light, StoryStyle.dark, StoryStyle.devotional]) {
+              final chip = find.widgetWithText(ChoiceChip, style.label);
+              await tester.ensureVisible(chip);
+              await tester.pumpAndSettle();
+              expect(chip.hitTestable(), findsOneWidget, reason: '$reason ${style.label}');
+              await tester.tap(chip);
+              await tester.pumpAndSettle();
+              expect(tester.widget<StoryCard>(find.byType(StoryCard)).style, style, reason: reason);
+            }
+            if (audio) {
+              final mascot = find.text('Con la mascota');
+              await tester.ensureVisible(mascot);
+              await tester.pumpAndSettle();
+              expect(mascot.hitTestable(), findsOneWidget, reason: reason);
+            }
+          }
+        }
+      });
+    }
   });
 }
