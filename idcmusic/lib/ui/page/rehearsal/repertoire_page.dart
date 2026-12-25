@@ -8,6 +8,7 @@ import 'package:church_of_christ/model/repertoires_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:church_of_christ/ui/widgets/playlists/playlist_dialogs.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -181,9 +182,7 @@ class _Header extends StatelessWidget {
     }
     messenger.showSnackBar(SnackBar(content: Text('Descargando ${pending.length} pistas')));
     final res = await downloads.downloadMany(pending);
-    if (res.blocked) {
-      messenger.showSnackBar(const SnackBar(content: Text('Descarga detenida: revisa la conexión')));
-    }
+    showDownloadResult(messenger, downloads, res, retry: () => _downloadAll(context));
   }
 
   Future<void> _pick(BuildContext context) async {
