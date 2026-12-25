@@ -20,15 +20,15 @@ class StoryStylePicker extends StatelessWidget {
     this.choices,
     this.onChoicesChanged,
     this.devotional,
-    this.sheetHeight = 0,
+    this.viewport = 0,
   });
 
-  /// Tope inferior de la vista previa, por pequeña que sea la hoja.
+  /// Alto mínimo de la vista previa dentro de un [StoryScrollFill].
   static const minPreviewHeight = 160.0;
 
-  /// Alto de la hoja que la contiene: la vista previa ocupa al menos la mitad
-  /// y, si el resto no cabe, se desplaza (ver [StoryScrollFill]).
-  final double sheetHeight;
+  /// Alto de la zona desplazable: con audio ([choices]) la vista previa ocupa
+  /// al menos la mitad y las opciones que no quepan se desplazan.
+  final double viewport;
 
   final Song song;
   final StoryStyle style;
@@ -61,7 +61,7 @@ class StoryStylePicker extends StatelessWidget {
         // `Positioned` no cuenta en los intrínsecos: la vista previa pide solo
         // su mínimo y ocupa lo que sobre.
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: math.max(minPreviewHeight, sheetHeight / 2)),
+          constraints: BoxConstraints(minHeight: math.max(minPreviewHeight, choices == null ? 0 : viewport / 2)),
           child: Stack(children: [
             Positioned.fill(
               child: Center(

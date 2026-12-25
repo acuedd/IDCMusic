@@ -19,6 +19,7 @@ import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/song_actions_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
+import 'package:church_of_christ/ui/widgets/story_scroll_fill.dart';
 import 'package:church_of_christ/ui/widgets/story_share_options.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_video_options.dart';
@@ -349,7 +350,6 @@ void main() {
       final video = _FakeVideoService(fail: true);
       await open(tester, images, emptyCache(),
           video: video, videoSupported: true, previewPlayer: _FakePreview.new, devotional: devotional);
-      await tester.ensureVisible(find.text('Con el audio (20 s)'));
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
       await tester.tap(find.text('Compartir estado'));
@@ -374,11 +374,6 @@ void main() {
           previewPlayer: preview == null ? null : () => preview);
       await tester.tap(find.text('Con el audio (20 s)'));
       await tester.pump();
-      // Con la vista previa a media hoja el selector queda más abajo.
-      if (find.byType(StoryFragmentPicker).evaluate().isNotEmpty) {
-        await tester.ensureVisible(find.byType(StoryFragmentPicker));
-        await tester.pump();
-      }
     }
 
     StoryFragmentPicker picker(WidgetTester tester) => tester.widget<StoryFragmentPicker>(find.byType(StoryFragmentPicker));
@@ -621,7 +616,6 @@ void main() {
       expect(previewTap, findsNothing, reason: 'tocar la vista previa tampoco cambia la esquina');
 
       final dark = find.widgetWithText(ChoiceChip, 'Oscuro');
-      await tester.ensureVisible(dark);
       await tester.tap(dark);
       await tester.pumpAndSettle();
       expect(find.text('Esquina'), findsOneWidget);
@@ -722,9 +716,15 @@ void main() {
             expect(tester.takeException(), isNull, reason: reason);
             expect(find.byType(StoryFragmentPicker), audio ? findsOneWidget : findsNothing, reason: reason);
             final preview = find.ancestor(of: find.byType(StoryCard), matching: find.byType(AspectRatio)).first;
-            final sheet = tester.getSize(find.byType(StoryShareSheet)).height;
-            expect(tester.getSize(preview).height, greaterThanOrEqualTo(audio ? math.max(160, sheet * 0.5 - 0.01) : 160),
-                reason: '$reason hoja=$sheet');
+            final zone = tester.getSize(find.byType(StoryScrollFill)).height;
+            final height = tester.getSize(preview).height;
+            expect(height, greaterThanOrEqualTo(audio ? math.max(160, zone / 2 - 0.01) : 160),
+                reason: '$reason zona=$zone');
+            if (scale == 1.0) {
+              // Con audio crece solo hasta media zona; sin él no empuja el interruptor bajo el pliegue.
+              if (audio) expect(height, closeTo(math.max(160, zone / 2), 0.01), reason: reason);
+              expect(find.text('Con el audio (20 s)').hitTestable(), findsOneWidget, reason: reason);
+            }
             // El botón queda fijo, sin tener que desplazar.
             expect(find.text('Compartir estado').hitTestable(), findsOneWidget, reason: reason);
             for (final style in [StoryStyle.light, StoryStyle.dark, StoryStyle.devotional]) {
