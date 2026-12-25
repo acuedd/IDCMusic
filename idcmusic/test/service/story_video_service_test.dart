@@ -17,11 +17,13 @@ class _FakeImages extends StoryShareService {
   _FakeImages(this.dir);
   final Directory dir;
   final mascots = <WidgetMascot?>[];
+  final devotionals = <DevotionalText?>[];
 
   @override
   Future<File> buildFile(Song song, StoryStyle style,
-      {List<String> lyricLines = const [], WidgetMascot? mascot}) async {
+      {List<String> lyricLines = const [], WidgetMascot? mascot, DevotionalText? devotional}) async {
     mascots.add(mascot);
+    devotionals.add(devotional);
     return File('${dir.path}/${StoryShareService.fileNameFor(song)}')..writeAsBytesSync([1]);
   }
 
@@ -256,6 +258,16 @@ void main() {
       expect(a['mascot'], 'voice');
       expect(a['mascotRect'], ints(StoryCard.mascotRectFor(StoryStyle.dark)));
       expect(images.mascots.single, WidgetMascot.voice);
+    });
+
+    test('devocional: el fotograma base recibe el texto y el puente los rects de la plantilla', () async {
+      const devotional = DevotionalText('Dios es amor.', '1 Juan 4:8', '');
+      final images = _FakeImages(dir);
+      final bridge = _FakeBridge();
+      await service(images, bridge).share(withPic, StoryStyle.devotional, devotional: devotional);
+      expect(images.devotionals.single, same(devotional));
+      expect(bridge.anims.single['coverRect'], [80, 1300, 160, 160]);
+      expect(bridge.anims.single['mascotRect'], ints(StoryCard.mascotRectFor(StoryStyle.devotional)));
     });
 
     test('TC-004 sin portada y al azar: cover null y la misma mascota por título', () async {

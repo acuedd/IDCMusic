@@ -4,6 +4,8 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/saved_messages_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:church_of_christ/utils/daily_messages.dart';
 import 'package:church_of_christ/utils/devotionals.dart';
 import 'package:church_of_christ/utils/functions.dart';
@@ -25,6 +27,24 @@ const _stripDays = 7;
 
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// «25 DIC».
+String _shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
+
+/// Tope de [primeraFrase], elipsis incluida.
+const _maxSentence = 140;
+
+/// Primera frase de [reflection] (hasta el primer punto), recortada entre
+/// palabras si pasa de 140 caracteres; vacía si no hay reflexión.
+String primeraFrase(String? reflection) {
+  final text = (reflection ?? '').trim();
+  final dot = text.indexOf('.');
+  final sentence = dot < 0 ? text : text.substring(0, dot + 1);
+  if (sentence.length <= _maxSentence) return sentence;
+  final cut = sentence.substring(0, _maxSentence - 1);
+  final space = cut.lastIndexOf(' ');
+  return '${space > 0 ? cut.substring(0, space) : cut}…';
+}
+
 /// Vista del devocional de un día: versículo, canto, reflexión y oración.
 class DevotionalPage extends StatefulWidget {
   /// Día a mostrar (por defecto hoy); uno futuro se trata como hoy.
@@ -36,7 +56,11 @@ class DevotionalPage extends StatefulWidget {
   /// Cómo reproducir el canto; por defecto abre el reproductor.
   final void Function(BuildContext context, Song song)? onPlay;
 
-  const DevotionalPage({super.key, this.day, this.today, this.onPlay});
+  /// Cómo compartir el devocional como estado; por defecto abre
+  /// [StoryShareSheet].
+  final void Function(BuildContext context, Song song, DevotionalText devotional)? onShareStory;
+
+  const DevotionalPage({super.key, this.day, this.today, this.onPlay, this.onShareStory});
 
   static Future<void> open(BuildContext context, {DateTime? day}) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => DevotionalPage(day: day)));
@@ -52,6 +76,14 @@ class _DevotionalPageState extends State<DevotionalPage> {
   DateTime _initialDay() {
     final d = _dateOnly(widget.day ?? _today);
     return d.isAfter(_today) ? _today : d;
+  }
+
+  void _shareStory(DailyMessage message, Song song) {
+    final text = DevotionalText(message.text, message.source, primeraFrase(message.devotional?.reflection),
+        date: _shortDate(_day));
+    final share = widget.onShareStory;
+    if (share != null) return share(context, song, text);
+    StoryShareSheet.show(context, song, devotional: text);
   }
 
   @override
@@ -138,6 +170,7 @@ class _DevotionalPageState extends State<DevotionalPage> {
                                     ? widget.onPlay!(context, song)
                                     : SongListPage.play(context, [song]),
                             onShare: () => Utils.shareTextWithImage(shareTextFor(message, song), song?.pic),
+                            onShareStory: song == null ? null : () => _shareStory(message, song),
                             onSave: () {
                               Haptics.select();
                               model.toggleSaved(message, _day, song: song);
@@ -233,6 +266,9 @@ class _Hero extends StatelessWidget {
   final bool saved;
   final VoidCallback? onPlay;
   final VoidCallback onShare;
+
+  /// `null` sin canto: el botón no aparece.
+  final VoidCallback? onShareStory;
   final VoidCallback onSave;
 
   const _Hero({
@@ -242,6 +278,7 @@ class _Hero extends StatelessWidget {
     required this.saved,
     required this.onPlay,
     required this.onShare,
+    required this.onShareStory,
     required this.onSave,
   });
 
@@ -254,7 +291,7 @@ class _Hero extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
       child: Column(
         children: [
-          Text('${_weekdays[day.weekday - 1]} · ${day.day} ${_months[day.month - 1]}',
+          Text('${_weekdays[day.weekday - 1]} · ${_shortDate(day)}',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 2, color: soft)),
           const SizedBox(height: 18),
           Text(message.text,
@@ -309,6 +346,16 @@ class _Hero extends StatelessWidget {
                 icon: const Icon(Icons.share_outlined),
                 onPressed: onShare,
               ),
+              if (onShareStory != null) ...[
+                const SizedBox(width: 24),
+                IconButton(
+                  tooltip: 'Como estado',
+                  color: _onHero,
+                  iconSize: 28,
+                  icon: const Icon(Icons.smartphone_outlined),
+                  onPressed: onShareStory,
+                ),
+              ],
               const SizedBox(width: 24),
               IconButton(
                 tooltip: saved ? 'Quitar de guardados' : 'Guardar devocional',

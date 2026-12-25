@@ -15,10 +15,27 @@ import 'package:flutter/material.dart';
 enum StoryStyle {
   dark('Oscuro'),
   light('Claro'),
-  lyrics('Con letra');
+  lyrics('Con letra'),
+  devotional('Devocional');
 
   const StoryStyle(this.label);
   final String label;
+}
+
+/// Lo que [StoryStyle.devotional] pinta además del canto.
+class DevotionalText {
+  const DevotionalText(this.text, this.source, this.line, {this.date = ''});
+
+  final String text;
+
+  /// Referencia del versículo, p. ej. «Salmos 23:1».
+  final String source;
+
+  /// Una frase de la reflexión; vacía si no hay.
+  final String line;
+
+  /// Fecha ya formateada para la cabecera, p. ej. «25 DIC».
+  final String date;
 }
 
 /// Tarjeta vertical 9:16 para compartir un canto como estado de redes.
@@ -36,7 +53,8 @@ class StoryCard extends StatelessWidget {
     this.emblem,
     this.lyricLines = const [],
     this.mascot,
-  });
+    this.devotional,
+  }) : assert(style != StoryStyle.devotional || devotional != null, 'La plantilla devocional necesita su texto');
 
   static const Size size = Size(1080, 1920);
   static const maxLyricLines = 4;
@@ -54,12 +72,23 @@ class StoryCard extends StatelessWidget {
   static const _headerHeight = 80.0;
   static const _chipHeight = 70.0;
 
+  /// Tarjeta del canto de la plantilla devocional: deja 20 px alrededor de la
+  /// portada.
+  static const _songPanel = Rect.fromLTWH(60, 1280, 920, 200);
+
+  /// Hueco del versículo; acaba donde empieza la mascota.
+  static const _verseBox = Rect.fromLTRB(88, 420, 1080 - 88, 1250);
+
+  /// Tono cálido al que se oscurece el fondo devocional.
+  static const _warm = Color(0xFF5C2C14);
+
   /// Rect de la portada en px de tarjeta (1080×1920) para [style].
   static Rect coverRectFor(StoryStyle style) => switch (style) {
         StoryStyle.dark => Rect.fromLTWH((size.width - 800) / 2, _pad.top + _headerHeight + 72, 800, 800),
         StoryStyle.light =>
           Rect.fromLTWH((size.width - 760) / 2, _pad.top + _headerHeight + 56 + _chipHeight + 48, 760, 760),
         StoryStyle.lyrics => Rect.fromLTWH(_pad.left, _pad.top + _headerHeight + 80, 240, 240),
+        StoryStyle.devotional => const Rect.fromLTWH(80, 1300, 160, 160),
       };
 
   /// Radio de las esquinas de la portada para [style].
@@ -67,17 +96,19 @@ class StoryCard extends StatelessWidget {
         StoryStyle.dark => 48,
         StoryStyle.light => 40,
         StoryStyle.lyrics => 28,
+        StoryStyle.devotional => 24,
       };
 
   /// Rect de la mascota: esquina inferior derecha de la portada (dark y
-  /// light) o de la tarjeta sobre el enlace (lyrics).
+  /// light), de la tarjeta sobre el enlace (lyrics) o de la tarjeta del canto
+  /// (devotional).
   static Rect mascotRectFor(StoryStyle style) {
     if (style == StoryStyle.lyrics) {
       return Rect.fromLTWH(size.width - _pad.right - mascotSide, size.height - _pad.bottom - mascotSide - 120,
           mascotSide, mascotSide);
     }
-    final cover = coverRectFor(style);
-    return Rect.fromLTWH(cover.right - mascotSide + _mascotOverlap, cover.bottom - mascotSide + _mascotOverlap,
+    final anchor = style == StoryStyle.devotional ? _songPanel : coverRectFor(style);
+    return Rect.fromLTWH(anchor.right - mascotSide + _mascotOverlap, anchor.bottom - mascotSide + _mascotOverlap,
         mascotSide, mascotSide);
   }
 
@@ -94,9 +125,19 @@ class StoryCard extends StatelessWidget {
   /// se dibuja la voz).
   final WidgetMascot? mascot;
 
+  /// Texto del día; obligatorio con [StoryStyle.devotional].
+  final DevotionalText? devotional;
+
   bool get _light => style == StoryStyle.light;
+  bool get _devotional => style == StoryStyle.devotional;
+  bool get _hasMascot => mascot != null && mascot != WidgetMascot.none;
   Color get _text => _light ? AppPalette.textLight : AppPalette.text;
-  Color get _muted => _light ? AppPalette.mutedLight : AppPalette.muted;
+  Color get _muted => switch (style) {
+        StoryStyle.light => AppPalette.mutedLight,
+        // Sobre el degradado el gris de siempre no da contraste.
+        StoryStyle.devotional => AppPalette.text.withValues(alpha: 0.8),
+        _ => AppPalette.muted,
+      };
 
   String get _coverLabel => song.name_collection?.toString() ?? song.title ?? '';
   Object? get _seed => song.name_collection ?? song.songid;
@@ -119,8 +160,10 @@ class StoryCard extends StatelessWidget {
       StoryStyle.dark => _dark(),
       StoryStyle.light => _lightBody(),
       StoryStyle.lyrics => _lyricsBody(),
+      StoryStyle.devotional => _devotionalBody(devotional!),
     };
-    final tint = CoverArt.colorsFor(_seed, _coverLabel).first;
+    final colors = CoverArt.colorsFor(_seed, _coverLabel);
+    final tint = colors.first;
     return SizedBox.fromSize(
       size: size,
       child: Container(
@@ -136,14 +179,16 @@ class StoryCard extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [tint.withValues(alpha: 0.75), tint.withValues(alpha: 0)],
-                      stops: const [0, 0.65],
+                      colors: _devotional
+                          ? [Color.lerp(tint, Colors.black, 0.6)!, Color.lerp(colors.last, _warm, 0.7)!]
+                          : [tint.withValues(alpha: 0.75), tint.withValues(alpha: 0)],
+                      stops: _devotional ? null : const [0, 0.65],
                     ),
                   ),
                 ),
               ),
-            Positioned.fill(child: Padding(padding: _pad, child: body)),
-            if (mascot != null && mascot != WidgetMascot.none)
+            Positioned.fill(child: _devotional ? body : Padding(padding: _pad, child: body)),
+            if (_hasMascot)
               Positioned.fromRect(
                 rect: mascotRectFor(style),
                 child: FittedBox(
@@ -257,6 +302,87 @@ class StoryCard extends StatelessWidget {
         const SizedBox(height: 28),
         _slogan(),
       ]);
+
+  /// Posiciones absolutas (sin [_pad]): portada y mascota caen en sus rects
+  /// sea cual sea el largo de los textos.
+  Widget _devotionalBody(DevotionalText day) {
+    final author = (song.author ?? '').trim();
+    final verseSize = switch (day.text.length) { <= 60 => 72.0, <= 110 => 60.0, _ => 52.0 };
+    return Stack(children: [
+      Positioned(
+        left: _pad.left,
+        top: _pad.top,
+        right: _pad.right,
+        child: _header(day.date.isEmpty ? 'DEVOCIONAL' : 'DEVOCIONAL · ${day.date}'),
+      ),
+      Positioned.fromRect(
+        rect: _verseBox,
+        // Si aun con los topes de líneas no cupiera, se reduce entero.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: _verseBox.width,
+            child: Column(children: [
+              Text(day.text,
+                  maxLines: 6,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: verseSize, fontWeight: FontWeight.w700, height: 1.25)),
+              const SizedBox(height: 40),
+              Text(day.source.toUpperCase(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: 6, color: AppPalette.accentOn)),
+              if (day.line.isNotEmpty) ...[
+                const SizedBox(height: 48),
+                Text(day.line,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 40, fontStyle: FontStyle.italic, height: 1.35, color: _muted)),
+              ],
+            ]),
+          ),
+        ),
+      ),
+      Positioned.fromRect(
+        rect: _songPanel,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+              color: AppPalette.text.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(40)),
+        ),
+      ),
+      Positioned.fromRect(
+        rect: coverRectFor(style),
+        child: _cover(coverRectFor(style).width, coverRadiusFor(style)),
+      ),
+      Positioned.fromRect(
+        rect: Rect.fromLTRB(coverRectFor(style).right + 32, _songPanel.top,
+            _hasMascot ? mascotRectFor(style).left : _songPanel.right - 32, _songPanel.bottom),
+        child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _title(42),
+              if (author.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(author,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 32, color: _muted)),
+              ],
+            ]),
+      ),
+      Positioned(
+        left: _pad.left,
+        right: _pad.right,
+        bottom: _pad.bottom,
+        child: Column(children: [_linkText(), const SizedBox(height: 28), _slogan(center: true)]),
+      ),
+    ]);
+  }
 
   Widget _header(String? label) {
     final asset = _light ? 'assets/icons/splash/emblema_claro.png' : 'assets/icons/splash/emblema_oscuro.png';

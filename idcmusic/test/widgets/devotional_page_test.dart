@@ -1,6 +1,8 @@
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/devotional_page.dart';
+import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -19,13 +21,17 @@ void main() {
   final songs = [Song(songid: 900001, title: 'Canción del día', author: 'Coro')];
 
   Future<DailyMessageModel> pump(WidgetTester tester,
-      {DateTime? now, DateTime? day, List<Song>? catalog, void Function(BuildContext, Song)? onPlay}) async {
+      {DateTime? now,
+      DateTime? day,
+      List<Song>? catalog,
+      void Function(BuildContext, Song)? onPlay,
+      void Function(BuildContext, Song, DevotionalText)? onShareStory}) async {
     SharedPreferences.setMockInitialValues({});
     final model = DailyMessageModel(songs: () => catalog ?? songs);
     await tester.runAsync(model.load);
     await tester.pumpWidget(ChangeNotifierProvider<DailyMessageModel>.value(
       value: model,
-      child: MaterialApp(home: DevotionalPage(today: now ?? today, day: day, onPlay: onPlay)),
+      child: MaterialApp(home: DevotionalPage(today: now ?? today, day: day, onPlay: onPlay, onShareStory: onShareStory)),
     ));
     await tester.pump();
     return model;
@@ -93,6 +99,65 @@ void main() {
     await tester.pump();
     expect(model.isSaved(messageFor(today), today), isTrue);
     expect(find.byIcon(Icons.bookmark), findsOneWidget);
+  });
+
+  group('Como estado', () {
+    final button = find.byTooltip('Como estado');
+
+    testWidgets('TC-005 entrega el canto y el texto del día elegido', (tester) async {
+      final d = _dayWhere(devotional: true);
+      final shared = <(Song, DevotionalText)>[];
+      await pump(tester, now: d, onShareStory: (_, song, text) => shared.add((song, text)));
+      expect(find.descendant(of: button, matching: find.byIcon(Icons.smartphone_outlined)), findsOneWidget);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      final (song, text) = shared.single;
+      final message = messageFor(d);
+      expect(song.songid, 900001);
+      expect(text.text, message.text);
+      expect(text.source, message.source);
+      expect(text.line, isNotEmpty);
+      expect(text.line, primeraFrase(message.devotional!.reflection));
+      expect(text.date, startsWith('${d.day} '));
+    });
+
+    testWidgets('TC-005 sin devocional escrito la línea va vacía', (tester) async {
+      DevotionalText? text;
+      await pump(tester, now: _dayWhere(devotional: false), onShareStory: (_, __, t) => text = t);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      expect(text!.line, isEmpty);
+    });
+
+    testWidgets('TC-005 por defecto abre la hoja con la plantilla devocional', (tester) async {
+      await pump(tester);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final sheet = tester.widget<StoryShareSheet>(find.byType(StoryShareSheet));
+      expect(sheet.song.songid, 900001);
+      expect(sheet.devotional!.text, messageFor(today).text);
+    });
+
+    testWidgets('TC-005 sin canto no hay botón', (tester) async {
+      await pump(tester, catalog: const []);
+      expect(button, findsNothing);
+      expect(find.byTooltip('Compartir mensaje'), findsOneWidget);
+    });
+
+    test('primeraFrase corta en el primer punto, con tope de 140 y vacía sin reflexión', () {
+      expect(primeraFrase(null), '');
+      expect(primeraFrase('  '), '');
+      expect(primeraFrase('David fue pastor. Luego fue rey.'), 'David fue pastor.');
+      expect(primeraFrase('Sin punto final'), 'Sin punto final');
+      final exact = '${'a' * 139}.';
+      expect(primeraFrase('$exact Más.'), exact);
+      final long = primeraFrase('${'palabra ' * 30}fin.');
+      expect(long.length, lessThanOrEqualTo(140));
+      expect(long, endsWith('palabra…'));
+      expect(primeraFrase('a' * 200).length, 140);
+    });
   });
 
   testWidgets('un día anterior a la tira muestra su mensaje; uno futuro, el de hoy', (tester) async {
