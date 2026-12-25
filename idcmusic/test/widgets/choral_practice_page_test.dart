@@ -2,15 +2,34 @@ import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
+import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
+import 'package:church_of_christ/ui/widgets/choral_mix_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../model/choral_practice_mix_test.dart' show FakeRehearsalEngine;
 import '../model/choral_practice_model_test.dart' show ChoralFakeEngine;
+
+/// Descargas falsas: [local] son los ids en el teléfono; anota downloadMany.
+class FakeDownloads extends DownloadModel {
+  final Set<int> local;
+  final requested = <List<int>>[];
+  FakeDownloads(this.local) : super(connectivityProbe: () async => true);
+  @override
+  bool isDownload(Song s) => local.contains(s.songid);
+  @override
+  String? localPathFor(Song s) => isDownload(s) ? '/m/${s.songid}' : null;
+  @override
+  Future<DownloadBatchResult> downloadMany(List<Song> songs) async {
+    requested.add([for (final s in songs) s.songid as int]);
+    return const DownloadBatchResult();
+  }
+}
 
 void main() {
   late ChoralFakeEngine engine;
@@ -19,6 +38,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     StorageManager.sharedPreferences = await SharedPreferences.getInstance();
+    StorageManager.documentsDirectory = Directory.systemTemp;
     engine = ChoralFakeEngine();
     songModel = SongModel(engine: engine);
   });
@@ -67,6 +87,73 @@ void main() {
     engine.snaps.add(const EngineSnapshot(isPlaying: true, currentIndex: 0, position: Duration(seconds: 5)));
     await tester.pump();
     expect(find.text('--:--'), findsNWidgets(2));
+
+    await tester.pumpWidget(const SizedBox());
+    songModel.dispose();
+  });
+
+  Future<void> mount(WidgetTester tester, ChoralSong song, DownloadModel downloads, FakeRehearsalEngine mixer) async {
+    tester.view.physicalSize = const Size(411, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<LyricsRepository>.value(value: lyrics),
+          ChangeNotifierProvider<SongModel>.value(value: songModel),
+          ChangeNotifierProvider<DownloadModel>.value(value: downloads),
+        ],
+        child: MaterialApp(home: ChoralPracticePage(song: song, engineFactory: () => mixer)),
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+  }
+
+  final trio = ChoralSongs.group([
+    for (final (id, voice) in [(11, 'Soprano'), (12, 'Contralto'), (13, 'Tenor')])
+      Song(songid: id, title: '$voice vox estudio - Cerca de ti', url: 'u'),
+  ]).single;
+
+  testWidgets('TC-010: en mezcla hay una fila por voz; mover contralto cambia su volumen', (tester) async {
+    final mixer = FakeRehearsalEngine();
+    await mount(tester, trio, FakeDownloads({11, 12, 13}), mixer);
+    expect(find.text('MEZCLA'), findsOneWidget);
+    final sliders = find.descendant(of: find.byType(ChoralMixSection), matching: find.byType(Slider));
+    expect(sliders, findsNWidgets(3));
+    expect(find.byTooltip('Solo esta voz'), findsNWidgets(3));
+    expect(find.byTooltip('Silenciar'), findsNWidgets(3));
+    expect(find.text('Descargar todas las voces'), findsNothing);
+
+    tester.widget<Slider>(sliders.at(1)).onChanged!(0.4);
+    await tester.pump();
+    expect(mixer.volumes['12'], 0.4);
+    expect(find.text('40 %'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Solo esta voz').first);
+    await tester.pump();
+    expect(mixer.volumes, {'11': 1.0, '12': 0.0, '13': 0.0});
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    expect(mixer.disposed, isTrue);
+    songModel.dispose();
+  });
+
+  testWidgets('TC-011: faltan 2 voces → «Descargar todas las voces» las pide', (tester) async {
+    final mixer = FakeRehearsalEngine();
+    final downloads = FakeDownloads({11});
+    await mount(tester, trio, downloads, mixer);
+    expect(find.text('MEZCLA'), findsNothing);
+    expect(find.text('Descarga todas las voces para mezclarlas'), findsOneWidget);
+    expect(songModel.currentSong.songid, 11, reason: 'una voz por SongModel, como hoy');
+
+    await tester.tap(find.text('Descargar todas las voces'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(downloads.requested, [
+      [12, 13]
+    ]);
 
     await tester.pumpWidget(const SizedBox());
     songModel.dispose();

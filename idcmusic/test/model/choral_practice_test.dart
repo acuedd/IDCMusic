@@ -130,6 +130,28 @@ void main() {
       expect(g.map((x) => x.title), ['Cantad', 'Gloria a Dios', 'Sin álbum', 'Un día iré', 'Ven a adorar']);
     });
 
+    test('TC-015: la colección 113 es un solo canto de 4 voces; total 13', () {
+      final in113 = groups.where((g) => g.tracks.any((t) => t.song.idCollection == 113)).toList();
+      expect(in113, hasLength(1));
+      expect(in113.single.tracks, hasLength(4));
+      expect(groups, hasLength(13));
+    });
+
+    test('REQ-005: una errata dentro de la misma colección se une al canto mayoritario', () {
+      final g = ChoralSongs.group([
+        s('Soprano vox estudio - Jesucristo conmigo va', idCollection: 108, id: 1),
+        s('Tenor vox estudio - Jesucristo conmigo va', idCollection: 108, id: 2),
+        s('Bajo 1 vox estudio - Jesucrito conmigo va', idCollection: 108, id: 3),
+        // Misma errata en otra colección: no se une.
+        s('Bajo vox estudio - Jesucrito conmigo va', idCollection: 999, id: 4),
+      ]);
+      expect(g, hasLength(2));
+      final main = g.firstWhere((x) => x.key == 'jesucristo conmigo va');
+      expect(main.tracks.map((t) => t.song.songid), [1, 2, 3]);
+      final all = [for (final x in g) ...x.songs];
+      expect(ChoralSongs.of(all.firstWhere((x) => x.songid == 3), all)!.key, 'jesucristo conmigo va');
+    });
+
     test('voiceFor elige la voz preferida o la del mismo grupo', () {
       final g = byTitle('Quiero Cantar');
       expect(g.trackForGroup(VoiceGroup.tenor)!.voice, 'Tenor 1');
