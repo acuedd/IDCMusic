@@ -13,6 +13,7 @@ import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -31,7 +32,8 @@ const kStoryWithMascot = 'story_with_mascot';
 /// [StoryVideoService]: lee la letra guardada una vez al abrir y pasa al
 /// servicio el canto y el estilo. Con [video] (solo Android) ofrece «Con el
 /// audio», y si el vídeo no se puede crear comparte la imagen. Con el audio
-/// activo deja elegir qué fragmento de 20 s se usa y preescucharlo, y con una
+/// activo deja elegir qué fragmento de 20 s se usa sobre la forma de onda
+/// mientras suena en bucle, y con una
 /// [mascot] del widget ofrece «Con la mascota».
 class StoryShareSheet extends StatefulWidget {
   const StoryShareSheet({
@@ -139,7 +141,14 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   Duration _start = Duration.zero;
   StoryPreviewPlayer? _preview;
   bool _previewing = false;
-  Timer? _previewTimer;
+  bool _sawPlaying = false;
+  bool _looping = false;
+  Duration? _position;
+  Timer? _seekDebounce;
+  StreamSubscription<Duration>? _positionSub;
+  StreamSubscription<bool>? _playingSub;
+  List<double>? _waveform;
+  bool _waveformAsked = false;
 
   /// Duración del canto según el catálogo (`lrc` guarda la duración).
   Duration? get _songDuration => Catalog.parseDuration(widget.song.lrc);
@@ -174,6 +183,16 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
       _withAudio = prefs.getBool(kStoryWithAudio) ?? false;
       _withMascot = prefs.getBool(kStoryWithMascot) ?? true;
     });
+    _loadWaveform();
+  }
+
+  /// Pide una vez la forma de onda del canto cuando hay selector que mostrar;
+  /// hasta que llega (o si no hay descarga) el selector usa barras planas.
+  Future<void> _loadWaveform() async {
+    if (!_asVideo || _maxStart == null || _waveformAsked) return;
+    _waveformAsked = true;
+    final values = await widget.video!.waveformFor(widget.song);
+    if (mounted && values != null && values.isNotEmpty) setState(() => _waveform = values);
   }
 
   void _setWithMascot(bool value) {
@@ -188,50 +207,102 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   WidgetMascot? get _videoMascot => _asVideo && _hasMascot && _withMascot ? widget.mascot : null;
 
   void _setWithAudio(bool value) {
+    if (!value) _stopPreview();
     setState(() => _withAudio = value);
     SharedPreferences.getInstance().then((p) => p.setBool(kStoryWithAudio, value));
+    _loadWaveform();
   }
 
   bool get _asVideo => widget.video != null && _withAudio;
 
   @override
   void dispose() {
-    _previewTimer?.cancel();
+    _seekDebounce?.cancel();
+    _positionSub?.cancel();
+    _playingSub?.cancel();
     _preview?.dispose();
     _cover?.dispose();
     super.dispose();
   }
 
-  void _setStart(double seconds) {
-    _stopPreview();
-    setState(() => _start = Duration(seconds: seconds.round()));
+  /// Mover la tira no corta la preescucha: el salto al nuevo inicio se
+  /// agrupa (~150 ms) para no saturar al reproductor.
+  void _setStart(Duration value) {
+    setState(() => _start = value);
+    if (!_previewing) return;
+    _seekDebounce?.cancel();
+    _seekDebounce = Timer(const Duration(milliseconds: 150), () => _preview?.seek(_start));
   }
 
-  /// Reproduce el fragmento elegido con un reproductor propio; se detiene
-  /// solo al acabar el fragmento.
+  /// El primer arrastre arranca la preescucha para oír mientras se elige.
+  void _onDragStart() {
+    if (!_previewing && !_busy) _togglePreview();
+  }
+
+  /// Al soltar, salta ya al inicio elegido.
+  void _onDragEnd() {
+    _seekDebounce?.cancel();
+    if (_previewing) _preview?.seek(_start);
+  }
+
+  StoryPreviewPlayer _player() {
+    final existing = _preview;
+    if (existing != null) return existing;
+    final player = _preview = (widget.previewPlayer ?? JustAudioPreviewPlayer.new)();
+    _positionSub = player.positionStream.listen(_onPosition);
+    _playingSub = player.playingStream.listen((playing) {
+      if (playing) {
+        _sawPlaying = true;
+      } else if (_sawPlaying && _previewing && mounted) {
+        // Se detuvo por su cuenta (fin del archivo, error).
+        setState(() => _previewing = false);
+      }
+    });
+    return player;
+  }
+
+  /// Mueve el cursor y, al llegar al final del fragmento, vuelve a su inicio
+  /// (bucle, como el selector de música de las historias).
+  Future<void> _onPosition(Duration p) async {
+    if (!mounted || !_previewing) return;
+    setState(() => _position = p);
+    if (p >= _start + _clip && !_looping) {
+      _looping = true;
+      try {
+        await _preview?.seek(_start);
+      } finally {
+        _looping = false;
+      }
+    }
+  }
+
+  /// Reproduce el fragmento elegido en bucle con un reproductor propio, o lo
+  /// pausa si ya suena.
   Future<void> _togglePreview() async {
     if (_previewing) return _stopPreview();
     final source = widget.video?.previewSourceFor(widget.song);
     if (source == null) return;
-    final player = _preview ??= (widget.previewPlayer ?? JustAudioPreviewPlayer.new)();
+    final player = _player();
+    _sawPlaying = false;
     setState(() => _previewing = true);
     try {
       await player.play(source, _start);
     } catch (e) {
       debugPrint('StoryShareSheet: preescucha ($e)');
       if (mounted) setState(() => _previewing = false);
-      return;
     }
-    _previewTimer?.cancel();
-    _previewTimer = Timer(_clip, _stopPreview);
   }
 
   void _stopPreview() {
-    _previewTimer?.cancel();
-    _previewTimer = null;
+    _seekDebounce?.cancel();
     if (!_previewing) return;
     _preview?.stop();
-    if (mounted) setState(() => _previewing = false);
+    if (mounted) {
+      setState(() {
+        _previewing = false;
+        _position = null;
+      });
+    }
   }
 
   /// La de la vista previa, con «Al azar» ya resuelta como en el vídeo.
@@ -239,9 +310,6 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     final m = _videoMascot;
     return m == null ? null : StoryVideoService.resolveMascot(m, widget.song);
   }
-
-  static String _mmss(Duration d) =>
-      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
   Future<void> _loadLyrics() async {
     final id = '${widget.song.songid ?? ''}';
@@ -307,28 +375,21 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     }
   }
 
-  /// Deslizador de ventana fija de [_clip] sobre el canto y botón de
-  /// preescucha.
-  Widget _fragmentRow(Color muted) {
-    final max = _maxStart!;
-    return Row(children: [
-      IconButton(
-        tooltip: _previewing ? 'Detener' : 'Escuchar fragmento',
-        onPressed: _busy ? null : _togglePreview,
-        icon: Icon(_previewing ? Icons.stop_circle_outlined : Icons.play_circle_outline_rounded),
-      ),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text('Fragmento: ${_mmss(_start)} – ${_mmss(_start + _clip)}', style: TextStyle(fontSize: 13, color: muted)),
-          Slider(
-            value: _start.inSeconds.toDouble().clamp(0, max.inSeconds.toDouble()),
-            max: max.inSeconds.toDouble(),
-            onChanged: _busy ? null : _setStart,
-          ),
-        ]),
-      ),
-    ]);
-  }
+  /// Tira con la forma de onda y marco fijo de [_clip]; suena mientras se
+  /// arrastra.
+  Widget _fragmentPicker() => StoryFragmentPicker(
+        total: _songDuration!,
+        clip: _clip,
+        start: _start,
+        position: _previewing ? _position : null,
+        waveform: _waveform,
+        enabled: !_busy,
+        playing: _previewing,
+        onStartChanged: _setStart,
+        onDragStart: _onDragStart,
+        onDragEnd: _onDragEnd,
+        onTogglePlay: _togglePreview,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -386,7 +447,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                   value: _withAudio,
                   onChanged: _busy ? null : _setWithAudio,
                 ),
-              if (_asVideo && _maxStart != null) _fragmentRow(muted),
+              if (_asVideo && _maxStart != null) _fragmentPicker(),
               if (_asVideo && _hasMascot)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

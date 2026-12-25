@@ -74,4 +74,21 @@ void main() {
       throwsA(isA<PlatformException>()),
     );
   });
+
+  test('waveform manda ruta y buckets y devuelve la lista como doubles', () async {
+    MethodCall? got;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      got = call;
+      return [0, 0.5, 1.0];
+    });
+    final wave = await const MethodChannelStoryVideoBridge().waveform('/tmp/a.mp3', 3);
+    expect(wave, [0.0, 0.5, 1.0]);
+    expect(got!.method, 'waveform');
+    expect(got!.arguments, {'path': '/tmp/a.mp3', 'buckets': 3});
+  });
+
+  test('waveform devuelve null si el nativo falla', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async => throw PlatformException(code: 'waveform'));
+    expect(await const MethodChannelStoryVideoBridge().waveform('/tmp/a.mp3', 240), isNull);
+  });
 }

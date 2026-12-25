@@ -41,6 +41,9 @@ class _FakeBridge implements StoryVideoBridge {
   final anims = <Map<String, Object?>>[];
 
   @override
+  Future<List<double>?> waveform(String path, int buckets) async => [0.5];
+
+  @override
   bool get isSupported => true;
 
   @override
@@ -137,6 +140,13 @@ void main() {
     final remote = StoryVideoService(images: _FakeImages(dir));
     expect(remote.previewSourceFor(song), 'https://x/7.mp3');
     expect(remote.previewSourceFor(Song(songid: 1)), isNull);
+  });
+
+  test('waveformFor decodifica solo la descarga local', () async {
+    final service = StoryVideoService(images: _FakeImages(dir), bridge: _FakeBridge(), localAudio: (_) => local.path);
+    expect(await service.waveformFor(song), [0.5]);
+    final remote = StoryVideoService(images: _FakeImages(dir), bridge: _FakeBridge());
+    expect(await remote.waveformFor(song), isNull);
   });
 
   test('TC-004 sin descarga local usa el archivo de la caché', () async {
