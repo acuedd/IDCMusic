@@ -167,6 +167,9 @@ void main() {
         ),
       ),
     );
+    // La vista previa anima la portada sin fin; con «quitar animaciones» pumpAndSettle termina.
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(widgets == null
         ? app
         : ChangeNotifierProvider<WidgetSettingsModel>.value(value: widgets, child: app));

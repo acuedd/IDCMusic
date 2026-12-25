@@ -141,7 +141,7 @@ class StoryShareService {
           lyricLines: lyricLines,
           mascot: mascot,
           mascotCorner: mascotCorner,
-          roundCover: roundCover));
+          coverMotion: roundCover ? CoverMotion.spin : null));
       final file = File('${_dir.path}/${fileNameFor(song)}');
       return await file.writeAsBytes(bytes, flush: true);
     } finally {

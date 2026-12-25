@@ -93,13 +93,6 @@ class StoryVideoOptions extends StatelessWidget {
     next.save();
   }
 
-  static const _cornerIcons = {
-    MascotCorner.topLeft: Icons.north_west_rounded,
-    MascotCorner.topRight: Icons.north_east_rounded,
-    MascotCorner.bottomLeft: Icons.south_west_rounded,
-    MascotCorner.bottomRight: Icons.south_east_rounded,
-  };
-
   @override
   Widget build(BuildContext context) {
     final c = choices;
@@ -147,26 +140,44 @@ class StoryVideoOptions extends StatelessWidget {
     ]);
   }
 
-  /// Cuadrícula 2×2 con la esquina de la mascota.
+  /// Marco con un punto por esquina: el lleno es donde va la mascota.
   Widget _cornerGrid(StoryVideoChoices c) {
-    Widget cell(MascotCorner corner) => SizedBox.square(
-          dimension: 30,
-          child: IconButton(
-            key: ValueKey('story-corner-${corner.key}'),
-            padding: EdgeInsets.zero,
-            iconSize: 16,
-            tooltip: corner.label,
-            isSelected: c.corner == corner,
-            style: IconButton.styleFrom(
-                backgroundColor: c.corner == corner ? Colors.white24 : null,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
-            onPressed: enabled ? () => _set(c.copyWith(corner: corner)) : null,
-            icon: Icon(_cornerIcons[corner]),
+    Widget cell(MascotCorner corner) {
+      final on = c.corner == corner;
+      return Tooltip(
+        message: corner.label,
+        child: InkWell(
+          key: ValueKey('story-corner-${corner.key}'),
+          borderRadius: BorderRadius.circular(4),
+          onTap: enabled ? () => _set(c.copyWith(corner: corner)) : null,
+          child: SizedBox.square(
+            dimension: 24,
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: on ? 12 : 7,
+                height: on ? 12 : 7,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: on ? Colors.white : Colors.white38),
+              ),
+            ),
           ),
-        );
+        ),
+      );
+    }
+
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      Row(mainAxisSize: MainAxisSize.min, children: [cell(MascotCorner.topLeft), cell(MascotCorner.topRight)]),
-      Row(mainAxisSize: MainAxisSize.min, children: [cell(MascotCorner.bottomLeft), cell(MascotCorner.bottomRight)]),
+      Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.white30),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [cell(MascotCorner.topLeft), cell(MascotCorner.topRight)]),
+          Row(mainAxisSize: MainAxisSize.min, children: [cell(MascotCorner.bottomLeft), cell(MascotCorner.bottomRight)]),
+        ]),
+      ),
+      const SizedBox(height: 2),
+      const Text('Esquina', style: TextStyle(fontSize: 10, color: Colors.white70)),
     ]);
   }
 }

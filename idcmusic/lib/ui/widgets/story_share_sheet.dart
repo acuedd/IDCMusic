@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
-import 'package:church_of_christ/model/story_options.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/story_preview_player.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
@@ -438,7 +437,8 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                                     lyricLines: _lyricLines,
                                     mascot: _videoMascot,
                                     mascotCorner: _choices.corner,
-                                    roundCover: _asVideo && _choices.motion == CoverMotion.spin,
+                                    coverMotion: _asVideo ? _choices.motion : null,
+                                    animateCover: true,
                                   ),
                                 ),
                               ),
