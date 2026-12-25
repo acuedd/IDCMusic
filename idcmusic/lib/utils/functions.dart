@@ -91,10 +91,6 @@ class Utils {
         ));
   }
 
-  static String randomUrl({int width = 100, int height = 100, Object key = ''}) {
-    //return 'http://placeimg.com/$width/$height/${key.hashCode.toString() + key.toString()}';
-    return "https://idcrom.homelandplanet.com/var/configuration/theme/geniusAdminLTE/images/9792b824b81b23c8aa886df403278593c31ff90741e71e3403a38e42b56a3704.png";
-  }
 
   /// Comparte la canción con su enlace directo; quien tenga la app la abre
   /// en el reproductor y quien no, llega a la tienda desde la web.
