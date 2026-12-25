@@ -30,6 +30,11 @@ class Utils {
         .withValues(alpha: 1.0);
   }
 
+  /// Píxeles físicos para decodificar una portada que ocupa [logicalWidth]
+  /// puntos lógicos, con tope de 1440 px: más no se ve y sí pesa en memoria.
+  static int coverCachePx(BuildContext context, double logicalWidth, {int max = 1440}) =>
+      (logicalWidth * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, max);
+
   /// Con [cacheWidth] (px físicos) la imagen remota se decodifica a ese tamaño
   /// en vez de a resolución completa, sin deformarla si no es cuadrada.
   static image(String? src, {height, width, fit, justprovide, int? cacheWidth, int? cacheHeight}) {

@@ -92,4 +92,10 @@ void main() {
       expect(lines, contains(contains('webservice.php')));
     });
   });
+
+  test('sin servidor la petición falla en menos de 10 s en vez de 45 s', () {
+    expect(Connection.connectTimeout, lessThanOrEqualTo(const Duration(seconds: 10)));
+    expect(Connection.receiveTimeout, lessThanOrEqualTo(const Duration(seconds: 30)));
+  });
+
 }

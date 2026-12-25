@@ -232,6 +232,12 @@ class JustAudioEngine implements AudioEngine {
 
   /// Una sola instancia para todos: quien se suscribe tarde recibe al momento
   /// la última instantánea en vez de empezar sin datos.
+  /// Periodo de muestreo de la posición. just_audio por defecto emite cada
+  /// duración/800 con un mínimo de 16 ms: una pista de 20 s repintaba el
+  /// reproductor y el mini reproductor a 40 fps. A 250 ms la barra sigue
+  /// fluida y una pista corta no cuesta más que una larga.
+  static const Duration positionPeriod = Duration(milliseconds: 250);
+
   @override
   late final Stream<EngineSnapshot> snapshots = share(_buildSnapshots());
 
@@ -242,7 +248,7 @@ class JustAudioEngine implements AudioEngine {
           Duration?, Duration, SequenceState?, EngineSnapshot>(
         _player.playerStateStream,
         _player.currentIndexStream,
-        _player.positionStream,
+        _player.createPositionStream(steps: 800, minPeriod: positionPeriod, maxPeriod: positionPeriod),
         _player.durationStream,
         _player.bufferedPositionStream,
         _player.sequenceStateStream,

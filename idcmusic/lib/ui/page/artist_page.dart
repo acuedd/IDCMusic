@@ -114,7 +114,11 @@ class _ArtistPageState extends State<ArtistPage>{
                                         borderRadius: BorderRadius.circular(30.0),
                                         child: (widget.image != null)
                                         ? widget.image
-                                        : Container(child: Utils.image(widget.author.path_image),),
+                                        : Container(
+                                            child: Utils.image(widget.author.path_image,
+                                                cacheWidth: Utils.coverCachePx(
+                                                    context, MediaQuery.of(context).size.width * 0.5)),
+                                          ),
                                       ),
                                     ),
                                   ),

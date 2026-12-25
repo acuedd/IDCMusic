@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
@@ -59,13 +61,38 @@ class SearchPage extends StatefulWidget {
   final String input;
   const SearchPage({super.key, this.input = ''});
 
+  /// Pausa tras la última tecla antes de filtrar el catálogo.
+  static const Duration debounce = Duration(milliseconds: 250);
+
+  /// Avisa cada vez que se filtra el catálogo, para probar cuántas veces ocurre.
+  @visibleForTesting
+  static void Function()? debugOnSearch;
+
   @override
   State<SearchPage> createState() => _SearchPageState();
+}
+
+/// Resultados de una consulta, calculados una vez y reutilizados mientras no
+/// cambien la consulta, el catálogo ni las letras.
+class _Results {
+  final List<Song> songs;
+  final Map<String, String> lyricLine;
+  final List<_Row> rows;
+  final bool empty;
+  const _Results({required this.songs, required this.lyricLine, required this.rows, required this.empty});
 }
 
 class _SearchPageState extends State<SearchPage> {
   late final TextEditingController _controller = TextEditingController(text: widget.input);
   late String _query = widget.input;
+  Timer? _debounce;
+
+  // Memoria del último filtrado (ver _results).
+  _Results? _memo;
+  String? _memoQuery;
+  Catalog? _memoCatalog;
+  bool? _memoInLyrics;
+  Map<String, String>? _memoLyrics;
 
   static const _maxSongs = 8;
 
@@ -85,10 +112,26 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   void dispose() {
-    // Lo último que se buscó queda en el historial aunque no se pulse Buscar.
-    if (_query.trim().isNotEmpty) SearchHistory.add(_query).catchError((_) => const <String>[]);
+    _debounce?.cancel();
+    // Lo último que se buscó queda en el historial aunque no se pulse Buscar
+    // (lo escrito, aunque la pausa del filtrado no haya vencido).
+    final last = _controller.text;
+    if (last.trim().isNotEmpty) SearchHistory.add(last).catchError((_) => const <String>[]);
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Teclear no filtra en cada pulsación: se espera [SearchPage.debounce]
+  /// desde la última tecla. Borrar sí aplica al instante.
+  void _onChanged(String v) {
+    _debounce?.cancel();
+    if (v.isEmpty) {
+      setState(() => _query = v);
+      return;
+    }
+    _debounce = Timer(SearchPage.debounce, () {
+      if (mounted) setState(() => _query = v);
+    });
   }
 
   Future<void> _remember() async {
@@ -98,6 +141,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void _setQuery(String q) => setState(() {
+        _debounce?.cancel();
         _controller.text = q;
         _controller.selection = TextSelection.collapsed(offset: q.length);
         _query = q;
@@ -131,13 +175,29 @@ class _SearchPageState extends State<SearchPage> {
     return hits;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final catalog = context.watch<HomeModel>().catalog;
-    final songModel = context.watch<SongModel>();
-    final muted = AppPalette.mutedOf(context);
-    final q = normalize(_query);
+  /// Filtra el catálogo solo si cambió algo desde la última vez: un redibujado
+  /// ajeno (reproducción, favoritos) reutiliza los resultados.
+  _Results _results(Catalog catalog) {
+    final memo = _memo;
+    if (memo != null &&
+        _memoQuery == _query &&
+        identical(_memoCatalog, catalog) &&
+        _memoInLyrics == _inLyrics &&
+        identical(_memoLyrics, _lyrics)) {
+      return memo;
+    }
+    final r = _compute(catalog);
+    _memo = r;
+    _memoQuery = _query;
+    _memoCatalog = catalog;
+    _memoInLyrics = _inLyrics;
+    _memoLyrics = _lyrics;
+    return r;
+  }
 
+  _Results _compute(Catalog catalog) {
+    SearchPage.debugOnSearch?.call();
+    final q = normalize(_query);
     final titleSongs = q.isEmpty ? <Song>[] : searchSongs(_query, catalog.songs);
     final lyricHits =
         q.isEmpty ? const <(Song, String)>[] : _lyricHits(catalog, {for (final s in titleSongs) '${s.songid}'});
@@ -161,6 +221,16 @@ class _SearchPageState extends State<SearchPage> {
       if (artists.isNotEmpty) ...[const _Header('Artistas'), for (final a in artists) _Artist(a)],
       if (albums.isNotEmpty) ...[const _Header('Álbumes'), for (final c in albums) _Album(c)],
     ];
+    return _Results(songs: songs, lyricLine: lyricLine, rows: rows, empty: empty);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = context.watch<HomeModel>().catalog;
+    final songModel = context.watch<SongModel>();
+    final muted = AppPalette.mutedOf(context);
+    final q = normalize(_query);
+    final _Results(:songs, :lyricLine, :rows, :empty) = _results(catalog);
 
     return Scaffold(
       body: SafeArea(
@@ -182,7 +252,7 @@ class _SearchPageState extends State<SearchPage> {
                     FocusScope.of(context).unfocus();
                     _remember();
                   },
-                  onChanged: (v) => setState(() => _query = v),
+                  onChanged: _onChanged,
                   decoration: InputDecoration(
                     hintText: 'Buscar canción, artista, álbum o tema',
                     filled: true,
@@ -194,10 +264,10 @@ class _SearchPageState extends State<SearchPage> {
                         : IconButton(
                             tooltip: 'Borrar búsqueda',
                             icon: const Icon(Icons.clear),
-                            onPressed: () => setState(() {
+                            onPressed: () {
                               _controller.clear();
-                              _query = '';
-                            }),
+                              _onChanged('');
+                            },
                           ),
                   ),
                 ),

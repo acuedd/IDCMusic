@@ -1,3 +1,4 @@
+import 'package:church_of_christ/config/image_cache_config.dart';
 import 'package:church_of_christ/config/rehearsal_providers.dart';
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/config/storage_manager.dart';
@@ -48,6 +49,7 @@ final WidgetCoverStore? _widgetCovers = Platform.isAndroid ? WidgetCoverStore() 
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  configureImageCache();
   // La licencia de Nunito (SIL OFL) aparece en Ajustes › Acerca de › Licencias.
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Nunito'], await rootBundle.loadString('assets/fonts/OFL-Nunito.txt'));
