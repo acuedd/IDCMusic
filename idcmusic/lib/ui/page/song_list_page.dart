@@ -30,11 +30,11 @@ class SongListPage extends StatefulWidget {
   }
 
   /// Arma la cola en el [SongModel] y abre el reproductor. Con [shuffle] suena
-  /// una muestra de como mucho [SongModel.maxShuffleQueue] canciones.
+  /// una muestra de como mucho [SongModel.shuffleMax] canciones.
   static void play(BuildContext context, List<Song> queue, {int index = 0, bool shuffle = false}) {
     if (queue.isEmpty) return;
-    final list = shuffle ? SongModel.sampleForShuffle(queue) : queue;
     final songModel = context.read<SongModel>();
+    final list = shuffle ? songModel.shuffled(queue) : queue;
     songModel.setSongs(list, context);
     songModel.setCurrentIndex(shuffle ? 0 : index);
     Navigator.push(context, MaterialPageRoute(builder: (_) => const PlayPage(nowPlay: true)));

@@ -3,6 +3,9 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+/// Por qué no se puede elegir el fundido en un teléfono lento.
+const kCrossfadeUnavailable = 'No disponible en modo ligero';
+
 String crossfadeLabel(int seconds) => seconds == 0 ? 'Apagado' : '$seconds s';
 
 /// Elegir la duración del fundido entre canciones.
@@ -45,6 +48,11 @@ class CrossfadeSheet extends StatelessWidget {
               style: TextStyle(fontSize: 13.5, color: muted),
             ),
           ),
+          if (!songModel.crossfadeAllowed)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(kCrossfadeUnavailable, style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
           RadioGroup<int>(
             groupValue: songModel.crossfadeSeconds,
             onChanged: (v) {
@@ -57,6 +65,7 @@ class CrossfadeSheet extends StatelessWidget {
                 RadioListTile<int>(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   value: s,
+                  enabled: songModel.crossfadeAllowed,
                   title: Text(crossfadeLabel(s)),
                 ),
             ]),

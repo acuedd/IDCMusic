@@ -197,7 +197,7 @@ const List<TourStop> kFeatureTour = [
     body: 'Los ajustes ahora están ordenados por temas, y debajo de cada uno se lee cómo está.',
     steps: [
       'En la pestaña General, toca un tema de Ajustes para ver sus opciones.',
-      'En Ajustes › Apariencia, apaga «Animaciones» si el teléfono va lento.',
+      'En Ajustes › Apariencia, elige Rendimiento › Ligero si el teléfono va lento.',
       'Ahí mismo eliges el modo oscuro, el «Color de acento» y la «Tipografía».',
     ],
     action: TourAction.appearanceSettings,

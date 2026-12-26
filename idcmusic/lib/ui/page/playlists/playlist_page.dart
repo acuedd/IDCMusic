@@ -155,7 +155,7 @@ class PlaylistPage extends StatelessWidget {
             OutlinedButton.icon(
               style: style,
               onPressed: () =>
-                  _play(context, SongModel.sampleForShuffle(songs)),
+                  _play(context, context.read<SongModel>().shuffled(songs)),
               icon: const Icon(Icons.shuffle),
               label: const Text('Aleatorio'),
             ),

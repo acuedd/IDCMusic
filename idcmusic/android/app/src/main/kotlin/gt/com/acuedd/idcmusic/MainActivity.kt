@@ -1,5 +1,6 @@
 package gt.com.acuedd.idcmusic
 
+import android.app.ActivityManager
 import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -24,6 +25,7 @@ class MainActivity : AudioServiceActivity() {
         private const val WIDGET_CHANNEL = "gt.com.acuedd.idcmusic/widget"
         private const val STORY_CHANNEL = "gt.com.acuedd.idcmusic/story"
         private const val FILES_CHANNEL = "gt.com.acuedd.idcmusic/files"
+        private const val DEVICE_CHANNEL = "gt.com.acuedd.idcmusic/device"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -48,6 +50,10 @@ class MainActivity : AudioServiceActivity() {
                 "pin" -> result.success(pinWidget())
                 else -> result.notImplemented()
             }
+        }
+        // Modo rendimiento: datos del teléfono para elegir el nivel; no salen de la app.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "signals") result.success(deviceSignals()) else result.notImplemented()
         }
         // Partituras: abre el archivo con la app del sistema; false si no hay visor.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, FILES_CHANNEL).setMethodCallHandler { call, result ->
@@ -139,6 +145,18 @@ class MainActivity : AudioServiceActivity() {
         if (!manager.isRequestPinAppWidgetSupported) return false
         val provider = ComponentName(this, AcaplayerWidgetProvider::class.java)
         return manager.requestPinAppWidget(provider, null, null)
+    }
+
+    private fun deviceSignals(): Map<String, Any?> {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo().also(am::getMemoryInfo)
+        return mapOf(
+            "lowRam" to am.isLowRamDevice,
+            "totalMemMb" to (memory.totalMem / (1024 * 1024)).toInt(),
+            "memoryClassMb" to am.memoryClass,
+            "processors" to Runtime.getRuntime().availableProcessors(),
+            "sdk" to Build.VERSION.SDK_INT,
+        )
     }
 
     /** Estado de lo que One UI y Android necesitan para mostrar los controles de reproducción. */

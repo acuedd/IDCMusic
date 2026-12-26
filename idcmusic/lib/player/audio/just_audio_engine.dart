@@ -53,12 +53,16 @@ class JustAudioEngine implements AudioEngine {
   late final EqualizerController? equalizer =
       _androidEq == null ? null : _JustAudioEqualizer(_androidEq);
 
-  JustAudioEngine({AudioPlayer? player, Future<void>? ready, bool Function()? shouldPauseOnUnplug})
+  JustAudioEngine(
+      {AudioPlayer? player,
+      Future<void>? ready,
+      bool Function()? shouldPauseOnUnplug,
+      Duration positionPeriod = defaultPositionPeriod})
       : this._(player, ready, shouldPauseOnUnplug,
-            player == null && Platform.isAndroid ? AndroidEqualizer() : null);
+            player == null && Platform.isAndroid ? AndroidEqualizer() : null, positionPeriod);
 
   JustAudioEngine._(AudioPlayer? player, Future<void>? ready, bool Function()? shouldPauseOnUnplug,
-      AndroidEqualizer? eq)
+      AndroidEqualizer? eq, this.positionPeriod)
       : _androidEq = eq,
         _player = player ??
             AudioPlayer(
@@ -205,14 +209,17 @@ class JustAudioEngine implements AudioEngine {
   @override
   Stream<EngineFailure> get errors => _errors.stream;
 
-  /// Una sola instancia para todos: quien se suscribe tarde recibe al momento
-  /// la última instantánea en vez de empezar sin datos.
   /// Periodo de muestreo de la posición. just_audio por defecto emite cada
   /// duración/800 con un mínimo de 16 ms: una pista de 20 s repintaba el
   /// reproductor y el mini reproductor a 40 fps. A 250 ms la barra sigue
   /// fluida y una pista corta no cuesta más que una larga.
-  static const Duration positionPeriod = Duration(milliseconds: 250);
+  static const Duration defaultPositionPeriod = Duration(milliseconds: 250);
 
+  /// Periodo de este motor; se fija al crearlo, un teléfono lento usa uno mayor.
+  final Duration positionPeriod;
+
+  /// Una sola instancia para todos: quien se suscribe tarde recibe al momento
+  /// la última instantánea en vez de empezar sin datos.
   @override
   late final Stream<EngineSnapshot> snapshots = share(_buildSnapshots());
 
