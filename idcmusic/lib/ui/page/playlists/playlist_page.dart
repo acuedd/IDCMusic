@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:io';
 
 import 'package:church_of_christ/model/playlists_model.dart';
@@ -32,7 +33,7 @@ class PlaylistPage extends StatelessWidget {
     if (playlist == null) {
       // Se eliminó mientras estaba abierta.
       return Scaffold(
-        body: SafeArea(
+        body: ReadableWidth(child: SafeArea(
           child: Column(children: [
             const AppBarCarrousel(title: 'Lista'),
             Expanded(
@@ -40,11 +41,11 @@ class PlaylistPage extends StatelessWidget {
                     child: Text('Esta lista ya no existe',
                         style: GetTextStyle.M(context)))),
           ]),
-        ),
+        )),
       );
     }
     return Scaffold(
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Column(children: [
           AppBarCarrousel(
             title: playlist.name,
@@ -62,7 +63,7 @@ class PlaylistPage extends StatelessWidget {
           ),
           Expanded(child: _content(context, playlist)),
         ]),
-      ),
+      )),
     );
   }
 

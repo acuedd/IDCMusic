@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/changelog_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
@@ -14,7 +15,7 @@ class ChangelogList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Column(children: <Widget>[
           const AppBarCarrousel(title: "Novedades"),
           Expanded(
@@ -61,7 +62,7 @@ class ChangelogList extends StatelessWidget {
             ),
           ),
         ]),
-      ),
+      )),
     );
   }
 

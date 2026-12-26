@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
@@ -51,7 +52,7 @@ class RepertoirePage extends StatelessWidget {
     final r = context.select<RepertoiresModel, Repertoire?>((m) => m.byId(repertoireId));
     final catalog = context.select<HomeModel, Catalog>((h) => h.catalog);
     if (r == null) {
-      return Scaffold(appBar: AppBar(), body: const Center(child: Text('Este repertorio ya no existe')));
+      return Scaffold(appBar: AppBar(), body: ReadableWidth(child: const Center(child: Text('Este repertorio ya no existe'))));
     }
     final all = ChoralSongs.group(catalog.choralSongs);
     final songs = r.songsIn(all);
@@ -71,7 +72,7 @@ class RepertoirePage extends StatelessWidget {
           ),
         ],
       ),
-      body: ReorderableListView(
+      body: ReadableWidth(child: ReorderableListView(
         padding: const EdgeInsets.only(bottom: 32),
         onReorder: (a, b) => context.read<RepertoiresModel>().moveSong(r.id, a, b),
         header: _Header(repertoire: r, songs: songs, all: all, onShare: () => _share(context, r, songs)),
@@ -92,7 +93,7 @@ class RepertoirePage extends StatelessWidget {
               onTap: () => ChoralPracticePage.open(context, c, initial: trackFor(c, r.voice)),
             ),
         ],
-      ),
+      )),
     );
   }
 

@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/listening_stats.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
@@ -34,7 +35,7 @@ class _StatsPageState extends State<StatsPage> {
     final muted = AppPalette.mutedOf(context);
 
     return Scaffold(
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Column(children: [
           const AppBarCarrousel(title: 'Estadísticas', trailing: SizedBox(width: 48)),
           Expanded(
@@ -98,7 +99,7 @@ class _StatsPageState extends State<StatsPage> {
                   ),
           ),
         ]),
-      ),
+      )),
     );
   }
 

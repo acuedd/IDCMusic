@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
@@ -39,12 +40,12 @@ class ChoralSongsPage extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView.separated(
+      body: ReadableWidth(child: ListView.separated(
         padding: const EdgeInsets.only(bottom: 24),
         itemCount: groups.length,
         separatorBuilder: (_, __) => const Divider(height: 1, indent: 20, endIndent: 20),
         itemBuilder: (context, i) => _ChoralRow(song: groups[i]),
-      ),
+      )),
     );
   }
 }

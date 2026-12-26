@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
@@ -66,7 +67,7 @@ class _SongListPageState extends State<SongListPage> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     );
     return Scaffold(
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Column(
           children: [
             AppBarCarrousel(title: widget.title),
@@ -122,7 +123,7 @@ class _SongListPageState extends State<SongListPage> {
             ),
           ],
         ),
-      ),
+      )),
       bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
     );
   }

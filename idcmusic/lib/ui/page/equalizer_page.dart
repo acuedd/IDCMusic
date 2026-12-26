@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/equalizer_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/equalizer.dart';
@@ -36,7 +37,7 @@ class EqualizerPage extends StatelessWidget {
           ),
         ],
       ),
-      body: ListenableBuilder(
+      body: ReadableWidth(child: ListenableBuilder(
         listenable: model,
         builder: (context, _) {
           final params = model.params;
@@ -121,7 +122,7 @@ class EqualizerPage extends StatelessWidget {
             ],
           );
         },
-      ),
+      )),
     );
   }
 }

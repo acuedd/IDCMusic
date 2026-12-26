@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -51,7 +52,7 @@ class SavedMessagesPage extends StatelessWidget {
     };
     return Scaffold(
       appBar: AppBar(title: const Text('Mis devocionales')),
-      body: entries.isEmpty
+      body: ReadableWidth(child: entries.isEmpty
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(32),
@@ -70,7 +71,7 @@ class SavedMessagesPage extends StatelessWidget {
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.5, color: muted)),
                   ),
               },
-            ),
+            )),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -212,33 +213,47 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                   height: heroHeight,
                   child: Theme(
                     data: _overlayTheme(context),
-                    child: Builder(
-                      builder: (context) => _Hero(
+                    child: Builder(builder: (context) {
+                      final controls = _Overlay(
+                        song: song,
+                        songModel: songModel,
+                        downloadModel: downloadModel,
+                        favouriteModel: favouriteModel,
+                        nowPlay: widget.nowPlay,
+                      );
+                      final wide = isTablet(media.size) && media.size.width > media.size.height;
+                      final hero = _Hero(
                         song: song,
                         heart: _heart,
                         isFav: isFav,
                         topPadding: media.padding.top,
                         onSwipe: (d) => _onCoverSwipe(songModel, d),
                         onDoubleTap: () => _onCoverDoubleTap(favouriteModel, song),
-                        child: _Overlay(
-                          song: song,
-                          songModel: songModel,
-                          downloadModel: downloadModel,
-                          favouriteModel: favouriteModel,
-                          nowPlay: widget.nowPlay,
+                        child: wide ? const SizedBox.shrink() : ReadableWidth(maxWidth: 640, child: controls),
+                      );
+                      if (!wide) return hero;
+                      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Expanded(child: hero),
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(top: media.padding.top, bottom: 8),
+                            child: ReadableWidth(maxWidth: 560, child: controls),
+                          ),
                         ),
-                      ),
-                    ),
+                      ]);
+                    }),
                   ),
                 ),
               ),
               // Lo que asoma bajo la portada: letra (si la hay) y notas.
               Padding(
                 padding: EdgeInsets.only(top: 8, bottom: media.padding.bottom + 16),
-                child: Column(children: [
-                  LyricsCard(song: song, future: _annotationsOf(song)),
-                  SongNotesCard(song: song),
-                ]),
+                child: ReadableWidth(
+                  child: Column(children: [
+                    LyricsCard(song: song, future: _annotationsOf(song)),
+                    SongNotesCard(song: song),
+                  ]),
+                ),
               ),
             ],
           ),

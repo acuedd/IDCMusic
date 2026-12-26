@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
@@ -173,7 +174,8 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
 
     return LayoutBuilder(builder: (context, box) {
       const pad = 16.0, gap = 12.0;
-      final w = (box.maxWidth - pad * 2 - gap) / 2;
+      final columns = gridColumns(box.maxWidth);
+      final w = (box.maxWidth - pad * 2 - gap * (columns - 1)) / columns;
       // Alto de la tarjeta: portada + separación + nombre + artista + detalle;
       // con él la celda de la rejilla mide lo mismo que la tarjeta del Wrap.
       final h =
@@ -195,7 +197,7 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
             padding: const EdgeInsets.symmetric(horizontal: pad, vertical: 4),
             sliver: SliverGrid(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
+                crossAxisCount: columns,
                 mainAxisSpacing: 16,
                 crossAxisSpacing: gap,
                 // +4 px de holgura: con fuentes reales la métrica de línea

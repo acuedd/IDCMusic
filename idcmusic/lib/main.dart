@@ -1,4 +1,5 @@
 import 'package:church_of_christ/config/image_cache_config.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/config/rehearsal_providers.dart';
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/config/storage_manager.dart';
@@ -75,8 +76,6 @@ void main() async {
     debugPrint('audio_session no disponible: $e');
   }
 
-  await SystemChrome.setPreferredOrientations(
-      [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
   // Android 15+ obliga a dibujar de borde a borde (targetSdk 36). Se activa
   // también en versiones anteriores para que la app se vea igual en todas:
   // las pantallas ya respetan los insets con SafeArea.
@@ -290,7 +289,7 @@ class _MyAppState extends State<MyApp> {
                 child: _withoutAnimationsIf(!themeModel.animations,
                   child: AnnotatedRegion<SystemUiOverlayStyle>(
                     value: systemUiOverlayStyleFor(Theme.of(context).brightness),
-                    child: child ?? const SizedBox.shrink(),
+                    child: AdaptiveOrientation(child: child ?? const SizedBox.shrink()),
                   ),
                 ),
               ),

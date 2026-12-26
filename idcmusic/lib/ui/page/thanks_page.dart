@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 
@@ -14,7 +15,7 @@ class ThanksPage extends StatelessWidget {
     final onAccent = isDark ? AppPalette.bg : Colors.white;
     final body = isDark ? const Color(0xFFD9D1CA) : AppPalette.textLight;
     return Scaffold(
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(28, 40, 28, 28),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -74,7 +75,7 @@ class ThanksPage extends StatelessWidget {
             ),
           ]),
         ),
-      ),
+      )),
     );
   }
 }

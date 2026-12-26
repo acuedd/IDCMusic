@@ -1,5 +1,6 @@
 
 
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/artist_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
@@ -58,7 +59,7 @@ class _ArtistGridCarouselState extends State<ArtistGridCarousel>{
                       model.showErrorMessage(context);
                     }, 
                     child: GridView.count(
-                      crossAxisCount: 2,
+                      crossAxisCount: gridColumns(MediaQuery.sizeOf(context).width),
                       crossAxisSpacing: 0, 
                       mainAxisSpacing: 10.0,
                       children: authorModel.authors.map((a){

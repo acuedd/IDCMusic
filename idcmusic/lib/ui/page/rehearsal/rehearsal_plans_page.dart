@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/rehearsal_plans_model.dart';
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_plan_page.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
@@ -93,7 +94,7 @@ class RehearsalPlansPage extends StatelessWidget {
         icon: const Icon(Icons.add),
         label: const Text('Nuevo plan'),
       ),
-      body: list.isEmpty
+      body: ReadableWidth(child: list.isEmpty
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(32),
@@ -137,7 +138,7 @@ class RehearsalPlansPage extends StatelessWidget {
                   ),
                 );
               },
-            ),
+            )),
     );
   }
 }
