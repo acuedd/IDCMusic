@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:io';
 
 import 'package:church_of_christ/model/support_model.dart';
@@ -45,7 +46,7 @@ class _AboutScreenState extends State<AboutScreen> {
     // Puede faltar en tests; en iOS no hay Play Billing.
     final support = Platform.isIOS ? null : context.watch<SupportModel?>();
     return Scaffold(
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Column(
           children: <Widget>[
             const AppBarCarrousel(title: "Información"),
@@ -140,7 +141,7 @@ class _AboutScreenState extends State<AboutScreen> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

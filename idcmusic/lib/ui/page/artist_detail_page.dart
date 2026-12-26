@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
@@ -33,12 +34,12 @@ class ArtistDetailPage extends StatelessWidget {
     if (artist == null) {
       return Scaffold(
         bottomNavigationBar: player,
-        body: SafeArea(
+        body: ReadableWidth(child: SafeArea(
           child: Column(children: [
             AppBarCarrousel(title: artistName),
             Expanded(child: Center(child: Text('No hay canciones de este artista', style: GetTextStyle.M(context)))),
           ]),
-        ),
+        )),
       );
     }
 
@@ -50,7 +51,7 @@ class ArtistDetailPage extends StatelessWidget {
 
     return Scaffold(
       bottomNavigationBar: player,
-      body: ListView(
+      body: ReadableWidth(child: ListView(
         padding: EdgeInsets.zero,
         children: [
           _Hero(artist: artist),
@@ -82,7 +83,7 @@ class ArtistDetailPage extends StatelessWidget {
           _SongsSection(artist: artist, sorted: sorted),
           const SizedBox(height: 24),
         ],
-      ),
+      )),
     );
   }
 }

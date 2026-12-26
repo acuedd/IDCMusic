@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/home_model.dart';
@@ -96,7 +97,7 @@ class _RehearsalPlanPageState extends State<RehearsalPlanPage> {
     final songs = _byKey(catalog);
     final muted = AppPalette.mutedOf(context);
     if (plan == null) {
-      return Scaffold(appBar: AppBar(), body: const Center(child: Text('Este plan ya no existe')));
+      return Scaffold(appBar: AppBar(), body: ReadableWidth(child: const Center(child: Text('Este plan ya no existe'))));
     }
     final pending = plans.nextPendingIndex(plan) >= 0;
     return Scaffold(
@@ -119,7 +120,7 @@ class _RehearsalPlanPageState extends State<RehearsalPlanPage> {
           ),
         ],
       ),
-      body: plan.items.isEmpty
+      body: ReadableWidth(child: plan.items.isEmpty
           ? Center(child: Text('Agrega los cantos de este ensayo', style: TextStyle(color: muted)))
           : ReorderableListView.builder(
               padding: const EdgeInsets.only(bottom: 16),
@@ -147,7 +148,7 @@ class _RehearsalPlanPageState extends State<RehearsalPlanPage> {
                   ),
                 );
               },
-            ),
+            )),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),

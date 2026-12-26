@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:async';
 
 import 'package:church_of_christ/model/catalog.dart';
@@ -233,7 +234,7 @@ class _SearchPageState extends State<SearchPage> {
     final _Results(:songs, :lyricLine, :rows, :empty) = _results(catalog);
 
     return Scaffold(
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
@@ -306,7 +307,7 @@ class _SearchPageState extends State<SearchPage> {
                       ),
           ),
         ]),
-      ),
+      )),
       bottomNavigationBar: songModel.currentSongOrNull == null
           ? null
           : BottomAppBar(padding: EdgeInsets.zero, child: PlayerWidget(songModel)),

@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:async';
 
 import 'package:church_of_christ/model/app_mode_model.dart';
@@ -280,7 +281,7 @@ class _TabNavigatorState extends State<Tabnavigator> {
                 child: PageView.builder(
                   // Las pestañas siguen vivas al salir de ellas: sin esto, sus
                   // animaciones en bucle seguirían gastando batería sin verse.
-                  itemBuilder: (ctx, index) => TickerMode(enabled: index == _selectedIndex, child: pages[index]),
+                  itemBuilder: (ctx, index) => TickerMode(enabled: index == _selectedIndex, child: ReadableWidth(maxWidth: index == 1 ? 1100 : kMaxContentWidth, child: pages[index])),
                   itemCount: pages.length,
                   controller: _pageController,
                   physics: NeverScrollableScrollPhysics(),
