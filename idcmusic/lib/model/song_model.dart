@@ -83,20 +83,18 @@ class SongModel with ChangeNotifier {
   SongModel(
       {AudioEngine? engine,
       Future<void>? ready,
-      Duration? positionPeriod,
+      Duration positionPeriod = JustAudioEngine.defaultPositionPeriod,
       this.shuffleMax = maxShuffleQueue,
       this.crossfadeAllowed = true,
       int audioBufferSeconds = JustAudioEngine.defaultBufferSeconds,
       AudioEngine Function({Duration positionPeriod, int audioBufferSeconds})? engineFactory,
       Stream<List<ConnectivityResult>>? connectivity})
       : engine = engine ??
-            engineFactory?.call(
-                positionPeriod: positionPeriod ?? JustAudioEngine.defaultPositionPeriod,
-                audioBufferSeconds: audioBufferSeconds) ??
+            engineFactory?.call(positionPeriod: positionPeriod, audioBufferSeconds: audioBufferSeconds) ??
             JustAudioEngine(
                 ready: ready,
                 shouldPauseOnUnplug: _readPauseOnUnplug,
-                positionPeriod: positionPeriod ?? JustAudioEngine.defaultPositionPeriod,
+                positionPeriod: positionPeriod,
                 audioBufferSeconds: audioBufferSeconds) {
     _subs.add(this.engine.snapshots.listen(_onSnapshot));
     _subs.add(this.engine.errors.listen(_onEngineFailed));
@@ -559,6 +557,14 @@ class SongModel with ChangeNotifier {
     if (!currentFailed && _position > const Duration(seconds: 3)) return true;
     if (_shuffleEngine || _repeat == RepeatMode.all) return _hasOtherPlayable;
     return _playableIndices.any((i) => i < _currentSongIndex);
+  }
+
+  /// La pista que sonará después, o `null` si no hay o no se sabe: con
+  /// aleatorio el orden lo lleva el motor.
+  Song? get nextSongOrNull {
+    if (_shuffleEngine || _practiceLock) return null;
+    final next = _nextPlayable(_currentSongIndex) ?? (_repeat == RepeatMode.all ? _playableIndices.firstOrNull : null);
+    return next == null || next == _currentSongIndex ? null : _songs[next];
   }
 
   void setCurrentIndex(int index) {

@@ -66,7 +66,7 @@ class DownloadModel with ChangeNotifier {
   ///
   /// [dio]: cliente HTTP; por defecto el compartido de la app ([AppHttp]).
   DownloadModel({Future<bool> Function()? connectivityProbe, LyricsRepository? lyrics, Dio? dio})
-      : _connectivityProbe = connectivityProbe ?? _onWifiOrEthernet,
+      : _connectivityProbe = connectivityProbe ?? onWifiOrEthernet,
         _lyrics = lyrics,
         _dio = dio {
     _directoryPath = StorageManager.sharedPreferences.getString(kDirectoryPath) ??
@@ -111,7 +111,8 @@ class DownloadModel with ChangeNotifier {
   /// `true` si se puede descargar ya: sin la restricción de wifi, o en wifi.
   Future<bool> canDownloadNow() async => !_wifiOnly || await _connectivityProbe();
 
-  static Future<bool> _onWifiOrEthernet() async {
+  /// `true` con wifi o cable.
+  static Future<bool> onWifiOrEthernet() async {
     try {
       final result = await Connectivity().checkConnectivity();
       return result.contains(ConnectivityResult.wifi) || result.contains(ConnectivityResult.ethernet);
