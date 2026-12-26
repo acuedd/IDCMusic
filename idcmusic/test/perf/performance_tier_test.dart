@@ -51,7 +51,7 @@ void main() {
     expect(s.thermal, 'fair');
   });
 
-  group('TC-004: PerformanceProfile.forTier', () {
+  group('TC-004, precarga-siguiente TC-001: PerformanceProfile.forTier', () {
     void check(PerformanceTier tier,
         {required int mb,
         required int entries,

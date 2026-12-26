@@ -33,6 +33,11 @@ void main() {
     expect((songModel.shuffleMax, songModel.crossfadeAllowed), (150, false));
     expect((songModel.engine as JustAudioEngine).positionPeriod, const Duration(milliseconds: 500));
     expect((songModel.engine as JustAudioEngine).audioBufferSeconds, 15);
+    // Leerlo lo crearía: hay que mirar antes si ya existe.
+    final scope = tester.allElements
+        .firstWhere((e) => '${e.widget.runtimeType}'.startsWith('_InheritedProviderScope<NextTrackPrefetcher'));
+    expect('${scope.toDiagnosticsNode().getProperties()}', isNot(contains('<not yet loaded>')),
+        reason: 'la precarga de letra arranca sola');
     final prefetcher = tester.element(find.byType(Navigator).first).read<NextTrackPrefetcher>();
     expect((prefetcher.songs, prefetcher.policy), (songModel, PrefetchPolicy.wifiOnly));
     expect(find.byType(NextCoverPrecacher), findsOneWidget);
