@@ -59,7 +59,14 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
   /// Portada de la pista actual para el widget (`now.jpg`).
   final WidgetCoverStore? coverStore;
 
-  AcaplayerAudioHandler({this.widgetBridge, this.coverStore}) {
+  AcaplayerAudioHandler({
+    this.widgetBridge,
+    this.coverStore,
+    bool Function(String songId)? isFavorite,
+    Listenable? favoritesChanges,
+    Future<void> Function(MediaItem item)? onToggleFavorite,
+  }) {
+    connectFavorites(isFavorite: isFavorite, changes: favoritesChanges, onToggle: onToggleFavorite);
     if (widgetBridge == null) return;
     _widgetSubs.add(mediaItem.listen((_) => _publishNow()));
     _widgetSubs.add(playbackState.listen((_) => _publishNow()));
@@ -131,6 +138,29 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
 
   PlaySongs? onPlaySongs;
 
+  static const _favoriteAction = 'favorite';
+  static const _shuffleAction = 'shuffle';
+
+  bool Function(String songId)? _isFavorite;
+  Listenable? _favoritesChanges;
+  Future<void> Function(MediaItem item)? _onToggleFavorite;
+
+  /// Conecta las favoritas de la app; con [isFavorite], la sesión publica los
+  /// botones «Favorita» y «Aleatorio» que dibuja Android Auto. La app lo llama
+  /// después de [init] porque el servicio nace antes que sus modelos.
+  void connectFavorites({
+    required bool Function(String songId)? isFavorite,
+    required Listenable? changes,
+    required Future<void> Function(MediaItem item)? onToggle,
+  }) {
+    _favoritesChanges?.removeListener(_republish);
+    _isFavorite = isFavorite;
+    _favoritesChanges = changes;
+    _onToggleFavorite = onToggle;
+    changes?.addListener(_republish);
+    _republish();
+  }
+
   AudioEngine? _transport;
   AudioPlayer? _player;
   final List<StreamSubscription> _subs = [];
@@ -176,15 +206,35 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
         LoopMode.one => AudioServiceRepeatMode.one,
       };
 
+  void _republish() {
+    final p = _player;
+    if (p != null) _publishState(p.playbackEvent);
+  }
+
   void _publishState(PlaybackEvent event) {
     final p = _player;
     if (p == null) return;
     final playing = p.playing;
+    final isFavorite = _isFavorite;
+    final songId = mediaItem.value?.id;
+    final favorite = songId != null && (isFavorite?.call(songId) ?? false);
     playbackState.add(playbackState.value.copyWith(
       controls: [
+        if (isFavorite != null)
+          MediaControl.custom(
+            androidIcon: favorite ? 'drawable/ic_auto_favorite_on' : 'drawable/ic_auto_favorite',
+            label: 'Favorita',
+            name: _favoriteAction,
+          ),
         MediaControl.skipToPrevious,
         playing ? MediaControl.pause : MediaControl.play,
         MediaControl.skipToNext,
+        if (isFavorite != null)
+          MediaControl.custom(
+            androidIcon: p.shuffleModeEnabled ? 'drawable/ic_auto_shuffle_on' : 'drawable/ic_auto_shuffle',
+            label: 'Aleatorio',
+            name: _shuffleAction,
+          ),
         MediaControl.stop,
       ],
       systemActions: const {
@@ -197,6 +247,8 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
         MediaAction.playFromMediaId,
         MediaAction.playFromSearch,
       },
+      // audio_service indexa solo los controles nativos (los personalizados no
+      // van en la notificación): anterior, reproducir/pausar y siguiente.
       androidCompactActionIndices: const [0, 1, 2],
       processingState: _processing(event.processingState),
       playing: playing,
@@ -228,7 +280,9 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
     final currentTag = seq?.currentSource?.tag;
     final current = currentTag is MediaItem ? currentTag.copyWith(duration: duration) : null;
     if (current?.id != mediaItem.value?.id || current?.duration != mediaItem.value?.duration) {
+      final songChanged = current?.id != mediaItem.value?.id;
       mediaItem.add(current);
+      if (songChanged && _isFavorite != null) _republish();
     }
   }
 
@@ -302,6 +356,24 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
   @override
   Future<void> setShuffleMode(AudioServiceShuffleMode mode) =>
       _run((t) => t.setShuffle(mode != AudioServiceShuffleMode.none));
+
+  /// Botones propios de Android Auto; un nombre desconocido se ignora.
+  @override
+  Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async {
+    switch (name) {
+      case _favoriteAction:
+        final item = mediaItem.value;
+        if (item == null) return;
+        try {
+          await _onToggleFavorite?.call(item);
+        } catch (e) {
+          debugPrint('favorita no cambiada desde el sistema: $e');
+        }
+      case _shuffleAction:
+        final on = _player?.shuffleModeEnabled ?? false;
+        await setShuffleMode(on ? AudioServiceShuffleMode.none : AudioServiceShuffleMode.all);
+    }
+  }
 
   // ---- biblioteca (Android Auto) -----------------------------------------
 
@@ -385,6 +457,7 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
       await s.cancel();
     }
     _library?.changes.removeListener(_onLibraryChanged);
+    _favoritesChanges?.removeListener(_republish);
     for (final s in _childrenSubjects.values) {
       await s.close();
     }
