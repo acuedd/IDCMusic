@@ -12,6 +12,7 @@ import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/album_page.dart';
 import 'package:church_of_christ/ui/page/artist_detail_page.dart';
+import 'package:church_of_christ/ui/page/library/library_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
@@ -55,6 +56,16 @@ class _AlbumAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// Cuenta las pantallas apiladas después de la primera.
+class _Pushes extends NavigatorObserver {
+  int count = 0;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null) count++;
+  }
 }
 
 /// Biblioteca con lista y detalle en tableta, y las páginas que incrusta.
@@ -112,6 +123,7 @@ void main() {
   /// Deja llegar la respuesta del álbum y terminar las transiciones. Sin
   /// `pumpAndSettle`: el estado vacío del panel «respira» en bucle.
   Future<void> settle(WidgetTester tester) async {
+    await tester.pump();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 200));
@@ -184,6 +196,144 @@ void main() {
       await settle(tester);
       expect(back, findsOneWidget);
       expect(find.byType(PlayerWidget), findsOneWidget);
+      await unmount(tester);
+    });
+  });
+
+  group('lista y detalle', () {
+    const library = LibraryPage(showBack: false);
+    const hint = 'Elige un álbum o artista';
+    final albumDetail = find.descendant(of: find.byType(LibraryPage), matching: find.byType(AlbumsPage));
+    final artistDetail = find.descendant(of: find.byType(LibraryPage), matching: find.byType(ArtistDetailPage));
+    Finder inDetail(Finder detail, String text) => find.descendant(of: detail, matching: find.text(text));
+
+    /// El texto en la lista de la izquierda, no en el detalle.
+    Finder inList(String text) => find.descendant(of: find.byType(TabBarView), matching: find.text(text));
+    late _Pushes pushes;
+
+    setUp(() => pushes = _Pushes());
+
+    Future<void> tapAndSettle(WidgetTester tester, Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.pump();
+      await tester.tap(target);
+      await settle(tester);
+    }
+
+    testWidgets('TC-004: en tableta apaisada el panel invita a elegir', (tester) async {
+      await pump(tester, tablet, library, observer: pushes);
+      expect(find.text(hint), findsOneWidget);
+      expect(find.byType(VerticalDivider), findsOneWidget);
+      final divider = tester.getRect(find.byType(VerticalDivider));
+      expect(tester.getRect(find.byType(TabBarView)).width / (tablet.width - divider.right), closeTo(5 / 6, 0.01));
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('TC-005: tocar un álbum pinta su detalle al lado, sin apilar', (tester) async {
+      await pump(tester, tablet, library, observer: pushes);
+      await tapAndSettle(tester, inList('Pistas de prueba'));
+      expect(pushes.count, 0);
+      expect(albumDetail, findsOneWidget);
+      expect(inDetail(albumDetail, 'Pistas de prueba'), findsWidgets);
+      expect(inDetail(albumDetail, 'Canto 1-1'), findsOneWidget);
+      expect(find.text(hint), findsNothing);
+      expect(inList('Himnos del alba'), findsOneWidget);
+
+      // Otro álbum sustituye el detalle y pide sus propias canciones.
+      await tapAndSettle(tester, inList('Himnos del alba'));
+      expect(inDetail(albumDetail, 'Canto 2-1'), findsOneWidget);
+      expect(find.text('Canto 1-1'), findsNothing);
+      expect(pushes.count, 0);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    for (final size in [phone, const Size(800, 1180)]) {
+      testWidgets('TC-006: a ${size.width.round()} pt tocar un álbum abre la pantalla completa', (tester) async {
+        await pump(tester, size, library, observer: pushes);
+        expect(find.text(hint), findsNothing);
+        expect(find.byType(VerticalDivider), findsNothing);
+        await tapAndSettle(tester, inList('Pistas de prueba'));
+        expect(pushes.count, 1);
+        expect(albumDetail, findsNothing);
+        expect(find.byType(AlbumsPage), findsOneWidget);
+        expect(back, findsOneWidget);
+        await unmount(tester);
+      });
+    }
+
+    testWidgets('TC-006: en teléfono tocar un artista abre la pantalla completa', (tester) async {
+      await pump(tester, phone, const LibraryPage(showBack: false, initialTab: 1), observer: pushes);
+      await tapAndSettle(tester, inList('Coro Beta'));
+      expect(pushes.count, 1);
+      expect(artistDetail, findsNothing);
+      expect(find.byType(ArtistDetailPage), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('TC-007: el detalle sigue al cambiar de pestaña hasta tocar un artista', (tester) async {
+      await pump(tester, tablet, library, observer: pushes);
+      await tapAndSettle(tester, inList('Pistas de prueba'));
+      await tapAndSettle(tester, find.text('Artistas'));
+      expect(albumDetail, findsOneWidget);
+
+      await tapAndSettle(tester, inList('Coro Beta'));
+      expect(albumDetail, findsNothing);
+      expect(tester.widget<ArtistDetailPage>(artistDetail).artistName, 'Coro Beta');
+      expect(inDetail(artistDetail, 'Santo, santo'), findsOneWidget);
+      expect(pushes.count, 0);
+      await unmount(tester);
+    });
+
+    testWidgets('lo elegido se resalta en la lista con el acento', (tester) async {
+      await pump(tester, tablet, library);
+      final accent = Theme.of(tester.element(find.byType(LibraryPage))).colorScheme.secondary;
+      Color? colorOf(String album) => tester.widget<Text>(inList(album)).style?.color;
+      expect(colorOf('Pistas de prueba'), isNot(accent));
+      await tapAndSettle(tester, inList('Pistas de prueba'));
+      expect(colorOf('Pistas de prueba'), accent);
+      expect(colorOf('Himnos del alba'), isNot(accent));
+
+      await tapAndSettle(tester, find.text('Artistas'));
+      await tapAndSettle(tester, inList('Coro Beta'));
+      bool selected(String name) =>
+          tester.widget<ListTile>(find.ancestor(of: inList(name), matching: find.byType(ListTile))).selected;
+      expect(selected('Coro Beta'), isTrue);
+      expect(selected('Coro Alfa'), isFalse);
+      await unmount(tester);
+    });
+
+    testWidgets('en el ancho mínimo del panel nada desborda', (tester) async {
+      // 1000 pt de ventana menos la barra lateral.
+      await pump(tester, const Size(1000, 700),
+          const Align(alignment: Alignment.topLeft, child: SizedBox(width: 760, child: library)));
+      await tapAndSettle(tester, inList('Pistas de prueba'));
+      expect(tester.takeException(), isNull);
+      await tapAndSettle(tester, find.text('Artistas'));
+      await tapAndSettle(tester, inList('Coro Beta'));
+      expect(artistDetail, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('al estrechar la ventana se descarta el detalle y se conserva la pestaña', (tester) async {
+      await pump(tester, tablet, const LibraryPage(showBack: false, initialTab: 1), observer: pushes);
+      await tester.tap(find.text('Más canciones'));
+      await tapAndSettle(tester, inList('Coro Beta'));
+      expect(artistDetail, findsOneWidget);
+
+      setSize(tester, phone);
+      await settle(tester);
+      expect(artistDetail, findsNothing);
+      expect(find.byType(VerticalDivider), findsNothing);
+      expect(pushes.count, 0);
+      // La lista no se reconstruye: sigue el orden que se había elegido.
+      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Más canciones')).selected, isTrue);
+
+      setSize(tester, tablet);
+      await settle(tester);
+      expect(find.text(hint), findsOneWidget);
       await unmount(tester);
     });
   });

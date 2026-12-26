@@ -91,7 +91,13 @@ double _lineHeight(BuildContext context, TextStyle? style) => (TextPainter(
 
 class AlbumsTab extends StatefulWidget {
   final Catalog catalog;
-  const AlbumsTab({super.key, required this.catalog});
+
+  /// Qué hacer al tocar un álbum; sin él se abre a pantalla completa.
+  final void Function(Collection album)? onOpen;
+
+  /// Álbum abierto al lado de la rejilla: se resalta.
+  final Collection? selected;
+  const AlbumsTab({super.key, required this.catalog, this.onOpen, this.selected});
 
   @override
   State<AlbumsTab> createState() => _AlbumsTabState();
@@ -103,6 +109,12 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
   @override
   bool get wantKeepAlive => true;
 
+  void _open(Collection c) {
+    final onOpen = widget.onOpen;
+    if (onOpen != null) return onOpen(c);
+    Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumsPage(c)));
+  }
+
   Widget _card(BuildContext context, Collection c, double w, {bool empty = false}) {
     final cat = widget.catalog;
     final songs = cat.songsOfCollection(c);
@@ -112,9 +124,12 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
       if (dur != null) Catalog.formatDuration(dur),
     ].join(' · ');
     final muted = AppPalette.mutedOf(context);
+    final accent = AppPalette.accentOnOf(context);
+    // Por id: al refrescar el catálogo los álbumes son objetos nuevos.
+    final selected = widget.selected != null && widget.selected!.id == c.id;
     final card = InkWell(
       borderRadius: BorderRadius.circular(16),
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumsPage(c))),
+      onTap: () => _open(c),
       child: SizedBox(
         width: w,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -131,17 +146,26 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
                   ),
                 ),
               ),
+            if (selected)
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: accent, width: 3),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
           ]),
           const SizedBox(height: 6),
           Text(c.name_collection ?? '',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.M(context).copyWith(color: empty ? muted : null)),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.M(context).copyWith(color: selected ? accent : (empty ? muted : null))),
           Text(c.fullname ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.S(context)),
           Text(empty ? 'SIN CANCIONES' : info,
               maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.S(context)),
         ]),
       ),
     );
-    return card;
+    return widget.onOpen == null ? card : Semantics(selected: selected, child: card);
   }
 
   @override
@@ -221,7 +245,13 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
 
 class ArtistsTab extends StatefulWidget {
   final Catalog catalog;
-  const ArtistsTab({super.key, required this.catalog});
+
+  /// Qué hacer al tocar un artista; sin él se abre a pantalla completa.
+  final void Function(String name)? onOpen;
+
+  /// Artista abierto al lado de la lista: se resalta.
+  final String? selectedName;
+  const ArtistsTab({super.key, required this.catalog, this.onOpen, this.selectedName});
 
   @override
   State<ArtistsTab> createState() => _ArtistsTabState();
@@ -275,12 +305,16 @@ class _ArtistsTabState extends State<ArtistsTab> with AutomaticKeepAliveClientMi
       _plural(a.albums.length, 'álbum', 'álbumes'),
       if (a.appearsIn.isNotEmpty) 'aparece en ${a.appearsIn.length}',
     ].join(' · ');
+    final accent = AppPalette.accentOnOf(context);
     return ListTile(
+      selected: a.name == widget.selectedName,
+      selectedColor: accent,
+      selectedTileColor: accent.withValues(alpha: 0.12),
       leading: CoverArt(circle: true, size: 52, imageUrl: a.image, label: a.name, seed: a.id),
       title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () => ArtistDetailPage.open(context, a.name),
+      onTap: () => widget.onOpen != null ? widget.onOpen!(a.name) : ArtistDetailPage.open(context, a.name),
     );
   }
 }
