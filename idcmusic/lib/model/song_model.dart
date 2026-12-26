@@ -61,7 +61,8 @@ class SongListModel extends ViewStateRefreshListModel<Song> {
 /// reproducible; [canGoNext] y [canGoPrevious] dicen si los botones de
 /// siguiente y anterior tienen a dónde ir.
 class SongModel with ChangeNotifier {
-  /// Tiempo máximo que una pista puede quedarse "cargando" sin avanzar.
+  /// Tiempo máximo que una pista puede quedarse "cargando" sin recibir datos;
+  /// al reintentar una que ya había fallado se espera el doble.
   static const Duration loadTimeout = Duration(seconds: 12);
 
   /// Pausa antes de saltar automáticamente tras un fallo, para que se lea el aviso.
@@ -743,6 +744,7 @@ class SongModel with ChangeNotifier {
 
   Timer? _loadTimer;
   int? _loadTimerIndex;
+  Duration _loadMargin = loadTimeout;
 
   void _cancelLoadTimer() {
     _loadTimer?.cancel();
@@ -754,7 +756,7 @@ class SongModel with ChangeNotifier {
     if (_loadTimer != null && _loadTimerIndex == index) return;
     _cancelLoadTimer();
     _loadTimerIndex = index;
-    _loadTimer = Timer(loadTimeout, () {
+    _loadTimer = Timer(_loadMargin, () {
       if (_disposed) return;
       if (_isBuffering && _currentSongIndex == index) {
         _onEngineFailed('tarda demasiado en cargar');
@@ -773,7 +775,7 @@ class SongModel with ChangeNotifier {
     });
   }
 
-  Future<void> _openAt(int index, {Duration? position, bool autoplay = true}) async {
+  Future<void> _openAt(int index, {Duration? position, bool autoplay = true, bool isRetry = false}) async {
     if (_songs.isEmpty) return;
     _generation++;
     final gen = _generation;
@@ -789,8 +791,11 @@ class SongModel with ChangeNotifier {
     _isBuffering = true;
     _position = initial ?? Duration.zero;
     _duration = null;
+    _buffered = Duration.zero;
     _error = null;
     notifyListeners();
+    _cancelLoadTimer();
+    _loadMargin = isRetry ? loadTimeout * 2 : loadTimeout;
     _armLoadTimer(_currentSongIndex);
     try {
       await engine.setQueue(_songs,
@@ -827,8 +832,8 @@ class SongModel with ChangeNotifier {
   Future<void> open({int? startIndex, Duration? position, bool autoplay = true}) async {
     if (_songs.isEmpty) return;
     final index = (startIndex ?? _pendingIndex ?? _currentSongIndex).clamp(0, _songs.length - 1);
-    _failedIds.remove(_idOf(_songs[index]));
-    await _openAt(index, position: position, autoplay: autoplay);
+    final isRetry = _failedIds.remove(_idOf(_songs[index]));
+    await _openAt(index, position: position, autoplay: autoplay, isRetry: isRetry);
   }
 
   Future<void> retry() => open();
@@ -841,6 +846,9 @@ class SongModel with ChangeNotifier {
     final index = _pendingIndex != null ? _currentSongIndex : (s.currentIndex ?? _currentSongIndex);
     final stillLoading = s.isBuffering && s.position == Duration.zero;
     if (stillLoading) {
+      // Siguen llegando datos: la red es lenta, pero la pista no ha fallado.
+      if (index == _currentSongIndex && s.buffered > _buffered) _cancelLoadTimer();
+      if (index != _currentSongIndex) _loadMargin = loadTimeout;
       _armLoadTimer(index);
     } else {
       _cancelLoadTimer();
@@ -1081,19 +1089,14 @@ class SongModel with ChangeNotifier {
 
   Future<void> playAt(int index) async {
     if (index < 0 || index >= _songs.length) return;
-    if (_restoredPending) {
-      if (index != _currentSongIndex) _pendingSeek = null;
-      _failedIds.remove(_idOf(_songs[index]));
-      await _openAt(index);
-      return;
-    }
-    if (currentFailed) {
-      _failedIds.remove(_idOf(_songs[index]));
-      await _openAt(index);
-      return;
-    }
+    if (_restoredPending && index != _currentSongIndex) _pendingSeek = null;
+    // La pista detenida o la pedida habían fallado: se vuelve a cargar la cola.
+    final reopen = _restoredPending || currentFailed;
+    final isRetry = _failedIds.remove(_idOf(_songs[index]));
+    if (reopen || isRetry) return _openAt(index, isRetry: isRetry);
     _currentSongIndex = index;
     _pendingIndex = index;
+    _loadMargin = loadTimeout;
     notifyListeners();
     await _guard(() async {
       await engine.seekToIndex(index);
