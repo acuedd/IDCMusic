@@ -108,6 +108,9 @@ String _gigabytes(int mb) {
   return halves.isEven ? '${halves ~/ 2} GB' : '${halves ~/ 2},5 GB';
 }
 
+/// Cuándo se pide por adelantado algo de la siguiente pista.
+enum PrefetchPolicy { always, wifiOnly, never }
+
 /// Lo que la app se permite gastar en cada nivel. El alto reproduce los
 /// valores de siempre.
 @immutable
@@ -131,6 +134,13 @@ class PerformanceProfile {
   final int shuffleMax;
   final bool animations;
 
+  /// Segundos de audio que el motor guarda por delante.
+  final int audioBufferSeconds;
+
+  /// Decodificar la portada de la siguiente pista antes de que suene.
+  final bool precacheNextCover;
+  final PrefetchPolicy nextLyricsPolicy;
+
   const PerformanceProfile._({
     required this.imageCacheBytes,
     required this.imageCacheEntries,
@@ -141,6 +151,9 @@ class PerformanceProfile {
     required this.rehearsalTolerance,
     required this.shuffleMax,
     required this.animations,
+    required this.audioBufferSeconds,
+    required this.precacheNextCover,
+    required this.nextLyricsPolicy,
   });
 
   static const _high = PerformanceProfile._(
@@ -153,6 +166,9 @@ class PerformanceProfile {
     rehearsalTolerance: Duration(milliseconds: 40),
     shuffleMax: 300,
     animations: true,
+    audioBufferSeconds: 50,
+    precacheNextCover: true,
+    nextLyricsPolicy: PrefetchPolicy.always,
   );
 
   static const _medium = PerformanceProfile._(
@@ -165,6 +181,9 @@ class PerformanceProfile {
     rehearsalTolerance: Duration(milliseconds: 40),
     shuffleMax: 300,
     animations: true,
+    audioBufferSeconds: 30,
+    precacheNextCover: true,
+    nextLyricsPolicy: PrefetchPolicy.always,
   );
 
   static const _low = PerformanceProfile._(
@@ -177,6 +196,9 @@ class PerformanceProfile {
     rehearsalTolerance: Duration(milliseconds: 80),
     shuffleMax: 150,
     animations: false,
+    audioBufferSeconds: 15,
+    precacheNextCover: false,
+    nextLyricsPolicy: PrefetchPolicy.wifiOnly,
   );
 
   static PerformanceProfile forTier(PerformanceTier tier) => switch (tier) {

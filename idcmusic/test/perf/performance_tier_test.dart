@@ -51,7 +51,7 @@ void main() {
     expect(s.thermal, 'fair');
   });
 
-  group('TC-004: PerformanceProfile.forTier', () {
+  group('TC-004, precarga-siguiente TC-001: PerformanceProfile.forTier', () {
     void check(PerformanceTier tier,
         {required int mb,
         required int entries,
@@ -61,7 +61,10 @@ void main() {
         required int tick,
         required int tolerance,
         required int shuffle,
-        required bool animations}) {
+        required bool animations,
+        required int buffer,
+        required bool nextCover,
+        required PrefetchPolicy nextLyrics}) {
       final p = PerformanceProfile.forTier(tier);
       expect(p.imageCacheBytes, mb << 20);
       expect(p.imageCacheEntries, entries);
@@ -72,22 +75,29 @@ void main() {
       expect(p.rehearsalTolerance, Duration(milliseconds: tolerance));
       expect(p.shuffleMax, shuffle);
       expect(p.animations, animations);
+      expect(p.audioBufferSeconds, buffer);
+      expect(p.precacheNextCover, nextCover);
+      expect(p.nextLyricsPolicy, nextLyrics);
     }
 
     test('alto', () => check(PerformanceTier.high,
         mb: 40, entries: 400, px: 1440, position: 250, crossfade: true,
-        tick: 500, tolerance: 40, shuffle: 300, animations: true));
+        tick: 500, tolerance: 40, shuffle: 300, animations: true,
+        buffer: 50, nextCover: true, nextLyrics: PrefetchPolicy.always));
     test('medio', () => check(PerformanceTier.medium,
         mb: 30, entries: 300, px: 1080, position: 250, crossfade: true,
-        tick: 500, tolerance: 40, shuffle: 300, animations: true));
+        tick: 500, tolerance: 40, shuffle: 300, animations: true,
+        buffer: 30, nextCover: true, nextLyrics: PrefetchPolicy.always));
     test('bajo', () => check(PerformanceTier.low,
         mb: 20, entries: 200, px: 720, position: 500, crossfade: false,
-        tick: 1000, tolerance: 80, shuffle: 150, animations: false));
+        tick: 1000, tolerance: 80, shuffle: 150, animations: false,
+        buffer: 15, nextCover: false, nextLyrics: PrefetchPolicy.wifiOnly));
 
     test('el alto coincide con los valores por defecto del motor, el mezclador y el aleatorio', () {
       final high = PerformanceProfile.forTier(PerformanceTier.high);
       final rehearsal = JustAudioRehearsalEngine();
       expect(high.positionPeriod, JustAudioEngine.defaultPositionPeriod);
+      expect(high.audioBufferSeconds, JustAudioEngine.defaultBufferSeconds);
       expect(high.shuffleMax, SongModel.maxShuffleQueue);
       expect(high.rehearsalTick, rehearsal.tick);
       expect(high.rehearsalTolerance, rehearsal.tolerance);

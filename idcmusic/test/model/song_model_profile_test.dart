@@ -52,4 +52,36 @@ void main() {
     expect(JustAudioEngine().positionPeriod, JustAudioEngine.defaultPositionPeriod);
     expect((SongModel(positionPeriod: slow).engine as JustAudioEngine).positionPeriod, slow);
   });
+
+  group('precarga-siguiente TC-003: el buffer de audio llega a la fábrica del motor', () {
+    test('con el valor del perfil, junto al periodo de la posición', () {
+      const slow = Duration(milliseconds: 500);
+      final received = <(Duration, int)>[];
+      final model = SongModel(
+          audioBufferSeconds: 15,
+          positionPeriod: slow,
+          engineFactory: ({positionPeriod = Duration.zero, audioBufferSeconds = 0}) {
+            received.add((positionPeriod, audioBufferSeconds));
+            return engine;
+          });
+      addTearDown(model.dispose);
+      expect(received, [(slow, 15)]);
+      expect(model.engine, same(engine));
+    });
+
+    test('sin parámetro recibe los 50 s de siempre', () {
+      final received = <int>[];
+      final model = SongModel(engineFactory: ({positionPeriod = Duration.zero, audioBufferSeconds = 0}) {
+        received.add(audioBufferSeconds);
+        return engine;
+      });
+      addTearDown(model.dispose);
+      expect(received, [50]);
+    });
+
+    test('sin fábrica, el motor por defecto se crea con ese buffer', () {
+      expect((SongModel(audioBufferSeconds: 15).engine as JustAudioEngine).audioBufferSeconds, 15);
+      expect((SongModel().engine as JustAudioEngine).audioBufferSeconds, 50);
+    });
+  });
 }
