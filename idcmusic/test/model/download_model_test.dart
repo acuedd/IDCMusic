@@ -316,4 +316,41 @@ void main() {
       expect(await cache.read('99'), isNull);
     });
   });
+
+  group('con extensión (iOS)', () {
+    test('guarda la descarga como <id>.mp3 y localPathFor la devuelve con extensión', () async {
+      final dm = DownloadModel(withExtension: true);
+      final s = song(1, '/ok/64');
+      await dm.downloadFile(s);
+      expect(File('${dir.path}/1.mp3').lengthSync(), 64 * 1024);
+      expect(File('${dir.path}/1').existsSync(), isFalse);
+      expect(dm.localPathFor(s), endsWith('/1.mp3'));
+    });
+
+    test('respeta la extensión conocida de la URL y usa .mp3 si no la reconoce', () {
+      expect(DownloadModel.extensionOf(Song(songid: 1, url: 'https://x/a/b.M4A')), '.m4a');
+      expect(DownloadModel.extensionOf(Song(songid: 2, url: 'https://x/a/b.php?id=2')), '.mp3');
+      expect(DownloadModel.extensionOf(Song(songid: 3)), '.mp3');
+    });
+
+    test('load renombra las descargas antiguas sin extensión y las conserva', () async {
+      final legacy = Song(songid: 7, title: 'S7', url: 'https://x/7.mp3');
+      await StorageManager.writeList(kDownloadList, [legacy.toJson()]);
+      File('${dir.path}/7').writeAsBytesSync(List.filled(10, 1));
+      final dm = DownloadModel(withExtension: true);
+      await dm.load();
+      expect(dm.isDownload(legacy), isTrue);
+      expect(File('${dir.path}/7.mp3').lengthSync(), 10);
+      expect(File('${dir.path}/7').existsSync(), isFalse);
+      expect(dm.localPathFor(legacy), endsWith('/7.mp3'));
+    });
+
+    test('sin extensión (Android) el nombre sigue siendo el id', () async {
+      final dm = DownloadModel(withExtension: false);
+      final s = song(2, '/ok/64');
+      await dm.downloadFile(s);
+      expect(File('${dir.path}/2').existsSync(), isTrue);
+      expect(dm.localPathFor(s), endsWith('/2'));
+    });
+  });
 }
