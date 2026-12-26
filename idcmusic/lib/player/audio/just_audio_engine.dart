@@ -244,6 +244,13 @@ class JustAudioEngine implements AudioEngine {
   /// Comparte [source] entre varios oyentes y repite el último valor a los nuevos.
   static Stream<EngineSnapshot> share(Stream<EngineSnapshot> source) => source.shareValue();
 
+  /// Tras un fallo just_audio queda en `idle` con `playing` en true: ahí no
+  /// suena nada y play debe volver a abrir la pista.
+  static bool isSounding(PlayerState state) =>
+      state.playing &&
+      state.processingState != ProcessingState.completed &&
+      state.processingState != ProcessingState.idle;
+
   Stream<EngineSnapshot> _buildSnapshots() => Rx.combineLatest6<PlayerState, int?, Duration,
           Duration?, Duration, SequenceState?, EngineSnapshot>(
         _player.playerStateStream,
@@ -253,7 +260,7 @@ class JustAudioEngine implements AudioEngine {
         _player.bufferedPositionStream,
         _player.sequenceStateStream,
         (state, index, position, duration, buffered, seq) => EngineSnapshot(
-          isPlaying: state.playing && state.processingState != ProcessingState.completed,
+          isPlaying: isSounding(state),
           isBuffering: state.processingState == ProcessingState.loading ||
               state.processingState == ProcessingState.buffering,
           completed: state.processingState == ProcessingState.completed,

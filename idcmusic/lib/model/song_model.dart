@@ -5,11 +5,13 @@ import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/equalizer_model.dart';
+import 'package:church_of_christ/model/failed_tracks.dart';
 import 'package:church_of_christ/model/radio.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/provider/view_state_refresh_list_model.dart';
 import 'package:church_of_christ/service/base_repository.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
@@ -68,10 +70,14 @@ class SongModel with ChangeNotifier {
   /// Pausa antes de saltar automáticamente tras un fallo, para que se lea el aviso.
   static const Duration autoSkipDelay = Duration(milliseconds: 1500);
 
-  SongModel({AudioEngine? engine, Future<void>? ready})
+  /// [connectivity] avisa de los cambios de red; por defecto, los del
+  /// dispositivo, salvo con un motor inyectado (tests).
+  SongModel({AudioEngine? engine, Future<void>? ready, Stream<List<ConnectivityResult>>? connectivity})
       : engine = engine ?? JustAudioEngine(ready: ready, shouldPauseOnUnplug: _readPauseOnUnplug) {
     _subs.add(this.engine.snapshots.listen(_onSnapshot));
     _subs.add(this.engine.errors.listen(_onEngineFailed));
+    final network = connectivity ?? (engine == null ? Connectivity().onConnectivityChanged : null);
+    if (network != null) _subs.add(network.listen(_onConnectivity, onError: (Object _) {}));
     final saved = _prefs?.getDouble(kPlaybackSpeed);
     if (saved != null && saved >= minSpeed && saved <= maxSpeed) _speed = _roundSpeed(saved);
     final savedPitch = _prefs?.getInt(kPlaybackPitch);
@@ -417,7 +423,11 @@ class SongModel with ChangeNotifier {
   List<int> _shuffleIndices = const [];
   RepeatMode _repeat = RepeatMode.off;
   String? _error;
-  final Set<String> _failedIds = {};
+  final FailedTracks _failed = FailedTracks();
+
+  /// Pista en la que se detuvo la reproducción por un fallo. Sigue detenida
+  /// aunque su marca en [_failed] caduque: hay que volver a abrirla.
+  String? _stoppedId;
 
   bool get isPlaying => _isPlaying;
   bool get isBuffering => _isBuffering;
@@ -426,7 +436,7 @@ class SongModel with ChangeNotifier {
   Duration get buffered => _buffered;
   RepeatMode get repeat => _repeat;
   String? get lastError => _error;
-  Set<String> get failedIds => Set.unmodifiable(_failedIds);
+  Set<String> get failedIds => _failed.ids;
 
   /// Instantáneas crudas del motor, para widgets que se redibujan con la
   /// posición (barra de progreso) sin rehacer toda la pantalla.
@@ -496,11 +506,11 @@ class SongModel with ChangeNotifier {
   /// La pista actual falló y está detenida.
   bool get currentFailed {
     final cur = currentSongOrNull;
-    return cur != null && _failedIds.contains(_idOf(cur)) && !_isPlaying;
+    return cur != null && !_isPlaying && (_stoppedId == _idOf(cur) || _failed.isFailed(_idOf(cur)));
   }
 
   Iterable<int> get _playableIndices =>
-      Iterable<int>.generate(_songs.length).where((i) => !_failedIds.contains(_idOf(_songs[i])));
+      Iterable<int>.generate(_songs.length).where((i) => !_failed.isFailed(_idOf(_songs[i])));
 
   bool get _hasOtherPlayable => _playableIndices.any((i) => i != _currentSongIndex);
 
@@ -559,7 +569,8 @@ class SongModel with ChangeNotifier {
   /// marcadas como fallidas; si cambia, se olvidan.
   void setQueue(List<Song> songs, {LocalPathResolver? localPathOf}) {
     if (!_sameQueue(_songs, songs)) {
-      _failedIds.clear();
+      _failed.clear();
+      _stoppedId = null;
       // El motor aún tiene la cola anterior: su índice ya no describe esta.
       _pendingIndex = _currentSongIndex;
     }
@@ -618,7 +629,7 @@ class SongModel with ChangeNotifier {
     await stop();
     _songs = [];
     _currentSongIndex = 0;
-    _failedIds.clear();
+    _failed.clear();
     _restoredPending = false;
     _pendingSeek = null;
     _saveQueue();
@@ -632,7 +643,7 @@ class SongModel with ChangeNotifier {
     if (index < 0 || index >= _songs.length) return;
     final removingCurrent = index == _currentSongIndex;
     final removed = _songs.removeAt(index);
-    _failedIds.remove(_idOf(removed));
+    _failed.remove(_idOf(removed));
     _saveQueue();
     if (_songs.isEmpty) {
       _currentSongIndex = 0;
@@ -721,14 +732,14 @@ class SongModel with ChangeNotifier {
 
   int? _nextPlayable(int from) {
     for (var i = from + 1; i < _songs.length; i++) {
-      if (!_failedIds.contains(_idOf(_songs[i]))) return i;
+      if (!_failed.isFailed(_idOf(_songs[i]))) return i;
     }
     return null;
   }
 
   int? _previousPlayable(int from) {
     for (var i = from - 1; i >= 0; i--) {
-      if (!_failedIds.contains(_idOf(_songs[i]))) return i;
+      if (!_failed.isFailed(_idOf(_songs[i]))) return i;
     }
     return null;
   }
@@ -750,6 +761,12 @@ class SongModel with ChangeNotifier {
     _loadTimer?.cancel();
     _loadTimer = null;
     _loadTimerIndex = null;
+  }
+
+  /// Con red otra vez, lo que falló por no tenerla merece otro intento.
+  void _onConnectivity(List<ConnectivityResult> now) {
+    if (now.every((r) => r == ConnectivityResult.none)) return;
+    if (_failed.clearTransient()) notifyListeners();
   }
 
   void _armLoadTimer(int index) {
@@ -792,6 +809,7 @@ class SongModel with ChangeNotifier {
     _position = initial ?? Duration.zero;
     _duration = null;
     _buffered = Duration.zero;
+    _stoppedId = null;
     _error = null;
     notifyListeners();
     _cancelLoadTimer();
@@ -832,7 +850,7 @@ class SongModel with ChangeNotifier {
   Future<void> open({int? startIndex, Duration? position, bool autoplay = true}) async {
     if (_songs.isEmpty) return;
     final index = (startIndex ?? _pendingIndex ?? _currentSongIndex).clamp(0, _songs.length - 1);
-    final isRetry = _failedIds.remove(_idOf(_songs[index]));
+    final isRetry = _failed.remove(_idOf(_songs[index]));
     await _openAt(index, position: position, autoplay: autoplay, isRetry: isRetry);
   }
 
@@ -877,7 +895,15 @@ class SongModel with ChangeNotifier {
     _shuffleIndices = s.shuffleIndices;
     _repeat = s.repeat;
     // Si la pista avanza, el error anterior ya no aplica.
-    if (s.isPlaying && s.position > Duration.zero) _error = null;
+    var recovered = false;
+    if (s.isPlaying && s.position > Duration.zero) {
+      _error = null;
+      if (!s.isBuffering && _pendingIndex == null) {
+        _stoppedId = null;
+        final cur = currentSongOrNull;
+        recovered = cur != null && _failed.remove(_idOf(cur));
+      }
+    }
     _trackListened(_position);
     if (stopped && !s.completed) {
       _emitListened(_songListened);
@@ -900,7 +926,7 @@ class SongModel with ChangeNotifier {
         _songStarted.add(song);
       }
     }
-    if (changed || crossed3s) notifyListeners();
+    if (changed || crossed3s || recovered) notifyListeners();
     if (s.completed) {
       _flushListened();
       // La cola terminó de verdad (con repetir, el motor no completa).
@@ -922,7 +948,8 @@ class SongModel with ChangeNotifier {
       notifyListeners();
       return;
     }
-    _failedIds.add(_idOf(cur));
+    _failed.add(_idOf(cur));
+    _stoppedId = _idOf(cur);
     if (_localPathOf?.call(cur) != null) onLocalSourceFailed?.call();
     final next = _practiceLock ? null : _nextPlayable(_currentSongIndex);
     final title = (cur.title ?? '').isEmpty ? 'esta pista' : cur.title!;
@@ -1092,7 +1119,7 @@ class SongModel with ChangeNotifier {
     if (_restoredPending && index != _currentSongIndex) _pendingSeek = null;
     // La pista detenida o la pedida habían fallado: se vuelve a cargar la cola.
     final reopen = _restoredPending || currentFailed;
-    final isRetry = _failedIds.remove(_idOf(_songs[index]));
+    final isRetry = _failed.remove(_idOf(_songs[index]));
     if (reopen || isRetry) return _openAt(index, isRetry: isRetry);
     _currentSongIndex = index;
     _pendingIndex = index;
@@ -1129,7 +1156,7 @@ class SongModel with ChangeNotifier {
       final restart = _position > const Duration(seconds: 3);
       final p = restart ? _currentSongIndex : (_previousPlayable(_currentSongIndex) ?? _currentSongIndex);
       _pendingSeek = null;
-      _failedIds.remove(_idOf(_songs[p]));
+      _failed.remove(_idOf(_songs[p]));
       return _openAt(p);
     }
     if (currentFailed) {
