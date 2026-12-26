@@ -1,12 +1,14 @@
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Una reproducción concreta: cuándo empezó y cuántos segundos sonó de
-/// verdad. [seconds] es null si no se sabe (historial anterior a esta versión
-/// o la app se cerró antes de terminar la pista); las estadísticas lo estiman.
+/// verdad. [seconds] es null solo en el historial guardado por versiones
+/// anteriores: no suma minutos, pero sigue contando como reproducción.
 class PlayRecord {
   final DateTime at;
   final int? seconds;
@@ -14,6 +16,17 @@ class PlayRecord {
   const PlayRecord(this.at, [this.seconds]);
 
   PlayRecord withSeconds(int s) => PlayRecord(at, s);
+
+  static const int minSeconds = 30;
+
+  /// Una canción saltada no cuenta: hacen falta [minSeconds], o la mitad si
+  /// [song] dura menos de un minuto.
+  bool countsFor(Song song) {
+    final s = seconds;
+    if (s == null) return true;
+    final length = Catalog.parseDuration(song.lrc)?.inSeconds;
+    return s >= (length == null || length <= 0 ? minSeconds : min(minSeconds, (length + 1) ~/ 2));
+  }
 
   Map<String, dynamic> toJson() => {'at': at.toIso8601String(), if (seconds != null) 's': seconds};
 
@@ -61,7 +74,7 @@ class HistoryEntry {
     final rawPlays = json['plays'];
     final plays = rawPlays is List ? rawPlays.map(PlayRecord.fromJson).whereType<PlayRecord>().toList() : null;
     return HistoryEntry(
-        song: song, at: at, count: count < 1 ? 1 : count, plays: plays == null || plays.isEmpty ? null : plays);
+        song: song, at: at, count: count < 0 ? 0 : count, plays: plays == null || plays.isEmpty ? null : plays);
   }
 }
 
@@ -71,6 +84,10 @@ class HistoryEntry {
 /// con [record] cada vez que empieza una canción.
 class HistoryModel with ChangeNotifier {
   static const storageKey = 'kPlayHistory';
+
+  /// Avance de la reproducción en curso: un dato diminuto para no reescribir
+  /// todo el historial mientras suena.
+  static const pendingKey = 'kPlayPending';
 
   /// Máximo de canciones guardadas; se descartan las escuchadas hace más tiempo.
   static const maxEntries = 300;
@@ -97,6 +114,7 @@ class HistoryModel with ChangeNotifier {
   /// Canciones por número de reproducciones; a igualdad, la más reciente.
   List<Song> get mostPlayed {
     final sorted = List.of(_entries)
+      ..removeWhere((e) => e.count == 0)
       ..sort((a, b) {
         final byCount = b.count.compareTo(a.count);
         return byCount != 0 ? byCount : b.at.compareTo(a.at);
@@ -121,7 +139,8 @@ class HistoryModel with ChangeNotifier {
 
   Future<void> _load() async {
     try {
-      final raw = (await SharedPreferences.getInstance()).getString(storageKey);
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(storageKey);
       if (raw == null) return;
       final decoded = jsonDecode(raw);
       if (decoded is! List) return;
@@ -132,13 +151,46 @@ class HistoryModel with ChangeNotifier {
           .toList()
         ..sort((a, b) => b.at.compareTo(a.at));
       _entries = list.take(maxEntries).toList();
+      await _recoverPending(prefs);
       notifyListeners();
     } catch (e) {
       debugPrint('HistoryModel: historial ilegible, se ignora ($e)');
     }
   }
 
-  /// Anota que [song] empezó a sonar: pasa al frente y suma una reproducción.
+  /// Recupera lo escuchado si la app se cerró con una canción a medias.
+  Future<void> _recoverPending(SharedPreferences prefs) async {
+    final raw = prefs.getString(pendingKey);
+    if (raw == null) return;
+    try {
+      final m = jsonDecode(raw) as Map;
+      final i = _entries.indexWhere((e) => _idOf(e.song) == m['id']);
+      if (i >= 0) {
+        final e = _entries[i];
+        final j = e.plays.indexWhere((p) => p.at.toIso8601String() == m['at']);
+        final seconds = m['s'] as int;
+        if (j >= 0 && seconds > (e.plays[j].seconds ?? 0)) _entries = List.of(_entries)..[i] = _withSeconds(e, j, seconds);
+      }
+      await _save();
+    } catch (e) {
+      debugPrint('HistoryModel: avance ilegible, se ignora ($e)');
+    }
+    await prefs.remove(pendingKey);
+  }
+
+  /// [e] con la reproducción [j] en [seconds]; suma al total si con eso pasa a
+  /// contar.
+  static HistoryEntry _withSeconds(HistoryEntry e, int j, int seconds) {
+    final plays = List.of(e.plays);
+    final before = plays[j];
+    final after = before.withSeconds(seconds);
+    plays[j] = after;
+    final crossed = !before.countsFor(e.song) && after.countsFor(e.song);
+    return HistoryEntry(song: e.song, at: e.at, count: crossed ? e.count + 1 : e.count, plays: plays);
+  }
+
+  /// Anota que [song] empezó a sonar: pasa al frente. La reproducción cuenta
+  /// cuando [addListened] le sume tiempo suficiente.
   Future<void> record(Song song) async {
     if (song.songid == null) return;
     await load();
@@ -155,10 +207,10 @@ class HistoryModel with ChangeNotifier {
       }
     }
     final now = _now();
-    plays.add(PlayRecord(now));
+    plays.add(PlayRecord(now, 0));
     if (plays.length > HistoryEntry.maxPlays) plays = plays.sublist(plays.length - HistoryEntry.maxPlays);
     _entries = [
-      HistoryEntry(song: song, at: now, count: count + 1, plays: plays),
+      HistoryEntry(song: song, at: now, count: count, plays: plays),
       ...rest.take(maxEntries - 1),
     ];
     notifyListeners();
@@ -166,27 +218,37 @@ class HistoryModel with ChangeNotifier {
   }
 
   /// Suma [listened] a la última reproducción de [song] (lo que de verdad
-  /// sonó, sin contar pausas ni saltos con la barra).
-  Future<void> addListened(Song song, Duration listened) async {
+  /// sonó, sin contar pausas ni saltos con la barra). Con [checkpoint] solo se
+  /// guarda el avance en [pendingKey].
+  Future<void> addListened(Song song, Duration listened, {bool checkpoint = false}) async {
     if (song.songid == null || listened.inSeconds <= 0) return;
     await load();
     final id = _idOf(song);
     final i = _entries.indexWhere((e) => _idOf(e.song) == id);
     if (i < 0) return;
     final e = _entries[i];
-    final plays = List.of(e.plays);
-    final last = plays.removeLast();
-    plays.add(last.withSeconds((last.seconds ?? 0) + listened.inSeconds));
-    _entries = List.of(_entries)..[i] = HistoryEntry(song: e.song, at: e.at, count: e.count, plays: plays);
-    notifyListeners();
-    await _save();
+    final last = e.plays.last;
+    final next = _withSeconds(e, e.plays.length - 1, (last.seconds ?? 0) + listened.inSeconds);
+    _entries = List.of(_entries)..[i] = next;
+    // En el avance solo se redibuja si la canción pasa a contar.
+    if (!checkpoint || next.count != e.count) notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    if (!checkpoint) {
+      await _save();
+      await prefs.remove(pendingKey);
+      return;
+    }
+    await prefs.setString(
+        pendingKey, jsonEncode({'id': id, 'at': last.at.toIso8601String(), 's': next.plays.last.seconds}));
   }
 
   Future<void> clear() async {
     await load();
     _entries = const [];
     notifyListeners();
-    await (await SharedPreferences.getInstance()).remove(storageKey);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(storageKey);
+    await prefs.remove(pendingKey);
   }
 
   Future<void> _save() async {

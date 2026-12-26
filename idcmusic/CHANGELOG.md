@@ -1,6 +1,14 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [4.5.1] - 25 de diciembre de 2026
+Estadísticas que cuentan solo lo que de verdad escuchaste.
+
+### Corregido
+* Los minutos de «Estadísticas» ya no se inflan: suman solo el tiempo que sonó, sin pausas ni saltos. Las escuchas antiguas sin medir ya no suman minutos.
+* Una canción cuenta como reproducción a partir de 30 segundos (o la mitad si es muy corta); las que saltas no entran en «más escuchadas» ni en la racha.
+* Lo escuchado se guarda al pausar y mientras suena, así no se pierde si se cierra la app.
+
 ## [4.5.0] - 25 de diciembre de 2026
 Una reflexión cada día y lema nuevo.
 

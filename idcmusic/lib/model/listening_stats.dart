@@ -42,20 +42,14 @@ class Streak {
 
 /// Estadísticas de escucha: funciones puras sobre las entradas del historial.
 ///
-/// Duración: desde esta versión cada reproducción guarda los segundos que
-/// sonaron. Para las anteriores (o si la app se cerró a media pista) se estima
-/// con la duración conocida de la canción (`lrc`, "m:ss") o, si no hay, con
-/// [defaultSongLength].
+/// Solo suman los segundos que sonaron de verdad y solo cuentan como
+/// reproducción las que llegan al mínimo ([PlayRecord.countsFor]).
 class ListeningStats {
   ListeningStats._();
 
-  static const defaultSongLength = Duration(minutes: 3);
-
-  static int _playsIn(HistoryEntry e, DateTime? since) =>
-      since == null ? e.count : e.plays.where((p) => !p.at.isBefore(since)).length;
-
-  static int secondsOf(PlayRecord p, Song song) =>
-      p.seconds ?? (Catalog.parseDuration(song.lrc) ?? defaultSongLength).inSeconds;
+  static int _playsIn(HistoryEntry e, DateTime? since) => since == null
+      ? e.count
+      : e.plays.where((p) => !p.at.isBefore(since) && p.countsFor(e.song)).length;
 
   static List<Ranked<Song>> topSongs(List<HistoryEntry> entries, StatsRange range, DateTime now,
       {int limit = 10}) {
@@ -102,7 +96,7 @@ class ListeningStats {
       for (final p in e.plays) {
         final ws = weekStart(p.at);
         final i = starts.indexOf(ws);
-        if (i >= 0) seconds[i] += secondsOf(p, e.song);
+        if (i >= 0) seconds[i] += p.seconds ?? 0;
       }
     }
     return [for (var i = 0; i < weeks; i++) WeekMinutes(starts[i], seconds[i] ~/ 60)];
@@ -111,7 +105,7 @@ class ListeningStats {
   /// Días seguidos con al menos una reproducción. La racha actual sigue viva
   /// si hoy aún no se escuchó nada pero ayer sí.
   static Streak streak(List<HistoryEntry> entries, DateTime now) {
-    final days = <DateTime>{for (final e in entries) for (final p in e.plays) _day(p.at)};
+    final days = <DateTime>{for (final e in entries) for (final p in e.plays) if (p.countsFor(e.song)) _day(p.at)};
     if (days.isEmpty) return const Streak(0, 0);
     final sorted = days.toList()..sort();
     var best = 1, run = 1;

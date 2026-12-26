@@ -3,6 +3,8 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../history_listen.dart';
+
 import 'song_model_test.dart' show FakeEngine, tick;
 
 void main() {
@@ -25,7 +27,7 @@ void main() {
     // El mismo cableado que main.dart.
     model.songStarted.listen((s) {
       started.add(s.songid);
-      history.record(s);
+      history.listen(s);
     });
   });
 

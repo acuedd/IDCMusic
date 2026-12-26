@@ -50,15 +50,15 @@ void main() {
       expect(w.first.start, DateTime(2026, 11, 2));
     });
 
-    test('usa los segundos guardados y estima los que faltan', () {
+    test('solo suma los segundos que sonaron', () {
       final a = entry(song(1, lrc: '4:00'), [
         PlayRecord(daysAgo(0), 120), // 2 min reales
-        PlayRecord(daysAgo(1)), // estimado: 4 min (lrc)
-        PlayRecord(daysAgo(7)), // semana anterior
+        PlayRecord(daysAgo(1)), // antigua sin medir: 0 min
+        PlayRecord(daysAgo(7), 240), // semana anterior
       ]);
-      final b = entry(song(2), [PlayRecord(daysAgo(2))]); // sin duración: 3 min
+      final b = entry(song(2), [PlayRecord(daysAgo(2))]); // antigua sin medir
       final w = ListeningStats.weeklyMinutes([a, b], now);
-      expect(w.last.minutes, 2 + 4 + 3);
+      expect(w.last.minutes, 2);
       expect(w[6].minutes, 4);
     });
   });
@@ -114,10 +114,64 @@ void main() {
     t = DateTime(2026, 12, 23, 9);
     await h.record(s);
     final e = h.entries.single;
-    expect(e.count, 2);
-    expect(e.plays.map((p) => p.seconds), [90, null]);
+    expect(e.count, 1);
+    expect(e.plays.map((p) => p.seconds), [90, 0]);
     final reloaded = HistoryModel();
     await reloaded.load();
     expect(reloaded.entries.single.plays.first.seconds, 90);
+  });
+
+  test('una reproducción saltada no cuenta en racha, top ni distintas', () {
+    final e = entry(song(1, lrc: '4:00'), [PlayRecord(daysAgo(0), 29)], count: 0);
+    expect(ListeningStats.streak([e], now).current, 0);
+    expect(ListeningStats.topSongs([e], StatsRange.week, now), isEmpty);
+    expect(ListeningStats.distinctSongs([e], StatsRange.all, now), 0);
+  });
+
+  test('cuenta desde 30 s, o desde la mitad si la canción es corta', () {
+    expect(PlayRecord(now, 30).countsFor(song(1)), isTrue);
+    expect(PlayRecord(now, 29).countsFor(song(1)), isFalse);
+    expect(PlayRecord(now, 20).countsFor(song(1, lrc: '0:40')), isTrue);
+    expect(PlayRecord(now, 19).countsFor(song(1, lrc: '0:40')), isFalse);
+    expect(PlayRecord(now).countsFor(song(1)), isTrue);
+  });
+
+  group('HistoryModel', () {
+    setUp(() {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test('suma una sola vez al pasar el mínimo', () async {
+      final h = HistoryModel();
+      await h.record(song(1));
+      expect(h.countOf(song(1)), 0);
+      expect(h.mostPlayed, isEmpty);
+      expect(h.recent, hasLength(1));
+      await h.addListened(song(1), const Duration(seconds: 30), checkpoint: true);
+      await h.addListened(song(1), const Duration(seconds: 30));
+      expect(h.countOf(song(1)), 1);
+    });
+
+    test('recupera el avance si la app se cerró sonando', () async {
+      final h = HistoryModel();
+      await h.record(song(1));
+      await h.addListened(song(1), const Duration(seconds: 30), checkpoint: true);
+      await h.addListened(song(1), const Duration(seconds: 30), checkpoint: true);
+      for (var i = 0; i < 2; i++) {
+        final back = HistoryModel();
+        await back.load();
+        expect(back.entries.single.plays.single.seconds, 60);
+        expect(back.countOf(song(1)), 1);
+      }
+    });
+
+    test('borrar el historial borra también el avance', () async {
+      final h = HistoryModel();
+      await h.record(song(1));
+      await h.addListened(song(1), const Duration(seconds: 30), checkpoint: true);
+      await h.clear();
+      expect((await SharedPreferences.getInstance()).getString(HistoryModel.pendingKey), isNull);
+    });
   });
 }

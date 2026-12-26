@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../history_listen.dart';
+
 import '../model/song_model_test.dart' show FakeEngine;
 import '../model/support_model_test.dart' show FakeCoffeeStore;
 
@@ -58,8 +60,8 @@ void main() {
 
   testWidgets('Recientes abre "Escuchado recientemente" con lo último escuchado', (tester) async {
     await tester.runAsync(() async {
-      await history.record(songs[0]);
-      await history.record(songs[1]);
+      await history.listen(songs[0]);
+      await history.listen(songs[1]);
     });
     await tester.pumpWidget(home());
     expect(find.text('Recientes'), findsOneWidget);
@@ -78,7 +80,7 @@ void main() {
   testWidgets('Tus más escuchadas aparece con 3 canciones repetidas y Ver todo abre la lista', (tester) async {
     await tester.runAsync(() async {
       for (final i in [0, 0, 1, 1, 2, 2, 2, 3]) {
-        await history.record(songs[i]);
+        await history.listen(songs[i]);
       }
     });
     await tester.pumpWidget(home());
@@ -101,7 +103,7 @@ void main() {
     final tile = find.widgetWithText(ListTile, 'Borrar historial de escucha');
     expect(tester.widget<ListTile>(tile).enabled, isFalse, reason: 'sin historial está deshabilitado');
 
-    await tester.runAsync(() => history.record(songs[0]));
+    await tester.runAsync(() => history.listen(songs[0]));
     await tester.pump();
     expect(tester.widget<ListTile>(tile).enabled, isTrue);
 
