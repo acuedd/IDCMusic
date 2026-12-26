@@ -17,16 +17,21 @@ import 'package:church_of_christ/provider/provider_widget.dart';
 import 'package:church_of_christ/provider/view_state.dart';
 import 'package:church_of_christ/ui/page/library/library_page.dart';
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_home_page.dart';
+import 'package:church_of_christ/ui/page/search_page.dart';
 import 'package:church_of_christ/ui/page/tab/favorite_page.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/repertoire_import.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
+import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/tab_switcher.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:provider/provider.dart';
+
+/// Icono, icono activo y etiqueta de una pestaña.
+typedef _Destination = ({IconData icon, IconData active, String label});
 
 class Tabnavigator extends StatefulWidget {
   const Tabnavigator({super.key});
@@ -252,12 +257,25 @@ class _TabNavigatorState extends State<Tabnavigator> {
         const SettingsPage(),
       ];
 
+  static List<_Destination> _destinations(AppMode mode) => [
+        mode == AppMode.rehearsal
+            ? (icon: Icons.mic_none, active: Icons.mic, label: 'Ensayo')
+            : (icon: Icons.home_outlined, active: Icons.home, label: 'Inicio'),
+        (icon: Icons.library_music_outlined, active: Icons.library_music, label: 'Biblioteca'),
+        (icon: Icons.favorite, active: Icons.favorite, label: 'Favoritas'),
+        (icon: Icons.queue_music, active: Icons.queue_music, label: 'Listas'),
+        (icon: Icons.settings, active: Icons.settings, label: 'General'),
+      ];
+
   @override
   Widget build(BuildContext context) {
     Tabnavigator.debugOnBuild?.call();
     final mode = AppModeModel.watchMode(context);
     final pages = _pagesFor(mode);
-    final rehearsal = mode == AppMode.rehearsal;
+    final destinations = _destinations(mode);
+    final wc = windowClassFor(context);
+    final compact = wc == WindowClass.compact;
+    final playerHere = !compact && context.select<SongModel, bool>((m) => m.hasSongs);
 
     // «Atrás» en una pestaña distinta de Inicio vuelve a Inicio; desde
     // Inicio sale de la app sin preguntar (la navegación por gestos de
@@ -268,15 +286,51 @@ class _TabNavigatorState extends State<Tabnavigator> {
         if (!didPop) _pageController.jumpToPage(0);
       },
       child: Scaffold(
-        body: ProviderWidget2<FavoriteListModel, DownloadListModel>(
-            onModelReady: (favoriteListModel, downloadListModel) async {
-              await favoriteListModel.initData();
-              await downloadListModel.initData();
-            },
-            model1: _favList,
-            model2: _dlList,
-            builder: (context, model1, model2, child) {
-              return TabSwitcher(
+        // El PageView ocupa el mismo lugar del árbol en los tres anchos: al
+        // girar o entrar en Split View conserva la pestaña y su estado.
+        body: Row(
+          children: [
+            if (!compact) ...[
+              _rail(context, wc, destinations),
+              VerticalDivider(width: 1, thickness: 1, color: _dividerColor(context)),
+            ],
+            Expanded(
+              key: const ValueKey('tabs'),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ShellScope(
+                      hostsMiniPlayer: !compact,
+                      child: _tabs(pages, besideRail: !compact, abovePlayer: playerHere),
+                    ),
+                  ),
+                  if (playerHere) BottomAppBar(child: PlayerWidget(context.read<SongModel>())),
+                ],
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: compact ? _bottomBar(context, destinations) : null,
+      ),
+    );
+  }
+
+  /// Las pestañas. El riel y el mini reproductor del shell ya respetan los
+  /// márgenes del sistema a su lado, así que las páginas no los repiten.
+  Widget _tabs(List<Widget> pages, {required bool besideRail, required bool abovePlayer}) =>
+      ProviderWidget2<FavoriteListModel, DownloadListModel>(
+          onModelReady: (favoriteListModel, downloadListModel) async {
+            await favoriteListModel.initData();
+            await downloadListModel.initData();
+          },
+          model1: _favList,
+          model2: _dlList,
+          builder: (context, model1, model2, child) {
+            return MediaQuery.removePadding(
+              context: context,
+              removeLeft: besideRail,
+              removeBottom: abovePlayer,
+              child: TabSwitcher(
                 onGoTo: _pageController.jumpToPage,
                 child: PageView.builder(
                   // Las pestañas siguen vivas al salir de ellas: sin esto, sus
@@ -291,68 +345,120 @@ class _TabNavigatorState extends State<Tabnavigator> {
                     });
                   },
                 ),
-              );
-            }),
-        bottomNavigationBar: Container(
-          padding: const EdgeInsets.only(top: 6.0, bottom: 2.0),
-          decoration: BoxDecoration(
-            color: AppPalette.isDark(context)
-                ? AppPalette.nav
-                : AppPalette.surfaceLight,
-            border: Border(
-                top: BorderSide(
-                    color: AppPalette.isDark(context)
-                        ? AppPalette.divider
-                        : AppPalette.dividerLight)),
-          ),
-          child: BottomNavigationBar(
-            type: BottomNavigationBarType.fixed,
-            currentIndex: _selectedIndex,
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            selectedItemColor: AppPalette.isDark(context)
-                ? AppPalette.text
-                : Theme.of(context).colorScheme.secondary,
-            unselectedItemColor: AppPalette.isDark(context)
-                ? AppPalette.muted
-                : AppPalette.mutedOf(context),
-            selectedFontSize: 12,
-            unselectedFontSize: 12,
-            onTap: (int index) {
-              _pageController.jumpToPage(index);
-            },
-            items: <BottomNavigationBarItem>[
-              BottomNavigationBarItem(
-                icon: Icon(rehearsal ? Icons.mic_none : Icons.home_outlined, size: 25.0),
-                activeIcon: _Pill(rehearsal ? Icons.mic : Icons.home),
-                label: rehearsal ? "Ensayo" : "Inicio",
               ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.library_music_outlined, size: 25.0),
-                activeIcon: _Pill(Icons.library_music),
-                label: "Biblioteca",
+            );
+          });
+
+  static Color _navColor(BuildContext context) =>
+      AppPalette.isDark(context) ? AppPalette.nav : AppPalette.surfaceLight;
+
+  static Color _dividerColor(BuildContext context) =>
+      AppPalette.isDark(context) ? AppPalette.divider : AppPalette.dividerLight;
+
+  static Color _selectedColor(BuildContext context) =>
+      AppPalette.isDark(context) ? AppPalette.text : Theme.of(context).colorScheme.secondary;
+
+  /// Teléfono: barra inferior.
+  Widget _bottomBar(BuildContext context, List<_Destination> destinations) => Container(
+        padding: const EdgeInsets.only(top: 6.0, bottom: 2.0),
+        decoration: BoxDecoration(
+          color: _navColor(context),
+          border: Border(top: BorderSide(color: _dividerColor(context))),
+        ),
+        child: BottomNavigationBar(
+          type: BottomNavigationBarType.fixed,
+          currentIndex: _selectedIndex,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          selectedItemColor: _selectedColor(context),
+          unselectedItemColor: AppPalette.mutedOf(context),
+          selectedFontSize: 12,
+          unselectedFontSize: 12,
+          onTap: _pageController.jumpToPage,
+          items: [
+            for (final d in destinations)
+              BottomNavigationBarItem(icon: Icon(d.icon, size: 25.0), activeIcon: _Pill(d.active), label: d.label),
+          ],
+        ),
+      );
+
+  /// Tableta: riel de iconos ([WindowClass.medium]) o barra lateral con
+  /// textos ([WindowClass.expanded]).
+  Widget _rail(BuildContext context, WindowClass wc, List<_Destination> destinations) {
+    final extended = wc == WindowClass.expanded;
+    final muted = AppPalette.mutedOf(context);
+    // Parte del tema: el riel no hereda la fuente de la app por sí solo.
+    final label = Theme.of(context)
+        .textTheme
+        .bodyMedium!
+        .copyWith(fontSize: extended ? 15 : 12, fontWeight: FontWeight.w600);
+    return NavigationRail(
+      selectedIndex: _selectedIndex,
+      onDestinationSelected: _pageController.jumpToPage,
+      extended: extended,
+      minWidth: extended ? 72 : 88,
+      minExtendedWidth: _sidebarWidth,
+      labelType: extended ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+      // En ventanas bajas o con letra grande, los destinos se desplazan.
+      scrollable: true,
+      backgroundColor: _navColor(context),
+      // El destino activo lleva la misma píldora que la barra inferior.
+      useIndicator: false,
+      unselectedIconTheme: IconThemeData(color: muted, opacity: 1, size: 25),
+      selectedLabelTextStyle: label.copyWith(color: _selectedColor(context)),
+      unselectedLabelTextStyle: label.copyWith(color: muted),
+      leading: extended ? _sidebarHeader(context) : _railSearch(context),
+      destinations: [
+        for (final d in destinations)
+          NavigationRailDestination(icon: Icon(d.icon), selectedIcon: _Pill(d.active), label: Text(d.label)),
+      ],
+    );
+  }
+
+  static const double _sidebarWidth = 240;
+
+  void _openSearch() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage()));
+
+  Widget _railSearch(BuildContext context) => IconButton(
+        tooltip: 'Buscar',
+        icon: const Icon(Icons.search),
+        iconSize: 26,
+        color: AppPalette.mutedOf(context),
+        onPressed: _openSearch,
+      );
+
+  Widget _sidebarHeader(BuildContext context) => SizedBox(
+        width: _sidebarWidth,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text('Acaplayer', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
               ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.favorite, size: 25.0),
-                activeIcon: _Pill(Icons.favorite),
-                label: "Favoritas",
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.queue_music, size: 25.0),
-                activeIcon: _Pill(Icons.queue_music),
-                label: "Listas",
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.settings, size: 25.0),
-                activeIcon: _Pill(Icons.settings),
-                label: "General",
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: _openSearch,
+                style: TextButton.styleFrom(
+                  alignment: AlignmentDirectional.centerStart,
+                  minimumSize: const Size.fromHeight(46),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: const StadiumBorder(),
+                  foregroundColor: AppPalette.mutedOf(context),
+                  backgroundColor:
+                      Theme.of(context).colorScheme.secondary.withAlpha(AppPalette.isDark(context) ? 56 : 50),
+                  textStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14),
+                ),
+                icon: const Icon(Icons.search, size: 22),
+                label: const Text('Buscar'),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 /// Icono activo con "píldora" de acento, como en el mockup.

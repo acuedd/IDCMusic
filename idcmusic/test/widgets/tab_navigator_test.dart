@@ -17,7 +17,10 @@ import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_home_page.dart';
+import 'package:church_of_christ/ui/page/search_page.dart';
+import 'package:church_of_christ/ui/page/tab/favorite_page.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
+import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/tab_navigator.dart';
 import 'package:church_of_christ/ui/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
@@ -57,6 +60,17 @@ class _FakeDownloads extends DownloadModel {
   void tick() => notifyListeners();
 }
 
+/// Fija el tamaño de la ventana en puntos lógicos.
+void setWindow(WidgetTester tester, Size size) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.reset);
+}
+
+const _phone = Size(390, 844);
+const _portrait = Size(800, 1180);
+const _landscape = Size(1180, 820);
+
 void main() {
   late SongModel songModel;
   late FavoriteModel favorites;
@@ -80,6 +94,7 @@ void main() {
   });
 
   testWidgets('TC-006 el progreso de descarga no redibuja el shell de pestañas', (tester) async {
+    setWindow(tester, _phone);
     var builds = 0;
     Tabnavigator.debugOnBuild = () => builds++;
     await tester.pumpWidget(MultiProvider(
@@ -147,6 +162,7 @@ void main() {
       );
 
   testWidgets('TC-013: la primera pestaña es «Ensayo» en modo ensayo e «Inicio» en clásico', (tester) async {
+    setWindow(tester, _phone);
     final mode = AppModeModel(prefs: StorageManager.sharedPreferences);
     await mode.setMode(AppMode.rehearsal);
     await tester.pumpWidget(shell(mode));
@@ -171,6 +187,7 @@ void main() {
   });
 
   testWidgets('«Explorar el catálogo» en Favoritas salta a Inicio y su icono deja de animarse', (tester) async {
+    setWindow(tester, _phone);
     await tester.pumpWidget(shell(AppModeModel(prefs: StorageManager.sharedPreferences)));
     await tester.pump(const Duration(milliseconds: 100));
     BottomNavigationBar bar() => tester.widget(find.byType(BottomNavigationBar));
@@ -189,6 +206,117 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  group('navegación adaptable', () {
+    final rail = find.byType(NavigationRail);
+    final bottomBar = find.byType(BottomNavigationBar);
+    NavigationRail railOf(WidgetTester tester) => tester.widget(rail);
+    Finder inRail(Finder f) => find.descendant(of: rail, matching: f);
+
+    Future<void> pumpShell(WidgetTester tester, Size size, {AppMode mode = AppMode.classic}) async {
+      setWindow(tester, size);
+      final model = AppModeModel(prefs: StorageManager.sharedPreferences);
+      await model.setMode(mode);
+      await tester.pumpWidget(shell(model));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    /// Desmonta y deja vencer el temporizador de novedades de Inicio.
+    Future<void> unmount(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    testWidgets('TC-004: en teléfono hay barra inferior y no riel', (tester) async {
+      await pumpShell(tester, _phone);
+      expect(bottomBar, findsOneWidget);
+      expect(rail, findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('TC-005: a 800 pt hay riel de iconos con las 5 pestañas y «Buscar»', (tester) async {
+      await pumpShell(tester, _portrait);
+      expect(bottomBar, findsNothing);
+      expect(railOf(tester).extended, isFalse);
+      expect(railOf(tester).destinations, hasLength(5));
+      for (final t in ['Inicio', 'Biblioteca', 'Favoritas', 'Listas', 'General']) {
+        expect(inRail(find.text(t)), findsOneWidget);
+      }
+      await tester.tap(inRail(find.byTooltip('Buscar')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SearchPage), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('TC-006: a 1180 pt la barra lateral lleva textos y cambia de pestaña', (tester) async {
+      await pumpShell(tester, _landscape);
+      expect(bottomBar, findsNothing);
+      expect(railOf(tester).extended, isTrue);
+      expect(tester.getSize(rail).width, 240);
+      for (final t in ['Acaplayer', 'Buscar', 'Biblioteca']) {
+        expect(inRail(find.text(t)), findsOneWidget);
+        expect(DefaultTextStyle.of(tester.element(inRail(find.text(t)))).style.fontFamily, isNotNull,
+            reason: '«$t» conserva la fuente del tema');
+      }
+      await tester.tap(inRail(find.text('Listas')));
+      await tester.pump();
+      expect(find.byType(PlaylistsPage).hitTestable(), findsOneWidget);
+      expect(railOf(tester).selectedIndex, 3);
+
+      // «Atrás» vuelve a Inicio, igual que en teléfono.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(railOf(tester).selectedIndex, 0);
+
+      await tester.tap(inRail(find.text('Buscar')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SearchPage), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('TC-007: cambiar de clase de ventana conserva la pestaña y su estado', (tester) async {
+      await pumpShell(tester, _landscape);
+      await tester.tap(inRail(find.text('Favoritas')));
+      await tester.pump();
+      final page = tester.state(find.byType(FavoritePage));
+
+      for (final size in [_phone, _portrait, _landscape, _phone]) {
+        tester.view.physicalSize = size;
+        await tester.pump();
+        // En total menos de 1,5 s: ahí se abre encima la guía de novedades.
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(FavoritePage).hitTestable(), findsOneWidget, reason: '$size');
+        expect(tester.state(find.byType(FavoritePage)), same(page), reason: 'la página no se vuelve a crear');
+        if (size == _phone) {
+          expect(tester.widget<BottomNavigationBar>(bottomBar).currentIndex, 2);
+        } else {
+          expect(railOf(tester).selectedIndex, 2);
+        }
+      }
+      await unmount(tester);
+    });
+
+    testWidgets('TC-008: en modo ensayo el primer destino del riel es «Ensayo»', (tester) async {
+      await pumpShell(tester, _portrait, mode: AppMode.rehearsal);
+      final first = railOf(tester).destinations.first;
+      expect((first.label as Text).data, 'Ensayo');
+      expect(inRail(find.byIcon(Icons.mic)), findsOneWidget);
+      expect(inRail(find.text('Inicio')), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('el riel cabe en ventanas bajas y con letra grande', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final size in const [Size(700, 360), Size(1180, 360)]) {
+        await pumpShell(tester, size);
+        expect(tester.takeException(), isNull, reason: '$size');
+        await unmount(tester);
+      }
+    });
   });
 
   group('repertorio compartido', () {
