@@ -8,4 +8,4 @@
   sesión multimedia: no hay controles en pantalla de bloqueo, panel ni Now Bar.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/audio_service_*,@drawable/ic_stat_acaplayer" />
+    tools:keep="@drawable/audio_service_*,@drawable/ic_stat_acaplayer,@drawable/ic_auto_favorite,@drawable/ic_auto_favorite_on,@drawable/ic_auto_shuffle,@drawable/ic_auto_shuffle_on" />
