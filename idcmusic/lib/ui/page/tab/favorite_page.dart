@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:church_of_christ/utils/downloads_flag.dart';
 
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
@@ -123,7 +123,7 @@ class _FavoritePageState extends State<FavoritePage>
               label: 'Aleatorio',
             ),
                       ),
-                      if (!Platform.isIOS) ...[
+                      if (kDownloadsEnabled) ...[
                         const SizedBox(width: 12),
                         DownloadAllButton(
                             songs: () async => songs, outlined: true),

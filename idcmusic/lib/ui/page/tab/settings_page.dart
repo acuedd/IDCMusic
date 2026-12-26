@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/downloads_flag.dart';
 import 'dart:io';
 
 import 'package:church_of_christ/model/app_mode_model.dart';
@@ -75,7 +76,7 @@ class _SettingsPageState extends State<SettingsPage>
                   _rehearsal, RehearsalSettingsPage()),
               const _Entry('home', 'Inicio y widget', Icons.wb_twilight_outlined,
                   Color(0xFFE08A3C), _home, HomeSettingsPage()),
-              if (!Platform.isIOS)
+              if (kDownloadsEnabled)
                 const _Entry('storage', 'Descargas y archivos',
                   Icons.cloud_done_outlined, AppPalette.success, _storage,
                   StorageSettingsPage()),

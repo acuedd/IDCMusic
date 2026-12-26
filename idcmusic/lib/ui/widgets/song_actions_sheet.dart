@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:church_of_christ/utils/downloads_flag.dart';
 
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
@@ -148,7 +148,7 @@ class SongActionsSheet extends StatelessWidget {
               favorites.collect(song);
             }),
           ),
-        if (playable && !isLocal && !Platform.isIOS)
+        if (playable && !isLocal && kDownloadsEnabled)
           ListTile(
             leading: Icon(downloads.isDownload(song) ? Icons.cloud_done : Icons.cloud_download,
                 color: downloads.isDownload(song) ? AppPalette.successOf(context) : null),

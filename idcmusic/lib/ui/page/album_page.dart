@@ -1,6 +1,6 @@
 
 
-import 'dart:io';
+import 'package:church_of_christ/utils/downloads_flag.dart';
 
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/collections_model.dart';
@@ -50,7 +50,7 @@ class _AlbumsPageState extends State<AlbumsPage>{
             // Descargar el álbum completo, a la derecha de la barra.
             AppBarCarrousel(
               title: "",
-              trailing: Platform.isIOS ? null : DownloadAllButton(songs: _albumSongs),
+              trailing: kDownloadsEnabled ? DownloadAllButton(songs: _albumSongs) : null,
             ),
             Expanded( 
               child: ListView(  

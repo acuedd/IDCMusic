@@ -1,6 +1,6 @@
+import 'package:church_of_christ/utils/downloads_flag.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:async';
-import 'dart:io';
 
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
@@ -420,7 +420,7 @@ class _Overlay extends StatelessWidget {
                   onPressed: null,
                   icon: Icon(Icons.sd_storage_outlined, size: 25.0, color: AppPalette.mutedOf(context)),
                 )
-              else if (!Platform.isIOS)
+              else if (kDownloadsEnabled)
                 IconButton(
                   tooltip: downloadModel.isDownload(song) ? 'Descargada' : 'Descargar',
                   onPressed: () => downloadWithFeedback(context, downloadModel, song),

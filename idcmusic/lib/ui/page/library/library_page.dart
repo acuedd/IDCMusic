@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/downloads_flag.dart';
 import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
@@ -36,9 +37,10 @@ class LibraryPage extends StatefulWidget {
 
 class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStateMixin {
   late final TabController _tabs;
-  final bool _hasDownloads = !Platform.isIOS;
+  final bool _hasDownloads = kDownloadsEnabled;
+  final bool _hasLocals = !Platform.isIOS;
 
-  int get _tabCount => _hasDownloads ? 5 : 3;
+  int get _tabCount => 3 + (_hasDownloads ? 1 : 0) + (_hasLocals ? 1 : 0);
 
   @override
   void initState() {
@@ -135,7 +137,7 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
               _label('Artistas', catalog.artistsWithSongs.length),
               _label('Canciones', catalog.songs.length),
               if (_hasDownloads) _label('Descargadas', downloads.downloadSong.length),
-              if (_hasDownloads) _label('Locales', locals.songs.length),
+              if (_hasLocals) _label('Locales', locals.songs.length),
             ],
           ),
           Expanded(
@@ -144,7 +146,7 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
               guarded((c) => ArtistsTab(catalog: c)),
               guarded((c) => SongsTab(catalog: c)),
               if (_hasDownloads) _live(3, const DownloadsTab()),
-              if (_hasDownloads) _live(4, const LocalTab()),
+              if (_hasLocals) _live(_hasDownloads ? 4 : 3, const LocalTab()),
             ]),
           ),
         ]),

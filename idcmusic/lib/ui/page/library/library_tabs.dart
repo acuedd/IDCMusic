@@ -1,5 +1,5 @@
+import 'package:church_of_christ/utils/downloads_flag.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
-import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/collections_model.dart';
@@ -325,7 +325,7 @@ class _SongsTabState extends State<SongsTab> with AutomaticKeepAliveClientMixin 
               label: 'Aleatorio',
             ),
           ),
-          if (!Platform.isIOS) ...[
+          if (kDownloadsEnabled) ...[
             const SizedBox(width: 12),
             DownloadAllButton(songs: () async => songs, outlined: true),
           ],
