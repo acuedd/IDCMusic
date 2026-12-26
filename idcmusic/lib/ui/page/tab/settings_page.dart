@@ -5,8 +5,10 @@ import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
+import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/ui/page/feature_tour_page.dart';
 import 'package:church_of_christ/ui/page/settings/appearance_settings_page.dart';
 import 'package:church_of_christ/ui/page/settings/data_settings_page.dart';
@@ -143,16 +145,18 @@ class _Entry extends StatelessWidget {
 String _appearance(BuildContext context) {
   final (font, animations) = context
       .select<ThemeModel, (int, bool)>((m) => (m.fontIndex, m.animations));
+  final light = context.select<PerformanceModel?, bool>((m) => m?.tier == PerformanceTier.low);
   return [
     Theme.of(context).brightness == Brightness.dark ? 'Oscuro' : 'Claro',
     font == 0 ? 'Letra del sistema' : ThemeModel.fontName(font, context),
     if (!animations) 'Sin animaciones',
+    if (light) 'Modo ligero',
   ].join(' · ');
 }
 
 String _playback(BuildContext context) {
   final (fade, radio) = context.select<SongModel, (int, bool)>(
-      (m) => (m.crossfadeSeconds, m.radioEnabled));
+      (m) => (m.crossfadeAllowed ? m.crossfadeSeconds : 0, m.radioEnabled));
   return [
     fade == 0 ? 'Sin fundido' : 'Fundido $fade s',
     if (radio) 'Radio',

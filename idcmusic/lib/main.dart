@@ -1,4 +1,4 @@
-import 'package:church_of_christ/config/image_cache_config.dart';
+import 'package:church_of_christ/config/performance_setup.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/config/rehearsal_providers.dart';
 import 'package:church_of_christ/config/routes.dart';
@@ -13,6 +13,7 @@ import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_notes_model.dart';
+import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/repertoires_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
@@ -20,11 +21,12 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
+import 'package:church_of_christ/perf/frame_monitor.dart';
 import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/service/daily_notification_service.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry, kDebugMode;
 import 'package:church_of_christ/utils/text_scale.dart';
 import 'package:flutter/services.dart';
 import 'package:church_of_christ/player/audio/acaplayer_audio_handler.dart';
@@ -52,12 +54,12 @@ final WidgetCoverStore? _widgetCovers = Platform.isAndroid ? WidgetCoverStore() 
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  configureImageCache(PerformanceProfile.forTier(PerformanceTier.high));
   // La licencia de Nunito (SIL OFL) aparece en Información › Agradecimientos › Licencias de software.
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Nunito'], await rootBundle.loadString('assets/fonts/OFL-Nunito.txt'));
   });
   await StorageManager.init();
+  final performance = await setUpPerformance();
 
   // Sesión multimedia: notificación, controles de pantalla de bloqueo y
   // Android Auto. No se espera antes de runApp para no retrasar el arranque;
@@ -82,19 +84,52 @@ void main() async {
   // también en versiones anteriores para que la app se vea igual en todas:
   // las pantallas ya respetan los insets con SafeArea.
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  runApp(MyApp(audioReady: audioReady));
+  runApp(MyApp(audioReady: audioReady, performance: performance));
 }
 
 class MyApp extends StatefulWidget {
   final Future<void> audioReady;
+  final PerformanceModel performance;
 
-  const MyApp({super.key, required this.audioReady});
+  const MyApp({super.key, required this.audioReady, required this.performance});
 
   @override
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  /// Mide los tirones del primer minuto; solo si puede cambiar algo.
+  late final _frames = FrameMonitor(onJank: widget.performance.onJank);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _frames.stop();
+    super.dispose();
+  }
+
+  /// Android avisa también cada vez que la app pasa a segundo plano, en
+  /// cualquier teléfono: ahí Flutter ya suelta las imágenes y no hay que rebajar.
+  @override
+  void didHaveMemoryPressure() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    final visible = state == null || state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+    if (visible) widget.performance.onMemoryPressure();
+  }
+
+  void _watchFrames() {
+    final performance = widget.performance;
+    // En debug todo va a tirones y la rebaja se queda guardada.
+    if (kDebugMode || performance.mode != PerformanceMode.auto || performance.detected == PerformanceTier.low) return;
+    _frames.start();
+  }
+
   /// Letras con copia en disco: la usan el reproductor y las descargas.
   final _lyrics = LyricsRepository();
 
@@ -164,6 +199,7 @@ class _MyAppState extends State<MyApp> {
     final songModel = context.read<SongModel>();
     final downloads = context.read<DownloadModel>();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _watchFrames();
       await _clearLegacySession();
       await _requestNotificationPermission();
       songModel.songStarted.listen((_) => _warnIfControlsHidden());
@@ -211,6 +247,7 @@ class _MyAppState extends State<MyApp> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
+        ChangeNotifierProvider<PerformanceModel>.value(value: widget.performance),
         ChangeNotifierProvider<FavoriteModel>(create: (_) => FavoriteModel()),
         Provider<LyricsRepository>.value(value: _lyrics),
         ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel(lyrics: _lyrics)),
@@ -224,7 +261,12 @@ class _MyAppState extends State<MyApp> {
         ChangeNotifierProvider<SongModel>(create: (context) {
           final history = context.read<HistoryModel>();
           final home = context.read<HomeModel>();
-          final model = SongModel(ready: widget.audioReady);
+          final profile = widget.performance.profile;
+          final model = SongModel(
+              ready: widget.audioReady,
+              positionPeriod: profile.positionPeriod,
+              shuffleMax: profile.shuffleMax,
+              crossfadeAllowed: profile.crossfadeAllowed);
           // Una descarga borrada fuera de la app sale de la lista y del total.
           final downloads = context.read<DownloadModel>();
           model.onLocalSourceFailed = () => downloads.refreshSizes();
@@ -289,8 +331,10 @@ class _MyAppState extends State<MyApp> {
               builder: (context, child) => MediaQuery.withClampedTextScaling(
                 maxScaleFactor: kMaxTextScale,
                 // «Animaciones» apagado en Ajustes vale lo mismo que «Quitar
-                // animaciones» del sistema: todo widget que lo consulta se queda quieto.
-                child: _withoutAnimationsIf(!themeModel.animations,
+                // animaciones» del sistema: todo widget que lo consulta se queda
+                // quieto. En gama baja se apagan solas.
+                child: withoutAnimationsIf(
+                  !themeModel.animations || !context.select<PerformanceModel, bool>((m) => m.profile.animations),
                   child: AnnotatedRegion<SystemUiOverlayStyle>(
                     value: systemUiOverlayStyleFor(Theme.of(context).brightness),
                     child: AdaptiveOrientation(child: child ?? const SizedBox.shrink()),
@@ -305,16 +349,18 @@ class _MyAppState extends State<MyApp> {
   }
 }
 
-/// Marca `disableAnimations` en el MediaQuery cuando [off] es verdadero.
-Widget _withoutAnimationsIf(bool off, {required Widget child}) {
-  if (!off) return child;
-  return Builder(
-    builder: (context) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(disableAnimations: true),
-      child: child,
-    ),
-  );
-}
+/// Marca `disableAnimations` en el MediaQuery cuando [off] es verdadero; si no,
+/// deja lo que diga el sistema. El árbol es el mismo en ambos casos: el nivel
+/// puede cambiar con cualquier pantalla abierta y no debe reconstruirla entera.
+Widget withoutAnimationsIf(bool off, {required Widget child}) => Builder(
+      builder: (context) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(disableAnimations: off || media.disableAnimations),
+          child: child,
+        );
+      },
+    );
 
 Future<Uri?> _copyLogoForArtwork() async {
   try {
