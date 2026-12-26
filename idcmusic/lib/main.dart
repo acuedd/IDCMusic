@@ -52,7 +52,7 @@ final WidgetCoverStore? _widgetCovers = Platform.isAndroid ? WidgetCoverStore() 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   configureImageCache();
-  // La licencia de Nunito (SIL OFL) aparece en Ajustes › Acerca de › Licencias.
+  // La licencia de Nunito (SIL OFL) aparece en Información › Agradecimientos › Licencias de software.
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Nunito'], await rootBundle.loadString('assets/fonts/OFL-Nunito.txt'));
   });
