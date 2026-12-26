@@ -1,4 +1,5 @@
 import 'package:church_of_christ/model/catalog.dart';
+import 'package:church_of_christ/model/daily_message_model.dart' show dayKey;
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 
@@ -102,10 +103,32 @@ class ListeningStats {
     return [for (var i = 0; i < weeks; i++) WeekMinutes(starts[i], seconds[i] ~/ 60)];
   }
 
+  /// Días (a medianoche) con al menos una reproducción que cuenta.
+  static Set<DateTime> _listenedDays(List<HistoryEntry> entries) =>
+      {for (final e in entries) for (final p in e.plays) if (p.countsFor(e.song)) _day(p.at)};
+
+  /// Claves [dayKey] de los días con escucha entre los últimos [days], hoy
+  /// incluido, del más antiguo al más reciente.
+  static List<String> activeDays(List<HistoryEntry> entries, DateTime now, {int days = 60}) {
+    final listened = _listenedDays(entries);
+    return [
+      for (var i = days - 1; i >= 0; i--)
+        if (listened.contains(DateTime(now.year, now.month, now.day - i)))
+          dayKey(DateTime(now.year, now.month, now.day - i)),
+    ];
+  }
+
+  /// La semana de [now], de lunes a domingo: `true` si ese día hubo escucha.
+  static List<bool> weekDays(List<HistoryEntry> entries, DateTime now) {
+    final listened = _listenedDays(entries);
+    final monday = now.day - (now.weekday - DateTime.monday);
+    return [for (var i = 0; i < 7; i++) listened.contains(DateTime(now.year, now.month, monday + i))];
+  }
+
   /// Días seguidos con al menos una reproducción. La racha actual sigue viva
   /// si hoy aún no se escuchó nada pero ayer sí.
   static Streak streak(List<HistoryEntry> entries, DateTime now) {
-    final days = <DateTime>{for (final e in entries) for (final p in e.plays) if (p.countsFor(e.song)) _day(p.at)};
+    final days = _listenedDays(entries);
     if (days.isEmpty) return const Streak(0, 0);
     final sorted = days.toList()..sort();
     var best = 1, run = 1;
