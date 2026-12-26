@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/player/audio/audio_engine.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'song_model_test.dart' show FakeEngine, tick;
@@ -29,6 +33,47 @@ void main() {
     engine.errs.add('sin conexión con el servidor');
     await tick();
     expect(calls, isEmpty);
+    model.dispose();
+  });
+
+  group('qué fallos se olvidan al volver la red', () {
+    Future<Set<String>> failedAfterReconnect(EngineFailureKind kind) async {
+      final engine = FakeEngine();
+      final network = StreamController<List<ConnectivityResult>>.broadcast();
+      final model = SongModel(engine: engine, connectivity: network.stream)..setQueue([songs[0]]);
+      await model.open();
+      engine.failures.add(EngineFailure('x', kind: kind));
+      await tick();
+      expect(model.failedIds, {'0'});
+      network.add([ConnectivityResult.wifi]);
+      await tick();
+      final ids = model.failedIds;
+      model.dispose();
+      return ids;
+    }
+
+    test('un archivo que no existe sigue marcado', () async {
+      expect(await failedAfterReconnect(EngineFailureKind.notFound), {'0'});
+      expect(await failedAfterReconnect(EngineFailureKind.localMissing), {'0'});
+    });
+
+    test('un fallo pasajero se olvida', () async {
+      expect(await failedAfterReconnect(EngineFailureKind.timeout), isEmpty);
+      expect(await failedAfterReconnect(EngineFailureKind.other), isEmpty);
+    });
+  });
+
+  test('una espera agotada invita a reintentar; un 404 dice la causa', () async {
+    final (engine, model, _) = await setup((_) => null);
+    model.setQueue([songs[0]]);
+    await model.open();
+    engine.failures.add(const EngineFailure('tardó', kind: EngineFailureKind.timeout));
+    await tick();
+    expect(model.lastError, contains('Sin conexión o el servidor tarda: toca Reintentar'));
+    await model.retry();
+    engine.failures.add(const EngineFailure('el archivo no existe', kind: EngineFailureKind.notFound));
+    await tick();
+    expect(model.lastError, 'No se pudo reproducir "S0": el archivo no existe.');
     model.dispose();
   });
 }

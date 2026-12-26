@@ -31,10 +31,15 @@ class EngineSnapshot {
   });
 }
 
+/// Causa de un fallo del motor. [notFound] y [localMissing] no se arreglan
+/// solos; los demás pueden desaparecer al reintentar.
+enum EngineFailureKind { notFound, localMissing, network, timeout, other }
+
 /// Fallo del motor con un mensaje ya legible para el usuario.
 class EngineFailure implements Exception {
   final String message;
-  const EngineFailure(this.message);
+  final EngineFailureKind kind;
+  const EngineFailure(this.message, {this.kind = EngineFailureKind.other});
   @override
   String toString() => message;
 }
@@ -46,7 +51,7 @@ typedef LocalPathResolver = String? Function(Song song);
 /// Puerto del motor de audio. `SongModel` y la UI solo conocen esta interfaz.
 abstract class AudioEngine {
   Stream<EngineSnapshot> get snapshots;
-  Stream<String> get errors;
+  Stream<EngineFailure> get errors;
 
   /// Carga la cola; [initialPosition] permite retomar la pista inicial en un
   /// punto (p. ej. al restaurar la última sesión).
