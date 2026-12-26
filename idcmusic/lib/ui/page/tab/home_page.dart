@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/downloads_flag.dart';
 import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
@@ -365,7 +366,7 @@ class _QuickAccess extends StatelessWidget {
         subtitle: plural(n, 'canción', 'canciones'),
         onTap: n == 0 ? null : () => SongListPage.play(context, catalog.songs, shuffle: true),
       ),
-      if (!Platform.isIOS)
+      if (kDownloadsEnabled)
         QuickCard(
           icon: Icons.cloud_done_outlined,
           title: 'Descargadas',

@@ -1,5 +1,5 @@
+import 'package:church_of_christ/utils/downloads_flag.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
-import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -104,7 +104,7 @@ class _SongListPageState extends State<SongListPage> {
                         ),
                       ),
                     ],
-                    if (!Platform.isIOS) ...[
+                    if (kDownloadsEnabled) ...[
                       const SizedBox(width: 8),
                       DownloadAllButton(songs: () async => widget.songs, outlined: true),
                     ],

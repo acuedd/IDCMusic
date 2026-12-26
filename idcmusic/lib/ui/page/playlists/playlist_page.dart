@@ -1,5 +1,5 @@
+import 'package:church_of_christ/utils/downloads_flag.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
-import 'dart:io';
 
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -165,7 +165,7 @@ class PlaylistPage extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('Agregar'),
           ),
-          if (songs.isNotEmpty && !Platform.isIOS)
+          if (songs.isNotEmpty && kDownloadsEnabled)
             DownloadAllButton(
                 songs: () async => List<Song>.of(songs), outlined: true),
         ],
