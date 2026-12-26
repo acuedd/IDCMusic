@@ -113,7 +113,7 @@ Song? songFor(DailyMessage message, List<Song> catalog, DateTime day, {Devotiona
 /// Texto para compartir el mensaje con su canción (enlace `/s/<songid>`).
 String shareTextFor(DailyMessage message, Song? song) {
   final quote = '«${message.text}» — ${message.source}';
-  if (song == null) return '$quote\n\nAcaplayer: a capela, para la gloria de Dios';
+  if (song == null) return '$quote\n\nAcaplayer: voces que adoran';
   final link = DeepLinks.shareUri(song);
   final artist = (song.author ?? '').trim();
   final who = artist.isEmpty ? '' : ' de $artist';
