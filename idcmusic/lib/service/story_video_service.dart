@@ -13,6 +13,7 @@ import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:church_of_christ/utils/app_share.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// El vídeo no se pudo crear; quien llama comparte la imagen en su lugar.
@@ -47,7 +48,7 @@ class StoryVideoService {
         _audioLoader = audioLoader ?? ((url) async => (await (cache ?? DefaultCacheManager()).getSingleFile(url)).path),
         _tempDir = tempDir,
         _localAudio = localAudio ?? ((_) => null),
-        _sharer = sharer ?? ((p) => SharePlus.instance.share(p));
+        _sharer = sharer ?? ((p) => AppShare.share(p));
 
   final StoryShareService _images;
   final StoryVideoBridge _bridge;

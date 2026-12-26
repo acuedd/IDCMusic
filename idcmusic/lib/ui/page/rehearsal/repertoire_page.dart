@@ -16,6 +16,7 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:church_of_christ/utils/app_share.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Detalle de un repertorio: sus cantos, la voz sugerida, compartir por
@@ -111,7 +112,7 @@ class RepertoirePage extends StatelessWidget {
         ..showSnackBar(const SnackBar(content: Text('Agrega cantos para compartir el repertorio')));
       return;
     }
-    final share = sharer ?? ((p) => SharePlus.instance.share(p));
+    final share = sharer ?? ((p) => AppShare.share(p));
     await share(ShareParams(subject: 'Acaplayer', text: shareText(r, link)));
   }
 
