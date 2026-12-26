@@ -5,6 +5,7 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 La app se adapta a iPad y tablets, detecta teléfonos de gama baja y prepara el siguiente canto por adelantado.
 
 ### Ajustes
+* La Guía de novedades (Ajustes › Acerca de) se pone al día: estrena las paradas «Tu racha» y «En iPad y tablets», y actualiza el widget, Android Auto, el rendimiento automático y el devocional diario; vuelve a mostrarse una vez tras actualizar.
 * Nuevo ajuste «Rendimiento» en Apariencia (Automático, Ligero o Completo). En automático, la app detecta teléfonos con poca memoria y en ellos apaga animaciones, fundido y portadas grandes para que vaya fluida; en los demás, nada cambia.
 * Si la app va a tirones o el sistema avisa de poca memoria, baja sola al modo ligero y lo indica en Ajustes.
 

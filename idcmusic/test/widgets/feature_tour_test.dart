@@ -26,9 +26,17 @@ void main() {
       expect(s.color.a, 1, reason: '${s.title}: color opaco');
       expect(s.title.trim(), isNotEmpty);
     }
-    expect(kFeatureTour.first.title, 'Devocional musical');
-    expect(kFeatureTour.map((s) => s.title), containsAll(['Devocional musical', 'Empezar es más fácil', 'Invítame un café']));
+    expect(kFeatureTour.first.title, 'Tu racha');
+    expect(kFeatureTour.map((s) => s.title),
+        containsAll(['Tu racha', 'En iPad y tablets', 'Devocional musical', 'Empezar es más fácil', 'Invítame un café']));
     expect(kFeatureTour.map((s) => s.title).toSet().length, kFeatureTour.length);
+  });
+
+  test('«Tu racha» explica la regla de los 30 segundos y abre las estadísticas', () {
+    final stop = kFeatureTour.singleWhere((s) => s.title == 'Tu racha');
+    expect(stop.action, TourAction.stats);
+    expect(stop.steps.join(' '), contains('30 segundos'));
+    expect(kFeatureTour.singleWhere((s) => s.title == 'Widget de inicio').steps.join(' '), contains('racha'));
   });
 
   test('«Compartir como estado» explica el estilo Devocional', () {
