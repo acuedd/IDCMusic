@@ -6,6 +6,35 @@ const double kTabletShortestSide = 600;
 
 bool isTablet(Size size) => size.shortestSide >= kTabletShortestSide;
 
+/// Anchos de ventana desde los que cambia la disposición.
+const double kMediumMinWidth = 600;
+const double kExpandedMinWidth = 1000;
+
+/// Clase de ventana por ancho: decide la disposición (navegación, columnas).
+/// Un iPad en Split View estrecho es [compact], como un teléfono.
+enum WindowClass { compact, medium, expanded }
+
+WindowClass windowClassOf(double width) => width >= kExpandedMinWidth
+    ? WindowClass.expanded
+    : width >= kMediumMinWidth
+        ? WindowClass.medium
+        : WindowClass.compact;
+
+WindowClass windowClassFor(BuildContext context) => windowClassOf(MediaQuery.sizeOf(context).width);
+
+/// Lo que el shell de pestañas ofrece a sus páginas. Las que se abren encima
+/// con `Navigator.push` no lo tienen y siguen con su propio mini reproductor.
+class ShellScope extends InheritedWidget {
+  /// El shell ya muestra el mini reproductor: la página no debe repetirlo.
+  final bool hostsMiniPlayer;
+  const ShellScope({super.key, required this.hostsMiniPlayer, required super.child});
+
+  static ShellScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ShellScope>();
+
+  @override
+  bool updateShouldNotify(ShellScope oldWidget) => hostsMiniPlayer != oldWidget.hostsMiniPlayer;
+}
+
 /// Orientaciones permitidas: en teléfono solo vertical; en tableta, todas
 /// (lista vacía).
 List<DeviceOrientation> orientationsFor(Size size) =>
