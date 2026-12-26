@@ -20,6 +20,13 @@ class DailyMessageCard extends StatelessWidget {
   final DateTime? day;
   const DailyMessageCard({super.key, this.day});
 
+  /// Margen sobre la tarjeta: quien la pone al lado de otra cosa lo iguala.
+  static const double topMargin = 10;
+
+  /// Si hay mensaje que pintar (sin provider, sin cargar o apagado: no).
+  static bool isVisible(BuildContext context) =>
+      context.select<DailyMessageModel?, bool>((m) => m != null && m.isLoaded && m.enabled);
+
   @override
   Widget build(BuildContext context) {
     // Escucha también el catálogo: la canción sugerida (y con ella el botón de
@@ -35,7 +42,7 @@ class DailyMessageCard extends StatelessWidget {
     final saved = model.isSaved(message, today);
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+      margin: const EdgeInsets.fromLTRB(20, topMargin, 20, 2),
       padding: const EdgeInsets.fromLTRB(16, 12, 6, 10),
       decoration: BoxDecoration(color: AppPalette.surface2Of(context), borderRadius: BorderRadius.circular(16)),
       child: Column(

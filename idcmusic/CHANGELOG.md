@@ -1,6 +1,24 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## Sin publicar
+La app se adapta a iPad y tablets, y Android Auto suma botones propios.
+
+### Inicio
+* En tablets, la navegación pasa a un riel lateral (o a una barra lateral con buscador en pantallas anchas) y hay un solo mini reproductor en toda la app.
+* En tablets apaisadas, el mensaje del día y los accesos rápidos comparten fila y la pantalla aprovecha todo el ancho.
+
+### Biblioteca
+* En tablets apaisadas, la lista queda a la izquierda y el álbum o artista elegido se abre al lado, sin cambiar de pantalla.
+
+### Reproductor
+* En tablets apaisadas, un panel lateral muestra Letra, Cola y Mis notas junto a la portada.
+* En Android Auto, botones de «Favorita» y «Aleatorio» en el reproductor del coche (en Android 13 o superior aparecen también en la notificación).
+
+### Corregido
+* Deslizar la portada para cambiar de canto y el doble toque para marcar favorita vuelven a funcionar: el degradado de la portada se quedaba con los toques.
+* La hoja de la cola se desplaza sola hasta el canto que suena.
+
 ## [4.5.1] - 25 de diciembre de 2026
 Estadísticas que cuentan solo lo que de verdad escuchaste.
 

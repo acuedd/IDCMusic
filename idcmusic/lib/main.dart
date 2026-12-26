@@ -29,6 +29,7 @@ import 'package:flutter/services.dart';
 import 'package:church_of_christ/player/audio/acaplayer_audio_handler.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/player/car/app_car_source.dart';
+import 'package:church_of_christ/player/car/car_favorites.dart';
 import 'package:church_of_christ/player/car/car_library.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'dart:io';
@@ -178,8 +179,9 @@ class _MyAppState extends State<MyApp> {
   /// Da al coche la biblioteca de la app y la forma de arrancar una lista:
   /// la cola se arma en `SongModel` igual que al tocar una lista en pantalla.
   void _wireCar(BuildContext context, SongModel songModel, DownloadModel downloads) {
+    final favorites = context.read<FavoriteModel>();
     final source = AppCarSource(
-      favorites: context.read<FavoriteModel>(),
+      favorites: favorites,
       playlists: context.read<PlaylistsModel>(),
       history: context.read<HistoryModel>(),
       downloads: downloads,
@@ -194,6 +196,7 @@ class _MyAppState extends State<MyApp> {
         songModel.setQueue(songs, localPathOf: downloads.localPathFor);
         songModel.open(startIndex: index);
       };
+      connectCarFavorites(handler, favorites, queue: () => songModel.songs);
       handler.onPlay = () async {
         if (!songModel.hasRestoredSession) return false;
         await songModel.open();

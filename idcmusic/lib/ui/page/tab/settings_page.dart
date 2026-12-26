@@ -17,6 +17,7 @@ import 'package:church_of_christ/ui/page/settings/storage_settings_page.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/ui/widgets/support_card.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -44,7 +45,7 @@ class _SettingsPageState extends State<SettingsPage>
     final muted = AppPalette.mutedOf(context);
 
     return Scaffold(
-      bottomNavigationBar: hasSongs
+      bottomNavigationBar: hasSongs && !ShellScope.hostsPlayer(context)
           ? BottomAppBar(child: PlayerWidget(context.read<SongModel>()))
           : null,
       body: SafeArea(

@@ -30,8 +30,13 @@ class FavoriteModel with ChangeNotifier {
     ..clear()
     ..addAll(_favoriteSong.map((s) => '${s.songid}'));
 
-  Future<void> load() async {
-    if (_loaded) return;
+  /// Carga en curso, compartida: el coche y las pestañas la piden a la vez al
+  /// arrancar y una segunda lectura pisaría lo que se marque entre medias.
+  Future<void>? _loading;
+
+  Future<void> load() => _loaded ? Future.value() : _loading ??= _read().whenComplete(() => _loading = null);
+
+  Future<void> _read() async {
     final items = await StorageManager.readList(kFavoriteList);
     _favoriteSong = items.map(Song.fromJsonMap).toList();
     _rebuildIds();
@@ -60,5 +65,6 @@ class FavoriteModel with ChangeNotifier {
   Future<void> saveData() =>
       StorageManager.writeList(kFavoriteList, _favoriteSong.map((s) => s.toJson()).toList());
 
-  bool isCollect(Song newSong) => _ids.contains('${newSong.songid}');
+  bool isCollect(Song newSong) => isCollectId('${newSong.songid}');
+  bool isCollectId(String songId) => _ids.contains(songId);
 }

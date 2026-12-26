@@ -18,7 +18,11 @@ import 'package:provider/provider.dart';
 /// Detalle de un artista: portadas, álbumes, apariciones y sus canciones.
 class ArtistDetailPage extends StatelessWidget {
   final String artistName;
-  const ArtistDetailPage({super.key, required this.artistName});
+
+  /// Dentro de otra pantalla (el panel de Biblioteca): sin «Atrás», sin mini
+  /// reproductor y sin `Scaffold` propios.
+  final bool embedded;
+  const ArtistDetailPage({super.key, required this.artistName, this.embedded = false});
 
   static void open(BuildContext context, String artistName) {
     Navigator.push(context, SlideLeftRouteBuilder(ArtistDetailPage(artistName: artistName)));
@@ -27,19 +31,20 @@ class ArtistDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final catalog = context.watch<HomeModel>().catalog;
-    final songModel = context.watch<SongModel>();
     final artist = catalog.artistNamed(artistName);
-    final player = songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null;
 
     if (artist == null) {
-      return Scaffold(
-        bottomNavigationBar: player,
-        body: ReadableWidth(child: SafeArea(
+      return _page(
+        context,
+        SafeArea(
           child: Column(children: [
-            AppBarCarrousel(title: artistName),
+            if (embedded)
+              Padding(padding: const EdgeInsets.all(16), child: Text(artistName, style: GetTextStyle.L(context)))
+            else
+              AppBarCarrousel(title: artistName),
             Expanded(child: Center(child: Text('No hay canciones de este artista', style: GetTextStyle.M(context)))),
           ]),
-        )),
+        ),
       );
     }
 
@@ -49,12 +54,12 @@ class ArtistDetailPage extends StatelessWidget {
         return c != 0 ? c : Catalog.normalize(a.title ?? '').compareTo(Catalog.normalize(b.title ?? ''));
       });
 
-    return Scaffold(
-      bottomNavigationBar: player,
-      body: ReadableWidth(child: ListView(
+    return _page(
+      context,
+      ListView(
         padding: EdgeInsets.zero,
         children: [
-          _Hero(artist: artist),
+          _Hero(artist: artist, showBack: !embedded),
           _Actions(songs: sorted),
           if (artist.albums.isNotEmpty)
             _Shelf(
@@ -83,7 +88,17 @@ class ArtistDetailPage extends StatelessWidget {
           _SongsSection(artist: artist, sorted: sorted),
           const SizedBox(height: 24),
         ],
-      )),
+      ),
+    );
+  }
+
+  Widget _page(BuildContext context, Widget content) {
+    final body = ReadableWidth(child: content);
+    if (embedded) return Material(color: Theme.of(context).scaffoldBackgroundColor, child: body);
+    final songModel = context.watch<SongModel>();
+    return Scaffold(
+      bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
+      body: body,
     );
   }
 }
@@ -92,7 +107,8 @@ String _songs(int n) => n == 1 ? '1 canción' : '$n canciones';
 
 class _Hero extends StatelessWidget {
   final ArtistStats artist;
-  const _Hero({required this.artist});
+  final bool showBack;
+  const _Hero({required this.artist, required this.showBack});
 
   @override
   Widget build(BuildContext context) {
@@ -148,16 +164,17 @@ class _Hero extends StatelessWidget {
             ),
           ),
         ),
-        Positioned(
-          top: MediaQuery.paddingOf(context).top + 4,
-          left: 8,
-          child: IconButton(
-            tooltip: 'Atrás',
-            style: IconButton.styleFrom(backgroundColor: Colors.black38, foregroundColor: Colors.white),
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.pop(context),
+        if (showBack)
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 4,
+            left: 8,
+            child: IconButton(
+              tooltip: 'Atrás',
+              style: IconButton.styleFrom(backgroundColor: Colors.black38, foregroundColor: Colors.white),
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.pop(context),
+            ),
           ),
-        ),
         Positioned(
           left: 16,
           right: 16,
