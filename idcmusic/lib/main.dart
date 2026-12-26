@@ -227,6 +227,7 @@ class _MyAppState extends State<MyApp> {
           model.onLocalSourceFailed = () => downloads.refreshSizes();
           model.songStarted.listen(history.record);
           model.songListened.listen((e) => history.addListened(e.$1, e.$2));
+          model.listenCheckpoint.listen((e) => history.addListened(e.$1, e.$2, checkpoint: true));
           // Radio local: al terminar la cola sigue con canciones parecidas.
           model.radioSource = (last, exclude) => radioFor(last, home.catalog,
               history: history.recent.take(30).map((s) => '${s.songid}'), exclude: exclude);

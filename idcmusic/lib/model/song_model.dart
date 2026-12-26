@@ -298,19 +298,29 @@ class SongModel with ChangeNotifier {
 
   // ---- tiempo escuchado ---------------------------------------------------
 
-  /// Cuánto sonó de verdad cada canción (sin pausas ni saltos con la barra);
-  /// se emite al pasar a otra o al terminar la cola.
+  /// Cuánto sonó de verdad cada canción (sin pausas ni saltos con la barra).
+  /// Emite al pausar, al pasar a otra y al terminar la cola; mientras suena,
+  /// cada [listenCheckpointEvery] por [listenCheckpoint].
   final _songListened = StreamController<(Song, Duration)>.broadcast();
   Stream<(Song, Duration)> get songListened => _songListened.stream;
+  static const Duration listenCheckpointEvery = Duration(seconds: 30);
+  final _listenCheckpoint = StreamController<(Song, Duration)>.broadcast();
+  Stream<(Song, Duration)> get listenCheckpoint => _listenCheckpoint.stream;
   Song? _listenSong;
   Duration _listenAcc = Duration.zero;
   Duration? _listenLast;
 
-  void _flushListened() {
+  /// Entrega los segundos enteros acumulados; la fracción queda para después.
+  void _emitListened(StreamController<(Song, Duration)> to) {
     final song = _listenSong;
-    if (song != null && _listenAcc >= const Duration(seconds: 1) && !_songListened.isClosed) {
-      _songListened.add((song, _listenAcc));
-    }
+    final whole = Duration(seconds: _listenAcc.inSeconds);
+    if (song == null || whole == Duration.zero || to.isClosed) return;
+    _listenAcc -= whole;
+    to.add((song, whole));
+  }
+
+  void _flushListened() {
+    _emitListened(_songListened);
     _listenSong = null;
     _listenAcc = Duration.zero;
     _listenLast = null;
@@ -861,6 +871,11 @@ class SongModel with ChangeNotifier {
     // Si la pista avanza, el error anterior ya no aplica.
     if (s.isPlaying && s.position > Duration.zero) _error = null;
     _trackListened(_position);
+    if (stopped && !s.completed) {
+      _emitListened(_songListened);
+    } else if (_listenAcc >= listenCheckpointEvery) {
+      _emitListened(_listenCheckpoint);
+    }
     if (indexChanged) _saveIndex();
     _savePosition(force: indexChanged || stopped);
     if (s.isPlaying && _currentSongIndex < _songs.length) {
@@ -1182,6 +1197,7 @@ class SongModel with ChangeNotifier {
     _notices.close();
     _songStarted.close();
     _songListened.close();
+    _listenCheckpoint.close();
     for (final s in _subs) {
       s.cancel();
     }
