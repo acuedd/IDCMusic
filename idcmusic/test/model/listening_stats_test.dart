@@ -42,6 +42,37 @@ void main() {
     });
   });
 
+  group('días con escucha', () {
+    test('TC-001: claves únicas y ordenadas, solo de lo que cuenta', () {
+      final a = entry(song(1, lrc: '4:00'), [
+        PlayRecord(daysAgo(9), 120),
+        PlayRecord(daysAgo(3), 29), // saltada: no cuenta
+        PlayRecord(daysAgo(0), 120),
+      ]);
+      final b = entry(song(2), [PlayRecord(daysAgo(9), 60), PlayRecord(daysAgo(4), 60)]);
+      expect(ListeningStats.activeDays([b, a], now, days: 60), ['2026-12-14', '2026-12-19', '2026-12-23']);
+    });
+
+    test('la ventana incluye hoy y no pasa de los días pedidos', () {
+      final e = entry(song(1), [
+        for (final d in [60, 59, 0, -1]) PlayRecord(daysAgo(d)),
+      ]);
+      expect(ListeningStats.activeDays([e], now), ['2026-10-25', '2026-12-23']);
+      expect(ListeningStats.activeDays(const [], now), isEmpty);
+    });
+
+    test('TC-002: semana en curso de lunes a domingo', () {
+      final friday = DateTime(2026, 12, 25, 18);
+      final e = entry(song(1), [
+        PlayRecord(DateTime(2026, 12, 20, 23)), // domingo anterior
+        PlayRecord(DateTime(2026, 12, 21, 8)),
+        PlayRecord(DateTime(2026, 12, 22, 8)),
+        PlayRecord(DateTime(2026, 12, 24, 23, 59)),
+      ]);
+      expect(ListeningStats.weekDays([e], friday), [true, true, false, true, false, false, false]);
+    });
+  });
+
   group('minutos por semana', () {
     test('8 semanas, la última es la actual (lunes)', () {
       final w = ListeningStats.weeklyMinutes(const [], now);

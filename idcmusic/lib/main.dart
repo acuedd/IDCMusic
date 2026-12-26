@@ -27,6 +27,7 @@ import 'package:church_of_christ/perf/frame_monitor.dart';
 import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/service/daily_notification_service.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
+import 'package:church_of_christ/service/streak_publisher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry, kDebugMode;
 import 'package:church_of_christ/ui/widgets/next_cover_precacher.dart';
@@ -264,6 +265,18 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ChangeNotifierProvider<PlaylistsModel>(create: (_) => PlaylistsModel()..load()),
         ChangeNotifierProvider<HomeModel>(create: (_) => HomeModel()),
         ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()..load()),
+        // Racha de escucha para el widget de inicio; como solo observa, sin
+        // `lazy: false` no se crearía.
+        Provider<StreakPublisher>(
+          lazy: false,
+          create: (context) {
+            final history = context.read<HistoryModel>();
+            final publisher = StreakPublisher(history: history, bridge: _widgetBridge);
+            history.load().then((_) => publisher.start());
+            return publisher;
+          },
+          dispose: (_, publisher) => publisher.dispose(),
+        ),
         ChangeNotifierProvider<SongNotesModel>(create: (_) => SongNotesModel()..load()),
         // Cada canción que empieza a sonar queda en el historial local. La
         // suscripción vive lo mismo que el SongModel (se cierra en su dispose).

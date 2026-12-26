@@ -14,6 +14,9 @@
     <string name="widget_open_app">Abrir Acaplayer</string>
     <string name="widget_cover">Portada</string>
     <string name="widget_today">Mensaje de hoy</string>
+    <string name="widget_streak_one">1 día</string>
+    <string name="widget_streak_days">%1$d días</string>
+    <string name="widget_streak_desc">Racha de escucha: %1$s</string>
     <string name="widget_mascot_voice">Una voz con audífonos cantando</string>
     <string name="widget_mascot_emblem">El emblema de Acaplayer encendiéndose</string>
     <string name="widget_mascot_choir">Coro a capela cantando</string>

@@ -8,6 +8,10 @@ const kWidgetDaily = 'widget_daily';
 /// Clave con lo que suena ahora (`{title, artist, playing}`).
 const kWidgetNow = 'widget_now';
 
+/// Clave con la racha de escucha (`{best, days}`): van los días y no la racha
+/// actual para que el widget la recalcule al pasar la medianoche.
+const kWidgetStreak = 'widget_streak';
+
 /// Días de mensajes que se dejan publicados para que el widget cambie solo a
 /// medianoche aunque la app no se abra.
 const kWidgetDays = 7;
