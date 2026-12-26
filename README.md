@@ -6,14 +6,15 @@
 
 <p align="center">
   <strong>Música cristiana a capela, sin cuenta y sin anuncios.</strong><br>
-  Reproductor Android para los cantos de la Iglesia de Cristo, pensado para escuchar, ensayar y compartir, también sin conexión.
+  Reproductor de los cantos de la Iglesia de Cristo para teléfonos y tablets Android, pensado para escuchar, ensayar y compartir, también sin conexión.
 </p>
 
 <p align="center">
   <a href="https://play.google.com/store/apps/details?id=gt.com.acuedd.idcmusic"><img alt="Google Play" src="https://img.shields.io/badge/Google%20Play-Acaplayer-414141?logo=googleplay&logoColor=white"></a>
-  <img alt="Versión" src="https://img.shields.io/badge/versión-4.2.0-E8702A">
+  <img alt="Versión" src="https://img.shields.io/badge/versión-4.5.1-E8702A">
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-stable-02569B?logo=flutter&logoColor=white">
   <img alt="Android" src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-3DDC84?logo=android&logoColor=white">
+  <img alt="Android Auto" src="https://img.shields.io/badge/Android%20Auto-sí-3DDC84?logo=android&logoColor=white">
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-blue"></a>
 </p>
 
@@ -29,7 +30,7 @@
 
 ---
 
-Acaplayer toma el catálogo de [acaplayer.info](https://acaplayer.info) y guarda todo lo personal en el teléfono: descargas, letras, listas, historial, notas, progreso de ensayo. No pide cuenta, no muestra anuncios y no envía datos a terceros. El código de la app vive en [`idcmusic/`](idcmusic/); los cambios por versión, en [`idcmusic/CHANGELOG.md`](idcmusic/CHANGELOG.md), que la app muestra como «Novedades».
+Acaplayer toma el catálogo de [acaplayer.info](https://acaplayer.info) y guarda todo lo personal en el teléfono: descargas, letras, listas, historial, notas, progreso de ensayo. No pide cuenta, no muestra anuncios y no envía datos a terceros. El código de la app vive en [`idcmusic/`](idcmusic/) y su [README](idcmusic/README.md) es la guía técnica (comandos, arquitectura, convenciones); los cambios por versión están en [`idcmusic/CHANGELOG.md`](idcmusic/CHANGELOG.md), que la app muestra como «Novedades».
 
 ## Qué hace
 
@@ -40,9 +41,10 @@ Acaplayer toma el catálogo de [acaplayer.info](https://acaplayer.info) y guarda
 | **Biblioteca local** | Favoritas, descargas (con límite a wifi), listas propias y compartidas por enlace, listas inteligentes, historial y estadísticas de escucha, notas por canción y letras guardadas sin conexión. Respaldo y restauración en un solo archivo. |
 | **Práctica coral** | Pistas «vox estudio» por voz (soprano, contralto, tenor, bajo) con bucle, cuenta de entrada y secciones guardadas. |
 | **Modo ensayo** | Pensado para coros y agrupaciones: mezclador de voces sincronizadas con volumen, solo y silencio por voz; planes de ensayo; progreso por canto y voz; repertorios compartidos por enlace; partituras en PDF o imagen asociadas a cada canto. |
-| **Mensaje del día** | Un mensaje y una cita por día con una canción sugerida, notificación diaria opcional y widget de pantalla de inicio con portada, mascota animada y controles de reproducción. |
+| **Mensaje del día** | Un mensaje y una cita por día con una canción sugerida, reflexión y devocional musical, notificación diaria opcional y widget de pantalla de inicio con portada, mascota animada y controles de reproducción. |
 | **Compartir** | Enlaces `https://acaplayer.info/s/<id>` que abren la app directamente, y «Compartir como estado»: imagen 9:16 o vídeo de 20 s con la portada y el canto, listo para Instagram, Facebook o WhatsApp. |
-| **Ajustes** | Tema claro y oscuro, color de acento, tipografía y texto grande. «Invítame un café» vía Google Play Billing. |
+| **Ajustes** | Tema claro y oscuro, color de acento, tipografía, texto grande y animaciones desactivables. «Invítame un café» vía Google Play Billing. |
+| **Tablets** | En iPad y tablets Android la navegación pasa a un riel lateral, la biblioteca muestra lista y detalle lado a lado y el reproductor suma un panel con letra, cola y notas. |
 
 ## Principios
 
@@ -54,7 +56,7 @@ Acaplayer toma el catálogo de [acaplayer.info](https://acaplayer.info) y guarda
 
 ## Arquitectura
 
-Flutter con `provider` para el estado, `just_audio` + `audio_service` para el motor de audio y la sesión multimedia, y persistencia local en `SharedPreferences` y archivos JSON dentro de los documentos de la app. Sin autenticación ni base de datos remota.
+Flutter con `provider` para el estado, `just_audio` + `audio_service` para el motor de audio y la sesión multimedia, y persistencia local en `SharedPreferences` y archivos JSON dentro de los documentos de la app. Sin autenticación ni base de datos remota. El detalle por capas, el arranque, el flujo del catálogo y las integraciones nativas están en el [README de `idcmusic/`](idcmusic/README.md#arquitectura).
 
 ```mermaid
 flowchart LR
@@ -94,10 +96,11 @@ El contrato del backend (`webservice.php`) es externo y la app se adapta a lo qu
 │   │   ├── player/           audio/ (just_audio, sesión), car/ (Android Auto), rehearsal/ (mezclador)
 │   │   ├── provider/         Base de ViewState para los modelos de pantalla
 │   │   ├── service/          Notificaciones, deep links, respaldo, widget, compartir como estado
-│   │   ├── ui/               Páginas, widgets y helpers
-│   │   └── utils/            Colores, paleta, háptica, escalado de texto, trabajo fuera del hilo
-│   ├── android/              Proyecto Android: widget de inicio, canales nativos, Auto
-│   ├── test/                 Tests por dominio: model, player, service, widgets, network, utils
+│   │   ├── ui/               Páginas (tab/, library/, rehearsal/, settings/), widgets y helpers
+│   │   └── utils/            Adaptación a tablets, colores, háptica, texto, trabajo fuera del hilo
+│   ├── android/              Proyecto Android: widget de inicio, codificador de vídeo, Auto
+│   ├── ios/                  Proyecto iOS (iPhone y iPad): compila y se prueba, no se publica
+│   ├── test/                 126 archivos por dominio: model, widgets, player, service, utils, network
 │   ├── tools/deeplink-web/   Archivos a publicar en acaplayer.info para los enlaces de la app
 │   └── CHANGELOG.md          Novedades por versión (la app lo muestra)
 ├── tools/mock-backend/       Servidor Python que imita webservice.php y sirve audio de prueba
@@ -107,7 +110,7 @@ El contrato del backend (`webservice.php`) es externo y la app se adapta a lo qu
 
 ## Empezar
 
-Requisitos: [fvm](https://fvm.app) con el canal `stable` de Flutter (ver `.fvmrc`), Android SDK con `cmdline-tools`, y un dispositivo o emulador Android (API 24 o superior).
+Requisitos: [fvm](https://fvm.app) con el canal `stable` de Flutter (ver `idcmusic/.fvmrc`), Android SDK con `cmdline-tools`, y un dispositivo o emulador Android (API 24 o superior). Para iOS, Xcode y una cuenta de desarrollo (la gratuita sirve para instalar en el propio dispositivo). La lista completa de comandos, variables `--dart-define` y recetas de `adb` está en el [README de `idcmusic/`](idcmusic/README.md#comandos).
 
 <!-- nybo:managed:start:quick-start -->
 ## Quick Start
@@ -141,10 +144,11 @@ Flutter + SharedPreferences + archivos JSON en documentos de la app + ninguna au
 |---|---|
 | Estado | `provider` |
 | Audio | `just_audio`, `audio_service`, `audio_session`, `rxdart` |
-| Red y caché | `dio`, `http`, `cached_network_image`, `flutter_cache_manager` |
+| Red y caché | `dio` (un solo cliente para API, descargas y portadas), `cached_network_image`, `flutter_cache_manager`, `connectivity_plus` |
 | Persistencia | `shared_preferences`, `path_provider`, `file_picker` |
-| Sistema | `flutter_local_notifications`, `app_links`, `share_plus`, `in_app_update`, `in_app_review`, `permission_handler` |
+| Sistema | `flutter_local_notifications` + `timezone`, `app_links`, `share_plus`, `url_launcher`, `in_app_update`, `in_app_review`, `permission_handler`, `package_info_plus` |
 | Apoyo | `in_app_purchase` (Google Play Billing) |
+| Desarrollo | `flutter_lints`, `fake_async`, `flutter_launcher_icons`, `flutter_native_splash` |
 
 ## Flujo de trabajo
 
@@ -152,7 +156,7 @@ Flutter + SharedPreferences + archivos JSON en documentos de la app + ninguna au
 - La verificación se acota al dominio tocado: los tests de esa carpeta más `fvm flutter analyze --no-pub`. La suite completa corre cuando el cambio cruza dominios.
 - Textos de interfaz, comentarios, commits y documentación en español.
 - Cada cambio visible para el usuario se anota en «Sin publicar» de [`idcmusic/CHANGELOG.md`](idcmusic/CHANGELOG.md) en el mismo PR.
-- Sin iOS por ahora: el proyecto compila, pero no se prueba ni se publica.
+- iOS: el proyecto compila y se prueba en iPhone/iPad con cuenta gratuita, pero no se publica en App Store. Las descargas en iOS solo se activan con `--dart-define=IOS_DOWNLOADS=true`.
 
 ## Release
 
@@ -162,7 +166,7 @@ fvm flutter build appbundle --release   # para Google Play (requiere cmdline-too
 fvm flutter build apk --release         # para instalar con adb
 ```
 
-La versión se fija en `idcmusic/pubspec.yaml` (`X.Y.Z+build`). La firma usa el keystore configurado en `android/key.properties`, que no se versiona. El `targetSdk` se mantiene en 36 por exigencia de Play; `compileSdk` puede ir por delante.
+La versión se fija en `idcmusic/pubspec.yaml` (`X.Y.Z+build`). `main` solo recibe PRs de release desde `develop`, con tag `vX.Y.Z`, y el bundle se construye desde el tag. La firma usa el keystore configurado en `android/key.properties`, que no se versiona (plantilla en `key.properties.example`). El `targetSdk` se mantiene en 36 por exigencia de Play; `compileSdk` puede ir por delante. Los pasos completos están en el [README de `idcmusic/`](idcmusic/README.md#release).
 
 ## Historial
 
