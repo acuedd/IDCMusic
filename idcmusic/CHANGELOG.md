@@ -1,7 +1,8 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## Sin publicar
+## [4.8.1] - 26 de diciembre de 2026
+Los cantos descargados vuelven a sonar sin conexión en iPad y iPhone.
 
 ### Corregido
 * En iPad y iPhone, los cantos descargados vuelven a sonar sin conexión: se guardaban sin extensión y el reproductor de iOS no los abría, así que saltaba al siguiente e intentaba por red. Las descargas anteriores se renombran solas.
