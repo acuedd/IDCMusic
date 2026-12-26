@@ -1,4 +1,5 @@
 import 'package:church_of_christ/service/story_video_bridge.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -6,7 +7,38 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('gt.com.acuedd.idcmusic/story');
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+    messenger.setMockMethodCallHandler(channel, null);
+  });
+
+  test('TC-001 hay codificador en Android e iOS, no en macOS', () {
+    const bridge = MethodChannelStoryVideoBridge();
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(bridge.isSupported, isTrue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(bridge.isSupported, isTrue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    expect(bridge.isSupported, isFalse);
+  });
+
+  test('TC-002 encode manda los fotogramas de la mascota como duodécima clave', () async {
+    MethodCall? got;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      got = call;
+      return '/tmp/estado_7.mp4';
+    });
+    const bridge = MethodChannelStoryVideoBridge();
+    await bridge.encode(
+        png: 'p', audio: 'a', startMs: 0, durationMs: 1, out: 'o', mascotFrames: ['a.png', 'b.png', 'c.png', 'd.png']);
+    final args = got!.arguments as Map;
+    expect(args['mascotFrames'], ['a.png', 'b.png', 'c.png', 'd.png']);
+    expect(args, hasLength(12));
+    await bridge.encode(png: 'p', audio: 'a', startMs: 0, durationMs: 1, out: 'o');
+    final bare = got!.arguments as Map;
+    expect(bare.containsKey('mascotFrames'), isTrue);
+    expect(bare['mascotFrames'], isNull);
+  });
 
   test('TC-007 encode manda las claves (animación por defecto apagada) y devuelve la respuesta del canal', () async {
     MethodCall? got;
@@ -30,6 +62,7 @@ void main() {
       'mascot': 'none',
       'mascotRect': null,
       'coverMotion': 'zoom',
+      'mascotFrames': null,
     });
   });
 
@@ -64,6 +97,7 @@ void main() {
       'mascot': 'choir',
       'mascotRect': [720, 828, 260, 260],
       'coverMotion': 'spin',
+      'mascotFrames': null,
     });
   });
 

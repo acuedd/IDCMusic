@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/story_options.dart';
@@ -69,7 +70,8 @@ class _FakeBridge implements StoryVideoBridge {
       int coverRadius = 0,
       String mascot = 'none',
       List<int>? mascotRect,
-      String coverMotion = 'zoom'}) async {
+      String coverMotion = 'zoom',
+      List<String>? mascotFrames}) async {
     calls.add({'png': png, 'audio': audio, 'startMs': startMs, 'durationMs': durationMs, 'out': out});
     anims.add({
       'cover': cover,
@@ -78,6 +80,7 @@ class _FakeBridge implements StoryVideoBridge {
       'mascot': mascot,
       'mascotRect': mascotRect,
       'coverMotion': coverMotion,
+      'mascotFrames': mascotFrames,
     });
     if (error != null) throw error!;
     return out;
@@ -301,6 +304,21 @@ void main() {
       await service(images, bridge).share(withPic, StoryStyle.dark, mascot: WidgetMascot.none);
       expect(bridge.anims.last['mascot'], 'none');
       expect(images.mascots.last, isNull);
+    });
+
+    test('TC-003 iOS: los cuatro fotogramas de la mascota llegan al puente como PNG de 260×260', () async {
+      final bridge = _FakeBridge();
+      final s = service(_FakeImages(dir), bridge);
+      await s.share(song, StoryStyle.dark, withAudio: true, mascot: WidgetMascot.choir);
+      final frames = bridge.anims.single['mascotFrames']! as List<String>;
+      expect(frames, [for (var n = 1; n <= 4; n++) '${dir.path}/mascota_choir_$n.png']);
+      for (final path in frames) {
+        final codec = await ui.instantiateImageCodec(File(path).readAsBytesSync());
+        final image = (await codec.getNextFrame()).image;
+        expect([image.width, image.height], [260, 260]);
+      }
+      await s.share(song, StoryStyle.dark, withAudio: true);
+      expect(bridge.anims.last['mascotFrames'], isNull);
     });
 
     test('mascotCorner: el rect va en esa esquina, dentro de la tarjeta, y la tarjeta la dibuja ahí', () async {
