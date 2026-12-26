@@ -22,6 +22,10 @@ class PerformanceModel extends ChangeNotifier {
   static const kPerformanceMode = 'kPerformanceMode';
   static const kDetectedTier = 'kDetectedTier';
 
+  /// Teléfono al que pertenece [kDetectedTier]: Android restaura las
+  /// preferencias al estrenar otro, que no debe heredar el nivel del viejo.
+  static const kDetectedOn = 'kDetectedOn';
+
   final SharedPreferences _prefs;
   final VoidCallback _clearImages;
 
@@ -87,9 +91,14 @@ class PerformanceModel extends ChangeNotifier {
     _signals = signals;
     _lowPower = signals.lowPower ?? false;
     _hot = _isHot(signals.thermal);
-    // El guardado puede venir rebajado por jank en un arranque anterior: las
-    // señales del hardware no lo vuelven a subir.
-    _saveDetected(_detected.orLower(tierFor(signals)));
+    final measured = tierFor(signals);
+    final device = signals.isEmpty ? null : '${signals.totalMemMb}/${signals.processors}';
+    final savedOn = _prefs.getString(kDetectedOn);
+    final otherDevice = device != null && savedOn != null && device != savedOn;
+    // El guardado puede venir rebajado por jank en un arranque anterior: en el
+    // mismo teléfono, las señales del hardware no lo vuelven a subir.
+    _saveDetected(otherDevice ? measured : _detected.orLower(measured));
+    if (device != null) _prefs.setString(kDetectedOn, device);
   }
 
   void _saveDetected(PerformanceTier value) {

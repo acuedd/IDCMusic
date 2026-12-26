@@ -114,6 +114,12 @@ void main() {
     expect(model().detected, PerformanceTier.medium);
   });
 
+  test('una copia de seguridad restaurada en otro teléfono no arrastra el nivel del anterior', () {
+    model(lowSignals);
+    expect(model(highSignals).detected, PerformanceTier.high);
+    expect(prefs.getString(PerformanceModel.kDetectedTier), 'high');
+  });
+
   test('una rebaja de sesión se olvida al reabrir', () {
     model(highSignals).onMemoryPressure();
     expect(model(highSignals).tier, PerformanceTier.high);
