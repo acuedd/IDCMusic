@@ -15,6 +15,10 @@
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		5E7A10C02EF0A1B200000011 /* StoryChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7A10C02EF0A1B200000010 /* StoryChannel.swift */; };
+		5E7A10C02EF0A1B200000021 /* AudioWaveform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7A10C02EF0A1B200000020 /* AudioWaveform.swift */; };
+		5E7A10C02EF0A1B200000031 /* StoryFrameComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7A10C02EF0A1B200000030 /* StoryFrameComposer.swift */; };
+		5E7A10C02EF0A1B200000041 /* StoryVideoEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7A10C02EF0A1B200000040 /* StoryVideoEncoder.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -50,6 +54,10 @@
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9B127B4BC1CD1A1E18A3B1FF /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
 		EBE3F19D49B68822D9164870 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
+		5E7A10C02EF0A1B200000010 /* StoryChannel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StoryChannel.swift; sourceTree = "<group>"; };
+		5E7A10C02EF0A1B200000020 /* AudioWaveform.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AudioWaveform.swift; sourceTree = "<group>"; };
+		5E7A10C02EF0A1B200000030 /* StoryFrameComposer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StoryFrameComposer.swift; sourceTree = "<group>"; };
+		5E7A10C02EF0A1B200000040 /* StoryVideoEncoder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StoryVideoEncoder.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -117,6 +125,10 @@
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
+				5E7A10C02EF0A1B200000010 /* StoryChannel.swift */,
+				5E7A10C02EF0A1B200000020 /* AudioWaveform.swift */,
+				5E7A10C02EF0A1B200000030 /* StoryFrameComposer.swift */,
+				5E7A10C02EF0A1B200000040 /* StoryVideoEncoder.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -270,6 +282,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
+				5E7A10C02EF0A1B200000011 /* StoryChannel.swift in Sources */,
+				5E7A10C02EF0A1B200000021 /* AudioWaveform.swift in Sources */,
+				5E7A10C02EF0A1B200000031 /* StoryFrameComposer.swift in Sources */,
+				5E7A10C02EF0A1B200000041 /* StoryVideoEncoder.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

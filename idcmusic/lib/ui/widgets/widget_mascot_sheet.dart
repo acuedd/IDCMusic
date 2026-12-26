@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/ui/widgets/radio_cell.dart';
@@ -15,6 +17,10 @@ const _yellow = Color(0xFFF5C518);
 
 /// Fondo de la vista previa: el del widget, para que se vea como en el escritorio.
 const _widgetBg = Color(0xFF201D23);
+
+/// Lado y radio del recuadro de la mascota; a otro tamaño se escalan juntos.
+const _previewSide = 96.0;
+const _previewRadius = 20.0;
 
 /// Hoja de Ajustes para elegir la mascota del widget de inicio.
 class WidgetMascotSheet extends StatelessWidget {
@@ -98,7 +104,7 @@ class MascotPreviewState extends State<MascotPreview> {
   int _tick = 0;
 
   @visibleForTesting
-  int get frame => _tick % 4;
+  int get frame => _tick % MascotFrames.count;
 
   /// Mascota que se dibuja ahora (con «Al azar», la de la vuelta actual).
   @visibleForTesting
@@ -142,12 +148,38 @@ class MascotPreviewState extends State<MascotPreview> {
     return Semantics(
       label: 'Vista previa: ${widget.mascot.label}',
       child: Container(
-        width: 96,
-        height: 96,
-        decoration: BoxDecoration(color: _widgetBg, borderRadius: BorderRadius.circular(20)),
+        width: _previewSide,
+        height: _previewSide,
+        decoration: BoxDecoration(color: _widgetBg, borderRadius: BorderRadius.circular(_previewRadius)),
         child: CustomPaint(painter: _MascotPainter(shown, frame)),
       ),
     );
+  }
+}
+
+/// Fotogramas de [MascotPreview] como imagen, para el vídeo de estado en iOS.
+abstract final class MascotFrames {
+  static const count = 4;
+
+  /// PNG de [size]×[size] px con el fotograma [frame] (0 a 3) de [mascot]
+  /// sobre su recuadro redondeado. `random` se resuelve antes de llamar.
+  static Future<Uint8List> render(WidgetMascot mascot, int frame, int size) async {
+    final side = size.toDouble();
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(Offset.zero & Size.square(side), Radius.circular(side * _previewRadius / _previewSide)),
+        Paint()..color = _widgetBg);
+    _MascotPainter(mascot, frame).paint(canvas, Size.square(side));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(size, size);
+    picture.dispose();
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      return data!.buffer.asUint8List();
+    } finally {
+      image.dispose();
+    }
   }
 }
 

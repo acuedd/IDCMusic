@@ -15,6 +15,7 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    StoryChannel.register(with: engineBridge.applicationRegistrar.messenger())
     setUpDeviceChannel(messenger: engineBridge.applicationRegistrar.messenger())
   }
 

@@ -1,11 +1,10 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Codificador nativo del estado con audio: une la tarjeta PNG y un tramo del
 /// canto en un MP4 vertical.
 abstract class StoryVideoBridge {
-  /// Si la plataforma tiene codificador (solo Android).
+  /// Si la plataforma tiene codificador (Android e iOS).
   bool get isSupported;
 
   /// Escribe el MP4 en [out] y devuelve su ruta. Los errores del nativo se
@@ -15,7 +14,8 @@ abstract class StoryVideoBridge {
   /// de [coverRect] (`[x, y, w, h]` en px de tarjeta) con [coverRadius];
   /// [mascot] (`voice`, `emblem`, `choir` o `none`) canta en [mascotRect].
   /// [coverMotion]: `zoom` (se acerca), `spin` (gira como un disco) o `none`
-  /// (fija).
+  /// (fija). [mascotFrames] son los PNG de la mascota ya pintados por Dart, en
+  /// orden: los usa iOS; Android tiene sus propios dibujos y los ignora.
   Future<String> encode({
     required String png,
     required String audio,
@@ -28,6 +28,7 @@ abstract class StoryVideoBridge {
     String mascot = 'none',
     List<int>? mascotRect,
     String coverMotion = 'zoom',
+    List<String>? mascotFrames,
   });
 
   /// Forma de onda del audio en [path]: [buckets] valores RMS normalizados
@@ -35,14 +36,16 @@ abstract class StoryVideoBridge {
   Future<List<double>?> waveform(String path, int buckets);
 }
 
-/// Puente real (canal `gt.com.acuedd.idcmusic/story`, `StoryVideoEncoder.kt`).
+/// Puente real (canal `gt.com.acuedd.idcmusic/story`, `StoryVideoEncoder.kt` y
+/// `StoryVideoEncoder.swift`).
 class MethodChannelStoryVideoBridge implements StoryVideoBridge {
   static const _channel = MethodChannel('gt.com.acuedd.idcmusic/story');
 
   const MethodChannelStoryVideoBridge();
 
   @override
-  bool get isSupported => Platform.isAndroid;
+  bool get isSupported =>
+      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
   @override
   Future<String> encode({
@@ -57,6 +60,7 @@ class MethodChannelStoryVideoBridge implements StoryVideoBridge {
     String mascot = 'none',
     List<int>? mascotRect,
     String coverMotion = 'zoom',
+    List<String>? mascotFrames,
   }) async {
     final path = await _channel.invokeMethod<String>('encode', {
       'png': png,
@@ -70,6 +74,7 @@ class MethodChannelStoryVideoBridge implements StoryVideoBridge {
       'mascot': mascot,
       'mascotRect': mascotRect,
       'coverMotion': coverMotion,
+      'mascotFrames': mascotFrames,
     });
     if (path == null) throw PlatformException(code: 'encode_failed', message: 'el codificador no devolvió ruta');
     return path;
