@@ -8,14 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Primer día desde 2027-06-15 cuyo mensaje tenga (o no) devocional.
-DateTime _dayWhere({required bool devotional}) {
-  for (var i = 0;; i++) {
-    final d = DateTime(2027, 6, 15 + i);
-    if ((messageFor(d).devotional != null) == devotional) return d;
-  }
-}
-
 void main() {
   final today = DateTime(2027, 6, 15);
   final songs = [Song(songid: 900001, title: 'Canción del día', author: 'Coro')];
@@ -71,17 +63,11 @@ void main() {
   });
 
   testWidgets('con devocional muestra reflexión y oración', (tester) async {
-    final d = _dayWhere(devotional: true);
+    final d = DateTime(2027, 6, 15);
     await pump(tester, now: d);
     expect(find.text('REFLEXIÓN'), findsOneWidget);
     expect(find.text('PARA ORAR'), findsOneWidget);
-    expect(find.text(messageFor(d).devotional!.reflection), findsOneWidget);
-  });
-
-  testWidgets('sin devocional no muestra reflexión ni oración', (tester) async {
-    await pump(tester, now: _dayWhere(devotional: false));
-    expect(find.text('REFLEXIÓN'), findsNothing);
-    expect(find.text('PARA ORAR'), findsNothing);
+    expect(find.text(messageFor(d).devotional.reflection), findsOneWidget);
   });
 
   testWidgets('el marcador guarda y Escuchar entrega el canto', (tester) async {
@@ -105,7 +91,7 @@ void main() {
     final button = find.byTooltip('Como estado');
 
     testWidgets('TC-005 entrega el canto y el texto del día elegido', (tester) async {
-      final d = _dayWhere(devotional: true);
+      final d = DateTime(2027, 6, 15);
       final shared = <(Song, DevotionalText)>[];
       await pump(tester, now: d, onShareStory: (_, song, text) => shared.add((song, text)));
       expect(find.descendant(of: button, matching: find.byIcon(Icons.smartphone_outlined)), findsOneWidget);
@@ -117,16 +103,8 @@ void main() {
       expect(text.text, message.text);
       expect(text.source, message.source);
       expect(text.line, isNotEmpty);
-      expect(text.line, primeraFrase(message.devotional!.reflection));
+      expect(text.line, primeraFrase(message.devotional.reflection));
       expect(text.date, startsWith('${d.day} '));
-    });
-
-    testWidgets('TC-005 sin devocional escrito la línea va vacía', (tester) async {
-      DevotionalText? text;
-      await pump(tester, now: _dayWhere(devotional: false), onShareStory: (_, __, t) => text = t);
-      await tester.ensureVisible(button);
-      await tester.tap(button);
-      expect(text!.line, isEmpty);
     });
 
     testWidgets('TC-005 por defecto abre la hoja con la plantilla devocional', (tester) async {

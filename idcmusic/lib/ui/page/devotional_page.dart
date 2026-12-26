@@ -127,7 +127,7 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
   }
 
   void _shareStory(DailyMessage message, Song song) {
-    final text = DevotionalText(message.text, message.source, primeraFrase(message.devotional?.reflection),
+    final text = DevotionalText(message.text, message.source, primeraFrase(message.devotional.reflection),
         date: _shortDate(_day));
     final share = widget.onShareStory;
     if (share != null) return share(context, song, text);
@@ -234,7 +234,7 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
                             colors: [bottom, background], begin: Alignment.topCenter, end: Alignment.bottomCenter),
                       ),
                     ),
-                    if (devotional != null) _Reflection(devotional: devotional),
+                    _Reflection(devotional: devotional),
                   ],
                 ),
               ),

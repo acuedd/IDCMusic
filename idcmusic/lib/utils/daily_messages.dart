@@ -16,6 +16,7 @@ library;
 import 'daily_messages_phrases.dart';
 import 'daily_messages_verses.dart';
 import 'devotionals.dart';
+import 'devotionals_themes.dart';
 
 class DailyMessage {
   final String text;
@@ -27,9 +28,33 @@ class DailyMessage {
   /// Las frases propias llevan la firma de la app; el resto son versículos.
   bool get isVerse => source != kOwnMessageSource;
 
-  /// Devocional del versículo, si tiene uno escrito.
-  Devotional? get devotional => kDevotionals[source];
+  /// Devocional del versículo y, si no tiene uno escrito, el de su tema.
+  Devotional get devotional => kDevotionals[source] ?? _themeFallbacks[text] ?? kThemeDevotionals[theme]!.first;
+
+  /// Tema de la primera palabra clave que pertenezca a alguno.
+  String get theme {
+    for (final k in keywords) {
+      for (final e in kThemeKeywords.entries) {
+        if (e.value.contains(k)) return e.key;
+      }
+    }
+    return kGeneralTheme;
+  }
 }
+
+/// Reparte las reflexiones de cada tema por turnos entre sus mensajes: un mismo
+/// mensaje muestra siempre la misma.
+final Map<String, Devotional> _themeFallbacks = () {
+  final used = <String, int>{};
+  final result = <String, Devotional>{};
+  for (final m in kDailyMessages) {
+    if (kDevotionals.containsKey(m.source)) continue;
+    final theme = m.theme;
+    final turn = used.update(theme, (n) => n + 1, ifAbsent: () => 0);
+    result[m.text] = kThemeDevotionals[theme]![turn % kThemeDevotionals[theme]!.length];
+  }
+  return result;
+}();
 
 const kOwnMessageSource = 'Acaplayer';
 
