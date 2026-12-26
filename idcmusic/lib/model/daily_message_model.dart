@@ -99,12 +99,12 @@ Song? songFor(DailyMessage message, List<Song> catalog, DateTime day, {Devotiona
   final pool = catalog.where((s) => s.songid != null).toList();
   if (pool.isEmpty) return null;
   final dev = devotional ?? message.devotional;
-  for (final id in dev?.songIds ?? const <int>[]) {
+  for (final id in dev.songIds) {
     for (final s in pool) {
       if ('${s.songid}' == '$id') return s;
     }
   }
-  final keywords = [...message.keywords, ...?dev?.keywords];
+  final keywords = [...message.keywords, ...dev.keywords];
   final matches = pool.where((s) => _matches(s, keywords)).toList();
   final from = matches.isNotEmpty ? matches : pool;
   return from[Random(_daySeed(day)).nextInt(from.length)];
