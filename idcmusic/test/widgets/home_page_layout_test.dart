@@ -7,12 +7,18 @@ import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
+import 'package:church_of_christ/model/local_songs_model.dart';
+import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
+import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
+import 'package:church_of_christ/ui/page/tab/tab_navigator.dart';
 import 'package:church_of_christ/ui/widgets/daily_message_card.dart';
 import 'package:church_of_christ/ui/widgets/home_sections.dart';
 import 'package:church_of_christ/ui/widgets/quick_access.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/feature_tour.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,7 +78,8 @@ void main() {
   setUp(() => songModel = SongModel(engine: FakeEngine()));
   tearDown(() => songModel.dispose());
 
-  Future<DailyMessageModel> pumpHome(WidgetTester tester, Size size, {bool daily = true, double textScale = 1}) async {
+  Future<DailyMessageModel> pumpHome(WidgetTester tester, Size size, 
+      {bool daily = true, double textScale = 1, Widget home = const HomePage()}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
@@ -93,12 +100,17 @@ void main() {
         ChangeNotifierProvider<HistoryModel>(create: (_) => _FakeHistory(song)),
         ChangeNotifierProvider<FavoriteModel>(create: (_) => FavoriteModel()),
         ChangeNotifierProvider<SupportModel?>.value(value: null),
+        // Lo que pide además el shell de pestañas.
+        ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
+        ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel(pick: () async => [])),
+        ChangeNotifierProvider<PlaylistsModel>(create: (_) => PlaylistsModel()),
+        Provider<DeepLinkHandler>(create: (_) => DeepLinkHandler(), dispose: (_, h) => h.dispose()),
         ChangeNotifierProvider<DailyMessageModel?>.value(value: model),
       ],
       child: MaterialApp(
         builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
-        home: const HomePage(),
+        home: home,
       ),
     ));
     // Deja vencer los retrasos de initState (versión y guía de novedades).
@@ -138,6 +150,13 @@ void main() {
     expect(t[0], t[1]);
     expect(t[2], t[3]);
     expect(t[2], greaterThan(t[0]));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dentro del shell, Inicio aprovecha más que el ancho de lectura', (tester) async {
+    await pumpHome(tester, landscapeTablet, home: const Tabnavigator());
+    // La primera es la más cercana; el shell pone otra, con la barra lateral.
+    expect(tester.getSize(find.byWidget(sharedRows().first.widget)).width, greaterThan(kMaxContentWidth));
     expect(tester.takeException(), isNull);
   });
 
