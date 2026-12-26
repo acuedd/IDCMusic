@@ -3,6 +3,7 @@ import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/listening_stats.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
+import 'package:church_of_christ/ui/widgets/streak_calendar.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -55,11 +56,12 @@ class _StatsPageState extends State<StatsPage> {
                         const SizedBox(width: 10),
                         _StatCard(
                             value: '${streak.current}',
-                            label: streak.current == 1 ? 'día de racha' : 'días de racha',
-                            hint: 'Mejor: ${streak.best}'),
+                            label: streak.current == 1 ? 'día de racha' : 'días de racha'),
                         const SizedBox(width: 10),
                         _StatCard(value: '$distinct', label: 'canciones distintas', hint: _range.label),
                       ]),
+                      const SizedBox(height: 20),
+                      StreakCalendar(entries: entries, now: now),
                       const SizedBox(height: 20),
                       Text('Minutos por semana', style: Theme.of(context).textTheme.titleSmall),
                       const SizedBox(height: 8),

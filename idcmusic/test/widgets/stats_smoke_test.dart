@@ -10,6 +10,10 @@ import '../history_listen.dart';
 
 void main() {
   testWidgets('muestra tarjetas, barras y el top de la semana', (tester) async {
+    // Alto para que el top, bajo el calendario de racha, quepa sin desplazar.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1600);
+    addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     final now = DateTime(2026, 12, 23, 12);
     final history = HistoryModel(now: () => now);
