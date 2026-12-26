@@ -1,4 +1,5 @@
 import 'package:church_of_christ/config/performance_setup.dart';
+import 'package:church_of_christ/config/player_setup.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/config/rehearsal_providers.dart';
 import 'package:church_of_christ/config/routes.dart';
@@ -12,6 +13,7 @@ import 'package:church_of_christ/model/radio.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/model/next_track_prefetcher.dart';
 import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
@@ -27,6 +29,7 @@ import 'package:church_of_christ/service/daily_notification_service.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry, kDebugMode;
+import 'package:church_of_christ/ui/widgets/next_cover_precacher.dart';
 import 'package:church_of_christ/utils/text_scale.dart';
 import 'package:flutter/services.dart';
 import 'package:church_of_christ/player/audio/acaplayer_audio_handler.dart';
@@ -265,6 +268,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           final model = SongModel(
               ready: widget.audioReady,
               positionPeriod: profile.positionPeriod,
+              audioBufferSeconds: profile.audioBufferSeconds,
               shuffleMax: profile.shuffleMax,
               crossfadeAllowed: profile.crossfadeAllowed);
           // Una descarga borrada fuera de la app sale de la lista y del total.
@@ -278,6 +282,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               history: history.recent.take(30).map((s) => '${s.songid}'), exclude: exclude);
           return model;
         }),
+        // Nadie lo lee desde la interfaz: sin `lazy: false` no se crearía.
+        Provider<NextTrackPrefetcher>(
+          lazy: false,
+          create: (context) => setUpNextTrackPrefetcher(
+              songs: context.read<SongModel>(),
+              lyrics: _lyrics,
+              downloads: context.read<DownloadModel>(),
+              policy: widget.performance.profile.nextLyricsPolicy),
+          dispose: (_, prefetcher) => prefetcher.dispose(),
+        ),
         // Mensaje del día (Inicio y notificación diaria local). La canción
         // sugerida sale del catálogo ya cargado.
         ChangeNotifierProvider<DailyMessageModel>(create: (context) {
@@ -337,7 +351,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   !themeModel.animations || !context.select<PerformanceModel, bool>((m) => m.profile.animations),
                   child: AnnotatedRegion<SystemUiOverlayStyle>(
                     value: systemUiOverlayStyleFor(Theme.of(context).brightness),
-                    child: AdaptiveOrientation(child: child ?? const SizedBox.shrink()),
+                    child: AdaptiveOrientation(child: NextCoverPrecacher(child: child ?? const SizedBox.shrink())),
                   ),
                 ),
               ),

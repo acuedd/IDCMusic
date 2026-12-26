@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:church_of_christ/config/player_setup.dart';
+import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/next_track_prefetcher.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'song_model_test.dart' show FakeEngine;
 
@@ -115,6 +119,25 @@ void main() {
     prefetcher(PrefetchPolicy.always);
     await start(0);
     expect(asked, isEmpty);
+  });
+
+  test('precarga-siguiente TC-008: una pista descargada no pide su letra', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    StorageManager.sharedPreferences = await SharedPreferences.getInstance();
+    StorageManager.documentsDirectory = dir;
+    await File('${dir.path}/B').writeAsString('mp3');
+    await StorageManager.writeList(kDownloadList, [songs.songs[1].toJson()]);
+    final downloads = DownloadModel();
+    await downloads.load();
+    expect(downloads.isDownload(songs.songs[1]), isTrue);
+    final p = setUpNextTrackPrefetcher(
+        songs: songs, lyrics: lyrics, downloads: downloads, policy: PrefetchPolicy.always);
+    addTearDown(p.dispose);
+    await start(0);
+    expect(asked, isEmpty);
+    await start(1);
+    expect(asked, ['C'], reason: 'la que no está descargada sí se pide');
   });
 
   test('precarga-siguiente TC-008: un fallo no se propaga ni avisa a la interfaz', () async {
