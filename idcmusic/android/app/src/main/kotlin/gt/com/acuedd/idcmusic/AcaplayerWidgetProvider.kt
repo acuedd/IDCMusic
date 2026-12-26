@@ -22,6 +22,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.min
@@ -33,7 +34,8 @@ import kotlin.math.roundToInt
  * reproducir abre la canción del día.
  *
  * Los datos los deja Flutter en SharedPreferences (`widget_daily` con 7 días
- * y `widget_now`, con la ruta local de la portada en `coverPath`); el widget
+ * y `widget_now`, con la ruta local de la portada en `coverPath`; los días con
+ * escucha en `widget_streak`, de los que sale el chip de racha); el widget
  * elige la entrada de hoy, así que cambia de día con `updatePeriodMillis`
  * aunque la app no corra. La mascota elegida en Ajustes (`widget_mascot`)
  * anima el hueco de la portada mientras suena.
@@ -49,6 +51,7 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
         private const val PREFS = "FlutterSharedPreferences"
         private const val KEY_DAILY = "flutter.widget_daily"
         private const val KEY_NOW = "flutter.widget_now"
+        private const val KEY_STREAK = "flutter.widget_streak"
         private const val KEY_MASCOT = "flutter.widget_mascot"
         private const val MASCOT_NONE = "none"
         private const val MASCOT_RANDOM = "random"
@@ -92,6 +95,8 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_source, if (source.isEmpty()) View.GONE else View.VISIBLE)
             }
 
+            bindStreak(context, views, parseObject(prefs.getString(KEY_STREAK, null)))
+
             // Portada: la de lo que suena, si no la de la canción del día, si no el emblema.
             val coverPath = now?.let { nullableString(it, "coverPath") } ?: today?.let { nullableString(it, "coverPath") }
             val playing = now?.optBoolean("playing", false) == true
@@ -116,6 +121,43 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
                 bindIdle(context, views, today)
             }
             return views
+        }
+
+        /** Chip «N días»; sin datos o con la racha perdida no se muestra. */
+        private fun bindStreak(context: Context, views: RemoteViews, streak: JSONObject?) {
+            val days = streak?.optJSONArray("days")
+            val current = streakCurrent((0 until (days?.length() ?: 0)).mapTo(HashSet()) { days!!.optString(it) })
+            if (current <= 0) {
+                views.setViewVisibility(R.id.widget_streak, View.GONE)
+                return
+            }
+            val text = if (current == 1) {
+                context.getString(R.string.widget_streak_one)
+            } else {
+                context.getString(R.string.widget_streak_days, current)
+            }
+            views.setTextViewText(R.id.widget_streak, text)
+            views.setContentDescription(R.id.widget_streak, context.getString(R.string.widget_streak_desc, text))
+            views.setOnClickPendingIntent(R.id.widget_streak, openApp(context))
+            views.setViewVisibility(R.id.widget_streak, View.VISIBLE)
+        }
+
+        /**
+         * Días seguidos hasta hoy, o hasta ayer si hoy aún no se escuchó: la
+         * misma regla que `ListeningStats.streak` en Dart. Se calcula aquí para
+         * que cambie a medianoche sin abrir la app.
+         */
+        private fun streakCurrent(days: Set<String>): Int {
+            val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            // A mediodía: restar días no tropieza con un cambio de hora.
+            val cursor = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 12) }
+            if (format.format(cursor.time) !in days) cursor.add(Calendar.DAY_OF_MONTH, -1)
+            var count = 0
+            while (format.format(cursor.time) in days) {
+                count++
+                cursor.add(Calendar.DAY_OF_MONTH, -1)
+            }
+            return count
         }
 
         /** Algo en la sesión: controles multimedia como en la notificación. */

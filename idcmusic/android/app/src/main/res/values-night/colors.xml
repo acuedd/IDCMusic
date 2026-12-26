@@ -7,5 +7,6 @@
     <color name="widget_text">#F3EEE8</color>
     <color name="widget_muted">#A49C96</color>
     <color name="widget_accent">#F26B1D</color>
+    <color name="widget_control">#2E2A33</color>
     <color name="widget_divider">#312C36</color>
 </resources>
