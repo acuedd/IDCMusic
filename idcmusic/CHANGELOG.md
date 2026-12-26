@@ -1,6 +1,13 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [4.5.0] - 25 de diciembre de 2026
+Una reflexión cada día y lema nuevo.
+
+### Inicio
+* El devocional trae ahora una reflexión y una oración todos los días: cuando el versículo o la frase no tiene una propia, muestra una de su tema (amor, paz, confianza, alabanza, fe, esperanza y más). «Leer devocional» aparece siempre en la tarjeta del mensaje.
+* Nuevo lema, «Voces que adoran», en la pantalla de inicio, en «Como estado» y al compartir un mensaje.
+
 ## [4.4.3] - 25 de diciembre de 2026
 Aviso de derechos actualizado y conexiones más seguras y ligeras.
 
