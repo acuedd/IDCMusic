@@ -28,6 +28,7 @@ import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/recently_songs.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/ui/widgets/support_reminder.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -161,7 +162,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
           ]),
         ),
       ),
-      bottomNavigationBar: hasSongs ? BottomAppBar(child: PlayerWidget(context.read<SongModel>())) : null,
+      bottomNavigationBar: hasSongs && !ShellScope.hostsPlayer(context) ? BottomAppBar(child: PlayerWidget(context.read<SongModel>())) : null,
     );
   }
 

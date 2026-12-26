@@ -11,6 +11,7 @@ import 'package:church_of_christ/ui/page/stats_page.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/skeleton.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -113,7 +114,7 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
     }
 
     return Scaffold(
-      bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
+      bottomNavigationBar: songModel.hasSongs && !ShellScope.hostsPlayer(context) ? BottomAppBar(child: PlayerWidget(songModel)) : null,
       body: SafeArea(
         child: Column(children: [
           if (widget.showBack)
