@@ -42,6 +42,7 @@ import 'package:provider/provider.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:church_of_christ/service/playback_controls_service.dart';
+import 'package:church_of_christ/service/system_ui.dart';
 import 'package:church_of_christ/service/widget_bridge.dart';
 import 'package:church_of_christ/service/widget_cover_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -83,15 +84,17 @@ void main() async {
   // Android 15+ obliga a dibujar de borde a borde (targetSdk 36). Se activa
   // también en versiones anteriores para que la app se vea igual en todas:
   // las pantallas ya respetan los insets con SafeArea.
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  runApp(MyApp(audioReady: audioReady, performance: performance));
+  final systemUi = SystemUi();
+  await systemUi.enableEdgeToEdge();
+  runApp(MyApp(audioReady: audioReady, performance: performance, systemUi: systemUi));
 }
 
 class MyApp extends StatefulWidget {
   final Future<void> audioReady;
   final PerformanceModel performance;
+  final SystemUi systemUi;
 
-  const MyApp({super.key, required this.audioReady, required this.performance});
+  const MyApp({super.key, required this.audioReady, required this.performance, required this.systemUi});
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -113,6 +116,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     _frames.stop();
     super.dispose();
   }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => widget.systemUi.onLifecycle(state);
 
   /// Android avisa también cada vez que la app pasa a segundo plano, en
   /// cualquier teléfono: ahí Flutter ya suelta las imágenes y no hay que rebajar.
