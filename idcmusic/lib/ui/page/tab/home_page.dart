@@ -1,12 +1,9 @@
-import 'package:church_of_christ/utils/downloads_flag.dart';
 import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/catalog_cache.dart';
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
-import 'package:church_of_christ/model/download_model.dart';
-import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
@@ -25,6 +22,7 @@ import 'package:church_of_christ/ui/widgets/skeleton.dart';
 import 'package:church_of_christ/ui/widgets/dialog_presentation.dart';
 import 'package:church_of_christ/ui/widgets/home_sections.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
+import 'package:church_of_christ/ui/widgets/quick_access.dart';
 import 'package:church_of_christ/ui/widgets/recently_songs.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/ui/widgets/support_reminder.dart';
@@ -34,7 +32,6 @@ import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/app_version.dart';
 import 'package:church_of_christ/utils/url.dart';
-import 'package:church_of_christ/utils/text_scale.dart';
 import 'package:flutter/material.dart';
 import 'package:in_app_review/in_app_review.dart';
 import 'package:in_app_update/in_app_update.dart';
@@ -168,6 +165,9 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
 
   Widget _header(BuildContext context) {
     final accent = Theme.of(context).colorScheme.secondary;
+    // La barra lateral ya muestra el nombre de la app y «Buscar».
+    final besideSidebar = windowClassFor(context) == WindowClass.expanded;
+    const titleStyle = TextStyle(fontSize: 24, fontWeight: FontWeight.w900);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 6, 10, 4),
       child: Column(
@@ -175,13 +175,15 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_greeting, style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
-                    Text('Acaplayer', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-                  ],
-                ),
+                child: besideSidebar
+                    ? Text(_greeting, style: titleStyle)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_greeting, style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+                          const Text('Acaplayer', style: titleStyle),
+                        ],
+                      ),
               ),
               IconButton(
                 tooltip: 'Acerca de la app',
@@ -192,26 +194,28 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Container(
-            margin: const EdgeInsets.only(right: 10),
-            decoration: BoxDecoration(color: accent.withAlpha(AppPalette.isDark(context) ? 56 : 50), borderRadius: BorderRadius.circular(23.0)),
-            child: TextField(
-              style: const TextStyle(fontSize: 15.0),
-              controller: _inputController,
-              readOnly: true,
-              textInputAction: TextInputAction.search,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Buscar canción, artista, álbum o tema',
-                hintStyle: TextStyle(color: AppPalette.mutedOf(context), fontSize: 14),
+          if (!besideSidebar) ...[
+            const SizedBox(height: 6),
+            Container(
+              margin: const EdgeInsets.only(right: 10),
+              decoration: BoxDecoration(color: accent.withAlpha(AppPalette.isDark(context) ? 56 : 50), borderRadius: BorderRadius.circular(23.0)),
+              child: TextField(
+                style: const TextStyle(fontSize: 15.0),
+                controller: _inputController,
+                readOnly: true,
+                textInputAction: TextInputAction.search,
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Buscar canción, artista, álbum o tema',
+                  hintStyle: TextStyle(color: AppPalette.mutedOf(context), fontSize: 14),
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -242,6 +246,8 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
     final novedades = catalog.novedades;
     final artists = catalog.topArtists(8);
     final themes = catalog.themes(8);
+    // Con ancho de sobra, el mensaje del día y los accesos comparten fila.
+    final sideBySide = windowClassFor(context) == WindowClass.expanded && DailyMessageCard.isVisible(context);
 
     return SmartRefresher(
       header: const WaterDropHeader(),
@@ -254,10 +260,29 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
         padding: const EdgeInsets.only(bottom: 16),
         children: <Widget>[
           if (home.offline) _OfflineBanner(home: home),
-          const DailyMessageCard(),
+          if (sideBySide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Expanded(flex: 3, child: DailyMessageCard()),
+                Expanded(
+                  flex: 2,
+                  child: QuickAccess(
+                    catalog: catalog,
+                    maxPerRow: 2,
+                    // La separación con el mensaje ya la da su margen derecho.
+                    padding: const EdgeInsets.only(top: DailyMessageCard.topMargin, right: 20),
+                  ),
+                ),
+              ],
+            )
+          else
+            const DailyMessageCard(),
           if (!Platform.isIOS && SupportReminder.due(context)) const SupportReminder(),
-          const SizedBox(height: 8),
-          _QuickAccess(catalog: catalog),
+          if (!sideBySide) ...[
+            const SizedBox(height: 8),
+            QuickAccess(catalog: catalog),
+          ],
           const MostPlayedSection(),
           if (themes.isNotEmpty) ...[
             HomeSectionTitle(title: 'Temas'),
@@ -343,72 +368,6 @@ class _OfflineBanner extends StatelessWidget {
           TextButton(onPressed: home.refresh, child: const Text('Reintentar')),
         ],
       ),
-    );
-  }
-}
-
-class _QuickAccess extends StatelessWidget {
-  final Catalog catalog;
-  const _QuickAccess({required this.catalog});
-
-  @override
-  Widget build(BuildContext context) {
-    final downloads = context.watch<DownloadModel>().downloadSong;
-    final recent = context.watch<HomeModel>().songsRecently;
-    final history = context.watch<HistoryModel>();
-    final n = catalog.songs.length;
-    String plural(int k, String one, String many) => '$k ${k == 1 ? one : many}';
-    // Solo atajos que no están ya en la barra inferior: Favoritas y Listas
-    // tienen su pestaña; estos son acciones, rincones de Biblioteca y el historial local.
-    final cards = <Widget>[
-      QuickCard(
-        icon: Icons.shuffle,
-        title: 'Aleatorio',
-        subtitle: plural(n, 'canción', 'canciones'),
-        onTap: n == 0 ? null : () => SongListPage.play(context, catalog.songs, shuffle: true),
-      ),
-      if (kDownloadsEnabled)
-        QuickCard(
-          icon: Icons.cloud_done_outlined,
-          title: 'Descargadas',
-          subtitle: downloads.isEmpty ? 'Sin conexión' : plural(downloads.length, 'canción', 'canciones'),
-          onTap: () => LibraryPage.open(context, initialTab: 3),
-        ),
-      // Lo último que publicó el servidor (no lo que escuchaste: eso es
-      // "Recientes", del historial local).
-      QuickCard(
-        icon: Icons.fiber_new_outlined,
-        title: 'Nuevas',
-        subtitle: recent.isEmpty ? 'Aún nada' : plural(recent.length, 'canción', 'canciones'),
-        onTap: recent.isEmpty
-            ? null
-            : () => SongListPage.open(context, title: 'Nuevas', subtitle: 'Lo último que se publicó', songs: List<Song>.from(recent)),
-      ),
-      if (!history.isEmpty) const HistoryQuickCard(),
-    ];
-    // Con la fuente del sistema agrandada, cuatro fichas en una fila dejan
-    // los títulos en «Ale…»: van de dos en dos.
-    final perRow = isLargeText(context) ? 2 : cards.length;
-    final rows = <Widget>[];
-    for (var i = 0; i < cards.length; i += perRow) {
-      final slice = cards.sublist(i, (i + perRow).clamp(0, cards.length));
-      rows.add(Row(children: [
-        for (var j = 0; j < slice.length; j++) ...[
-          if (j > 0) const SizedBox(width: 10),
-          slice[j],
-        ],
-        // Una ficha suelta en la última fila ocupa media fila, no toda.
-        if (slice.length < perRow) ...[const SizedBox(width: 10), const Spacer()],
-      ]));
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(children: [
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0) const SizedBox(height: 10),
-          rows[i],
-        ],
-      ]),
     );
   }
 }

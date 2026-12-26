@@ -20,7 +20,11 @@ class AlbumsPage extends StatefulWidget{
   final Collection album; 
   final Widget? image;
 
-  const AlbumsPage(this.album, {super.key, this.image});
+  /// Dentro de otra pantalla (el panel de Biblioteca): sin «Atrás», sin mini
+  /// reproductor y sin `Scaffold` propios.
+  final bool embedded;
+
+  const AlbumsPage(this.album, {super.key, this.image, this.embedded = false});
 
   @override
   _AlbumsPageState createState() => _AlbumsPageState();
@@ -42,25 +46,31 @@ class _AlbumsPageState extends State<AlbumsPage>{
 
   @override
   Widget build(BuildContext context) {
-    SongModel songModel = Provider.of<SongModel>(context);
-    return Scaffold( 
-      body: SafeArea( 
-        child: Column( 
-          children: <Widget>[
-            // Descargar el álbum completo, a la derecha de la barra.
-            AppBarCarrousel(
-              title: "",
-              trailing: kDownloadsEnabled ? DownloadAllButton(songs: _albumSongs) : null,
+    final trailing = kDownloadsEnabled ? DownloadAllButton(songs: _albumSongs) : null;
+    final body = SafeArea(
+      child: Column(
+        children: <Widget>[
+          // Descargar el álbum completo, a la derecha de la barra.
+          if (!widget.embedded)
+            AppBarCarrousel(title: "", trailing: trailing)
+          else
+            Container(
+              height: 56,
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: trailing,
             ),
-            Expanded( 
-              child: ListView(  
+          Expanded(
+            // La portada ocupa media página: la ventana entera o el panel.
+            child: LayoutBuilder(
+              builder: (context, box) => ListView(
                 children: <Widget>[
                   Center(
                     child: CoverArt(
                       imageUrl: widget.album.path_image,
                       label: widget.album.name_collection ?? '',
                       seed: widget.album.id,
-                      size: MediaQuery.of(context).size.width * 0.5,
+                      size: (widget.embedded ? box.maxWidth : MediaQuery.of(context).size.width) * 0.5,
                       radius: 20,
                       fontSize: 48,
                     ),
@@ -84,12 +94,14 @@ class _AlbumsPageState extends State<AlbumsPage>{
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-      bottomNavigationBar: BottomAppBar( 
-        child: PlayerWidget(songModel),
-      )
+    );
+    if (widget.embedded) return Material(color: Theme.of(context).scaffoldBackgroundColor, child: body);
+    return Scaffold(
+      body: body,
+      bottomNavigationBar: BottomAppBar(child: PlayerWidget(Provider.of<SongModel>(context))),
     );
   }
 }
