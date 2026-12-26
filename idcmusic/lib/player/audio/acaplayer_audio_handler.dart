@@ -247,8 +247,9 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
         MediaAction.playFromMediaId,
         MediaAction.playFromSearch,
       },
-      // audio_service indexa solo los controles nativos (los personalizados no
-      // van en la notificación): anterior, reproducir/pausar y siguiente.
+      // audio_service indexa solo los controles nativos: anterior,
+      // reproducir/pausar y siguiente. Desde Android 13 no usa estos índices y
+      // el sistema muestra también los personalizados en la notificación.
       androidCompactActionIndices: const [0, 1, 2],
       processingState: _processing(event.processingState),
       playing: playing,

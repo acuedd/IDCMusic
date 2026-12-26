@@ -29,6 +29,7 @@ import 'package:flutter/services.dart';
 import 'package:church_of_christ/player/audio/acaplayer_audio_handler.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/player/car/app_car_source.dart';
+import 'package:church_of_christ/player/car/car_favorites.dart';
 import 'package:church_of_christ/player/car/car_library.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'dart:io';
@@ -195,18 +196,7 @@ class _MyAppState extends State<MyApp> {
         songModel.setQueue(songs, localPathOf: downloads.localPathFor);
         songModel.open(startIndex: index);
       };
-      handler.connectFavorites(
-        isFavorite: favorites.isCollectId,
-        changes: favorites,
-        onToggle: (item) async {
-          final i = songModel.songs.indexWhere((s) => '${s.songid}' == item.id);
-          if (i < 0) return;
-          final song = songModel.songs[i];
-          // Sin cargar antes, guardar el cambio borraría las favoritas en disco.
-          await favorites.load();
-          favorites.collect(song);
-        },
-      );
+      connectCarFavorites(handler, favorites, queue: () => songModel.songs);
       handler.onPlay = () async {
         if (!songModel.hasRestoredSession) return false;
         await songModel.open();
