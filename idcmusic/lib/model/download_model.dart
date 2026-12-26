@@ -65,10 +65,16 @@ class DownloadModel with ChangeNotifier {
   /// para verla sin conexión, y se borra al quitar la descarga.
   ///
   /// [dio]: cliente HTTP; por defecto el compartido de la app ([AppHttp]).
-  DownloadModel({Future<bool> Function()? connectivityProbe, LyricsRepository? lyrics, Dio? dio})
+  ///
+  /// [withExtension]: guarda cada descarga con la extensión de su URL
+  /// (`1234.mp3`). En iOS es obligatorio: AVPlayer no abre un archivo sin
+  /// extensión (error -11828). En Android el nombre sigue siendo el id a secas.
+  DownloadModel(
+      {Future<bool> Function()? connectivityProbe, LyricsRepository? lyrics, Dio? dio, bool? withExtension})
       : _connectivityProbe = connectivityProbe ?? onWifiOrEthernet,
         _lyrics = lyrics,
-        _dio = dio {
+        _dio = dio,
+        _withExtension = withExtension ?? Platform.isIOS {
     _directoryPath = StorageManager.sharedPreferences.getString(kDirectoryPath) ??
         StorageManager.documentsDirectory.path;
     _wifiOnly = StorageManager.sharedPreferences.getBool(kDownloadWifiOnly) ?? true;
@@ -77,6 +83,7 @@ class DownloadModel with ChangeNotifier {
   final Future<bool> Function() _connectivityProbe;
   final LyricsRepository? _lyrics;
   final Dio? _dio;
+  final bool _withExtension;
 
   /// Letras pidiéndose en segundo plano tras una descarga.
   final Set<Future<void>> _lyricsTasks = {};
@@ -188,6 +195,7 @@ class DownloadModel with ChangeNotifier {
     final items = await StorageManager.readList(kDownloadList);
     _downloadSong = items.map(Song.fromJsonMap).toList();
     _loaded = true;
+    if (_withExtension) _migrateLegacyNames();
     // Si el archivo ya no existe (p. ej. el sistema limpió documentos), se
     // quita de la lista para no ofrecer algo que no va a sonar.
     _downloadSong.removeWhere((s) => !File(_fileFor(s)).existsSync());
@@ -341,7 +349,32 @@ class DownloadModel with ChangeNotifier {
     StorageManager.sharedPreferences.setString(kDirectoryPath, _directoryPath);
   }
 
-  String _fileFor(Song s) => '${StorageManager.documentsDirectory.path}/${s.songid}';
+  String _fileFor(Song s) =>
+      '${StorageManager.documentsDirectory.path}/${s.songid}${_withExtension ? extensionOf(s) : ''}';
+
+  static const _knownExtensions = {'.mp3', '.m4a', '.aac', '.wav', '.ogg', '.flac'};
+
+  /// Extensión del archivo según la URL del canto; `.mp3` si no se reconoce.
+  static String extensionOf(Song s) {
+    final path = Uri.tryParse(s.url ?? '')?.path ?? '';
+    final dot = path.lastIndexOf('.');
+    final ext = dot < 0 ? '' : path.substring(dot).toLowerCase();
+    return _knownExtensions.contains(ext) ? ext : '.mp3';
+  }
+
+  /// Descargas hechas antes de guardar con extensión: se renombran para que
+  /// el reproductor las abra. Solo cuando el nombre con extensión no existe.
+  void _migrateLegacyNames() {
+    for (final s in _downloadSong) {
+      final legacy = File('${StorageManager.documentsDirectory.path}/${s.songid}');
+      final target = File(_fileFor(s));
+      try {
+        if (legacy.existsSync() && !target.existsSync()) legacy.renameSync(target.path);
+      } on FileSystemException catch (e) {
+        debugPrint('DownloadModel: no se pudo renombrar ${s.songid}: $e');
+      }
+    }
+  }
 
   /// Ruta local si la canción está descargada. No consulta el disco: la
   /// existencia se verifica en [load], al descargar y en [refreshSizes].
