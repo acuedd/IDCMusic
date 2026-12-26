@@ -16,6 +16,7 @@ import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/empty_state.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/playlists/playlist_dialogs.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -47,7 +48,7 @@ class PlaylistsPage extends StatelessWidget {
       recentlyAdded: context.watch<HomeModel>().songsRecently,
     );
     return Scaffold(
-      bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
+      bottomNavigationBar: songModel.hasSongs && !ShellScope.hostsPlayer(context) ? BottomAppBar(child: PlayerWidget(songModel)) : null,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'new-playlist',
         onPressed: () => _create(context),

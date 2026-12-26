@@ -31,6 +31,9 @@ class ShellScope extends InheritedWidget {
 
   static ShellScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ShellScope>();
 
+  /// Si el shell que contiene [context] ya muestra el mini reproductor.
+  static bool hostsPlayer(BuildContext context) => maybeOf(context)?.hostsMiniPlayer ?? false;
+
   @override
   bool updateShouldNotify(ShellScope oldWidget) => hostsMiniPlayer != oldWidget.hostsMiniPlayer;
 }
