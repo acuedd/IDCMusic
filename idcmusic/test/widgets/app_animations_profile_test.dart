@@ -9,6 +9,7 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/ui/page/splash_page.dart';
+import 'package:church_of_christ/service/system_ui.dart';
 import 'package:church_of_christ/ui/widgets/next_cover_precacher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +27,7 @@ void main() {
   testWidgets('TC-020: MyApp apaga las animaciones bajo las rutas según el perfil', (tester) async {
     final performance = PerformanceModel(signals: const DeviceSignals(totalMemMb: 8192, processors: 8))
       ..setMode(PerformanceMode.light);
-    await tester.pumpWidget(MyApp(audioReady: Completer<void>().future, performance: performance));
+    await tester.pumpWidget(MyApp(audioReady: Completer<void>().future, performance: performance, systemUi: SystemUi()));
     bool disabled() => MediaQuery.disableAnimationsOf(tester.element(find.byType(Navigator).first));
     expect(disabled(), isTrue);
     final songModel = tester.element(find.byType(Navigator).first).read<SongModel>();
