@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
+import 'package:church_of_christ/utils/app_share.dart';
 import 'package:share_plus/share_plus.dart';
 import "dart:math";
 import 'dart:io';
@@ -95,7 +96,7 @@ class Utils {
   /// Comparte la canción con su enlace directo; quien tenga la app la abre
   /// en el reproductor y quien no, llega a la tienda desde la web.
   static Future<void> share(Song s) async {
-    await SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: songShareText(s)));
+    await AppShare.share(ShareParams(subject: 'Acaplayer', text: songShareText(s)));
   }
 
   /// Texto con que se comparte una canción: su enlace y la tienda, o solo
@@ -110,7 +111,7 @@ class Utils {
 
   /// Comparte un texto ya armado (p. ej. el mensaje del día con su canción).
   static Future<void> shareText(String text) =>
-      SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
+      AppShare.share(ShareParams(subject: 'Acaplayer', text: text));
 
   /// Comparte [text] con la imagen de [imageUrl] adjunta (p. ej. la portada
   /// del disco del mensaje del día). Toma la imagen de la misma caché que
@@ -127,7 +128,7 @@ class Utils {
       file = null;
     }
     if (file == null || !await file.exists()) return shareText(text);
-    await SharePlus.instance.share(ShareParams(
+    await AppShare.share(ShareParams(
       subject: 'Acaplayer',
       text: text,
       files: [XFile(file.path, mimeType: imageMimeFor(file.path))],
@@ -144,7 +145,7 @@ class Utils {
     final n = p.songs.length;
     final text = 'Escucha mi lista *${p.name}* ($n ${n == 1 ? 'canción' : 'canciones'}) '
         'en ${Url.appName}\n$link\n\n¿No tienes la app? $store';
-    await SharePlus.instance.share(ShareParams(subject: 'Acaplayer', text: text));
+    await AppShare.share(ShareParams(subject: 'Acaplayer', text: text));
     return true;
   }
 

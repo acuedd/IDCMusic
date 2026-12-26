@@ -13,6 +13,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:church_of_christ/utils/app_share.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Convierte un canto en una imagen de estado (PNG 1080×1920) y la entrega a
@@ -29,7 +30,7 @@ class StoryShareService {
     this.coverTimeout = const Duration(seconds: 6),
   })  : _cache = cache,
         _tempDir = tempDir,
-        _sharer = sharer ?? ((p) => SharePlus.instance.share(p));
+        _sharer = sharer ?? ((p) => AppShare.share(p));
 
   final BaseCacheManager? _cache;
   final Directory? _tempDir;
