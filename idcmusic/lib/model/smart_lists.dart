@@ -31,7 +31,7 @@ class SmartLists {
     required List<Song> recentlyAdded,
   }) {
     final heard = {for (final e in history) _id(e.song)};
-    final mostPlayed = (List.of(history)
+    final mostPlayed = (history.where((e) => e.count > 0).toList()
           ..sort((a, b) {
             final c = b.count.compareTo(a.count);
             return c != 0 ? c : b.at.compareTo(a.at);

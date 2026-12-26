@@ -6,14 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../history_listen.dart';
+
 void main() {
   testWidgets('muestra tarjetas, barras y el top de la semana', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final now = DateTime(2026, 12, 23, 12);
     final history = HistoryModel(now: () => now);
     await tester.runAsync(() async {
-      await history.record(Song(songid: 1, title: 'Cantad alegres', author: 'Coro', lrc: '3:00'));
-      await history.record(Song(songid: 1, title: 'Cantad alegres', author: 'Coro', lrc: '3:00'));
+      await history.listen(Song(songid: 1, title: 'Cantad alegres', author: 'Coro', lrc: '3:00'), const Duration(minutes: 3));
+      await history.listen(Song(songid: 1, title: 'Cantad alegres', author: 'Coro', lrc: '3:00'), const Duration(minutes: 3));
     });
     await tester.pumpWidget(ChangeNotifierProvider<HistoryModel>.value(
       value: history,

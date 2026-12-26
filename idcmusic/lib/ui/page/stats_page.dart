@@ -64,7 +64,7 @@ class _StatsPageState extends State<StatsPage> {
                       const SizedBox(height: 8),
                       WeekBars(weeks: weeks),
                       const SizedBox(height: 4),
-                      Text('Las escuchas anteriores a esta versión se estiman con la duración de la canción.',
+                      Text('Solo cuenta el tiempo que de verdad sonó. Las escuchas antiguas sin medir no suman minutos.',
                           style: TextStyle(fontSize: 11, color: muted)),
                       const SizedBox(height: 20),
                       SegmentedButton<StatsRange>(
