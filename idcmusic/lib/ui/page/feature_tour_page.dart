@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/ui/page/devotional_page.dart';
 import 'package:church_of_christ/ui/page/equalizer_page.dart';
 import 'package:church_of_christ/ui/page/saved_messages_page.dart';
@@ -113,7 +114,7 @@ class _FeatureTourPageState extends State<FeatureTourPage> {
     final duration = _colorDuration(context);
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Column(
           children: [
             Padding(
@@ -181,7 +182,7 @@ class _FeatureTourPageState extends State<FeatureTourPage> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

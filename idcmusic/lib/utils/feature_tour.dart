@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 
 /// Versión que describe la guía. Al cambiarla, la guía vuelve a mostrarse
 /// una vez a quien actualice.
-const kFeatureTourVersion = '4.4.0';
+const kFeatureTourVersion = '4.8.0';
 
 /// Clave de preferencias: última versión cuya guía se dio por vista.
 const kFeatureTourSeen = 'featureTourSeen';
@@ -60,10 +60,35 @@ const _copper = Color(0xFFE08A3C);
 // Las rutas empiezan en la pestaña General, que es donde está Ajustes.
 const List<TourStop> kFeatureTour = [
   TourStop(
+    icon: Icons.local_fire_department_outlined,
+    color: _coral,
+    title: 'Tu racha',
+    body: 'Cuenta los días seguidos en que escuchas al menos un canto, para que no se te pase ninguno. '
+        'La ves en Inicio, en Estadísticas y en el widget.',
+    steps: [
+      'En Inicio, bajo el «Mensaje de hoy», la tarjeta «Tu racha» muestra tus días seguidos, tu mejor racha y la semana en curso.',
+      'Un canto cuenta a partir de 30 segundos (o la mitad si es muy corto); la racha se mantiene hasta medianoche.',
+      'Toca la tarjeta para abrir Estadísticas: un calendario de las últimas cinco semanas marca los días en que escuchaste.',
+      'En el widget de la pantalla de inicio, un chip con llama muestra tu racha y cambia solo a medianoche.',
+    ],
+    action: TourAction.stats,
+  ),
+  TourStop(
+    icon: Icons.tablet_mac_outlined,
+    color: _indigo,
+    title: 'En iPad y tablets',
+    body: 'Acaplayer aprovecha la pantalla grande: navegación lateral, listas con su detalle al lado y el reproductor con paneles.',
+    steps: [
+      'En tablet la navegación pasa a un riel lateral; en pantallas anchas, a una barra lateral con buscador.',
+      'En Biblioteca apaisada, la lista queda a la izquierda y el álbum o artista se abre al lado sin cambiar de pantalla.',
+      'En el reproductor apaisado, un panel lateral muestra Letra, Cola y Mis notas junto a la portada.',
+    ],
+  ),
+  TourStop(
     icon: Icons.menu_book_outlined,
     color: _amber,
     title: 'Devocional musical',
-    body: 'El «Mensaje de hoy» ahora abre un devocional completo: versículo, una reflexión y una oración breves, '
+    body: 'El «Mensaje de hoy» abre un devocional completo: versículo, una reflexión y una oración breves cada día, '
         'y el canto del día elegido para ese pasaje. Funciona sin conexión.',
     steps: [
       'En Inicio, toca la tarjeta «Mensaje de hoy» o «Leer devocional ›» (también desde la notificación diaria).',
@@ -110,7 +135,7 @@ const List<TourStop> kFeatureTour = [
       'En la pestaña General: Ajustes › Inicio y widget.',
       'Toca «Agregar a la pantalla de inicio» y confirma dónde ponerlo.',
       'En «Mascota» elige quién acompaña los cantos, o ninguna.',
-      'Desde el widget puedes reproducir, pausar y cambiar de canción.',
+      'Los botones anterior, reproducir y siguiente son ahora más grandes, y el chip con llama muestra tu racha.',
     ],
     action: TourAction.homeSettings,
   ),
@@ -125,13 +150,15 @@ const List<TourStop> kFeatureTour = [
       'En la pantalla del auto abre Acaplayer desde el selector de apps de música.',
       'Pestañas: Favoritas, Mis listas, Recientes y Explorar (álbumes, artistas, listas inteligentes…).',
       'Di «pon [nombre de la canción] en Acaplayer» para buscar por voz.',
+      'En el reproductor del coche hay botones de «Favorita» y «Aleatorio».',
     ],
   ),
   TourStop(
     icon: Icons.touch_app_outlined,
     color: _violet,
     title: 'Reproductor y gestos',
-    body: 'La portada ocupa toda la pantalla y casi todo se maneja con el dedo.',
+    body: 'La portada ocupa toda la pantalla y casi todo se maneja con el dedo. El siguiente canto se prepara '
+        'mientras suena el actual, así la portada y la letra ya están listas al cambiar.',
     steps: [
       'Desliza la portada a los lados para cambiar de canción; tócala dos veces para marcarla favorita.',
       'Los botones ⟲10 y ⟳10 retroceden o adelantan 10 segundos.',
@@ -197,7 +224,7 @@ const List<TourStop> kFeatureTour = [
     body: 'Los ajustes ahora están ordenados por temas, y debajo de cada uno se lee cómo está.',
     steps: [
       'En la pestaña General, toca un tema de Ajustes para ver sus opciones.',
-      'En Ajustes › Apariencia, apaga «Animaciones» si el teléfono va lento.',
+      'En Ajustes › Apariencia › Rendimiento: Automático detecta teléfonos con poca memoria y los aligera solo; también puedes forzar Ligero o Completo.',
       'Ahí mismo eliges el modo oscuro, el «Color de acento» y la «Tipografía».',
     ],
     action: TourAction.appearanceSettings,

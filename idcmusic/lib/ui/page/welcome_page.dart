@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -44,7 +45,7 @@ class WelcomeScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Column(
           children: [
             Expanded(
@@ -103,7 +104,7 @@ class WelcomeScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

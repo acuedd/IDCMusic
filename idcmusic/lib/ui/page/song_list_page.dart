@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'package:church_of_christ/utils/downloads_flag.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
 
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -29,11 +30,11 @@ class SongListPage extends StatefulWidget {
   }
 
   /// Arma la cola en el [SongModel] y abre el reproductor. Con [shuffle] suena
-  /// una muestra de como mucho [SongModel.maxShuffleQueue] canciones.
+  /// una muestra de como mucho [SongModel.shuffleMax] canciones.
   static void play(BuildContext context, List<Song> queue, {int index = 0, bool shuffle = false}) {
     if (queue.isEmpty) return;
-    final list = shuffle ? SongModel.sampleForShuffle(queue) : queue;
     final songModel = context.read<SongModel>();
+    final list = shuffle ? songModel.shuffled(queue) : queue;
     songModel.setSongs(list, context);
     songModel.setCurrentIndex(shuffle ? 0 : index);
     Navigator.push(context, MaterialPageRoute(builder: (_) => const PlayPage(nowPlay: true)));
@@ -66,7 +67,7 @@ class _SongListPageState extends State<SongListPage> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     );
     return Scaffold(
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Column(
           children: [
             AppBarCarrousel(title: widget.title),
@@ -103,7 +104,7 @@ class _SongListPageState extends State<SongListPage> {
                         ),
                       ),
                     ],
-                    if (!Platform.isIOS) ...[
+                    if (kDownloadsEnabled) ...[
                       const SizedBox(width: 8),
                       DownloadAllButton(songs: () async => widget.songs, outlined: true),
                     ],
@@ -122,7 +123,7 @@ class _SongListPageState extends State<SongListPage> {
             ),
           ],
         ),
-      ),
+      )),
       bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
     );
   }

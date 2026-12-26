@@ -31,7 +31,7 @@ const kStoryWithAudio = 'story_with_audio';
 ///
 /// Es la única pieza que conecta la UI con [StoryShareService] y
 /// [StoryVideoService]: lee la letra guardada una vez al abrir y pasa al
-/// servicio el canto y el estilo. Con [video] (solo Android) ofrece «Con el
+/// servicio el canto y el estilo. Con [video] (Android e iOS) ofrece «Con el
 /// audio», y si el vídeo no se puede crear comparte la imagen. Con el audio
 /// activo deja elegir qué fragmento de 20 s se usa sobre la forma de onda
 /// mientras suena en bucle, el movimiento de la portada y, con ajustes del

@@ -1,5 +1,5 @@
+import 'package:church_of_christ/utils/downloads_flag.dart';
 import 'dart:async';
-import 'dart:io';
 
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
@@ -215,7 +215,7 @@ class PlayerState extends State<Player> {
                       icon: Icon(Icons.sd_storage_outlined,
                           size: 25.0, color: muted),
                     )
-                  else if (!Platform.isIOS)
+                  else if (kDownloadsEnabled)
                     IconButton(
                       tooltip: downloadModel.isDownload(song)
                           ? 'Descargada'

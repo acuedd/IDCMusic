@@ -9,10 +9,12 @@ import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_bridge.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:church_of_christ/utils/app_share.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// El vídeo no se pudo crear; quien llama comparte la imagen en su lugar.
@@ -47,7 +49,7 @@ class StoryVideoService {
         _audioLoader = audioLoader ?? ((url) async => (await (cache ?? DefaultCacheManager()).getSingleFile(url)).path),
         _tempDir = tempDir,
         _localAudio = localAudio ?? ((_) => null),
-        _sharer = sharer ?? ((p) => SharePlus.instance.share(p));
+        _sharer = sharer ?? ((p) => AppShare.share(p));
 
   final StoryShareService _images;
   final StoryVideoBridge _bridge;
@@ -62,7 +64,7 @@ class StoryVideoService {
 
   Directory get _dir => _tempDir ?? StorageManager.temporaryDirectory;
 
-  /// Si la plataforma puede crear el vídeo (solo Android).
+  /// Si la plataforma puede crear el vídeo (Android e iOS).
   bool get isSupported => _bridge.isSupported;
 
   static String fileNameFor(Song song) =>
@@ -99,6 +101,7 @@ class StoryVideoService {
         roundCover: coverMotion == CoverMotion.spin,
         devotional: devotional);
     final cover = await _images.buildCoverFile(song);
+    final mascotFrames = await _mascotFrames(m);
     final String out;
     try {
       out = await _bridge
@@ -114,6 +117,7 @@ class StoryVideoService {
             mascot: m.key,
             mascotRect: _ints(StoryCard.mascotRectFor(style, mascotCorner)),
             coverMotion: coverMotion.key,
+            mascotFrames: mascotFrames,
           )
           .timeout(encodeTimeout);
     } on MissingPluginException {
@@ -128,6 +132,25 @@ class StoryVideoService {
       text: Utils.songShareText(song),
       files: [XFile(out, mimeType: 'video/mp4')],
     ));
+  }
+
+  /// Los cuatro fotogramas de [mascot] en PNG del tamaño con que se ven en la
+  /// tarjeta; `null` sin mascota. Si no se pueden pintar, el vídeo sigue sin
+  /// ellos (la tarjeta base ya lleva la mascota quieta).
+  Future<List<String>?> _mascotFrames(WidgetMascot mascot) async {
+    if (mascot == WidgetMascot.none) return null;
+    try {
+      final paths = <String>[];
+      for (var frame = 0; frame < MascotFrames.count; frame++) {
+        final file = File('${_dir.path}/mascota_${mascot.key}_${frame + 1}.png');
+        await file.writeAsBytes(await MascotFrames.render(mascot, frame, StoryCard.mascotSide.round()));
+        paths.add(file.path);
+      }
+      return paths;
+    } catch (e) {
+      debugPrint('StoryVideoService: fotogramas de la mascota ($e)');
+      return null;
+    }
   }
 
   /// `random` se fija por el título (la misma en cada intento del mismo

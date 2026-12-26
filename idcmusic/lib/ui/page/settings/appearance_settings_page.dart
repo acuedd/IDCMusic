@@ -1,3 +1,4 @@
+import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/page/settings/settings_scaffold.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
@@ -5,13 +6,15 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Ajustes › Apariencia: modo oscuro, animaciones, color de acento y tipografía.
+/// Ajustes › Apariencia: modo oscuro, rendimiento, animaciones, color de acento y tipografía.
 class AppearanceSettingsPage extends StatelessWidget {
   const AppearanceSettingsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeModel>();
+    final performance = context.watch<PerformanceModel?>();
+    final forcedStill = performance != null && !performance.profile.animations;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return SettingsScaffold(title: 'Apariencia', children: [
       SettingsGroup(children: [
@@ -29,15 +32,18 @@ class AppearanceSettingsPage extends StatelessWidget {
                   ? null
                   : (v) => theme.switchTheme(useDarkMode: v),
         ),
+        if (performance != null) _PerformanceSetting(performance),
         SwitchListTile(
           key: const ValueKey('settings-animations'),
           secondary: const LeadIcon(Icons.animation_rounded, Color(0xFF2EA8A0)),
           title: const Text('Animaciones'),
-          subtitle: Text(theme.animations
-              ? 'Desactívalas si el teléfono va lento'
-              : 'Sin movimiento: las pantallas cambian al instante'),
-          value: theme.animations,
-          onChanged: theme.setAnimations,
+          subtitle: Text(forcedStill
+              ? 'El modo ligero las mantiene apagadas'
+              : theme.animations
+                  ? 'Desactívalas si el teléfono va lento'
+                  : 'Sin movimiento: las pantallas cambian al instante'),
+          value: theme.animations && !forcedStill,
+          onChanged: forcedStill ? null : theme.setAnimations,
         ),
         // Plegado: la paleta ocupa media pantalla y se cambia una vez.
         ExpansionTile(
@@ -89,6 +95,51 @@ class AppearanceSettingsPage extends StatelessWidget {
           ),
         ),
       ]),
+    ]);
+  }
+}
+
+/// Nivel detectado en el teléfono y elección del usuario.
+class _PerformanceSetting extends StatelessWidget {
+  final PerformanceModel performance;
+  const _PerformanceSetting(this.performance);
+
+  static const _labels = {
+    PerformanceMode.auto: 'Automático',
+    PerformanceMode.light: 'Ligero',
+    PerformanceMode.full: 'Completo',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ListTile(
+        leading: const LeadIcon(Icons.speed_rounded, Color(0xFF42A5F5)),
+        title: const Text('Rendimiento'),
+        subtitle: Text('Detectado: ${performance.describeDetected()}'),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        child: SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<PerformanceMode>(
+            key: const ValueKey('settings-performance'),
+            showSelectedIcon: false,
+            segments: [
+              for (final MapEntry(key: mode, value: label) in _labels.entries)
+                ButtonSegment(value: mode, label: Text(label)),
+            ],
+            selected: {performance.mode},
+            onSelectionChanged: (s) => performance.setMode(s.first),
+          ),
+        ),
+      ),
+      if (performance.modeChanged)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: Text('Los cambios del motor se aplican al reabrir la app',
+              style: TextStyle(fontSize: 12.5, color: AppPalette.mutedOf(context))),
+        ),
     ]);
   }
 }

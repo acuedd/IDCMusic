@@ -5,17 +5,22 @@ import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/equalizer_model.dart';
+import 'package:church_of_christ/model/failed_tracks.dart';
 import 'package:church_of_christ/model/radio.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/provider/view_state_refresh_list_model.dart';
 import 'package:church_of_christ/service/base_repository.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 export 'package:church_of_christ/player/audio/audio_engine.dart' show RepeatMode, EngineSnapshot;
+
+part 'song.dart';
+part 'song_model_failures.dart';
 
 class AlbumListModel extends ViewStateRefreshListModel<Song> {
   final String? input;
@@ -61,23 +66,48 @@ class SongListModel extends ViewStateRefreshListModel<Song> {
 /// reproducible; [canGoNext] y [canGoPrevious] dicen si los botones de
 /// siguiente y anterior tienen a dónde ir.
 class SongModel with ChangeNotifier {
-  /// Tiempo máximo que una pista puede quedarse "cargando" sin avanzar.
+  /// Tiempo máximo que una pista puede quedarse "cargando" sin recibir datos;
+  /// al reintentar una que ya había fallado se espera el doble.
   static const Duration loadTimeout = Duration(seconds: 12);
+
+  /// Espera antes del único reintento sin aviso tras un corte de red.
+  static const Duration silentRetryDelay = Duration(seconds: 2);
 
   /// Pausa antes de saltar automáticamente tras un fallo, para que se lea el aviso.
   static const Duration autoSkipDelay = Duration(milliseconds: 1500);
 
-  SongModel({AudioEngine? engine, Future<void>? ready})
-      : engine = engine ?? JustAudioEngine(ready: ready, shouldPauseOnUnplug: _readPauseOnUnplug) {
+  /// [positionPeriod], [audioBufferSeconds], [shuffleMax] y [crossfadeAllowed]
+  /// salen del nivel de rendimiento y quedan fijos hasta reabrir la app.
+  /// [connectivity] avisa de los cambios de red; por defecto, los del
+  /// dispositivo, salvo con un motor inyectado (tests).
+  SongModel(
+      {AudioEngine? engine,
+      Future<void>? ready,
+      Duration positionPeriod = JustAudioEngine.defaultPositionPeriod,
+      this.shuffleMax = maxShuffleQueue,
+      this.crossfadeAllowed = true,
+      int audioBufferSeconds = JustAudioEngine.defaultBufferSeconds,
+      AudioEngine Function({Duration positionPeriod, int audioBufferSeconds})? engineFactory,
+      Stream<List<ConnectivityResult>>? connectivity})
+      : engine = engine ??
+            engineFactory?.call(positionPeriod: positionPeriod, audioBufferSeconds: audioBufferSeconds) ??
+            JustAudioEngine(
+                ready: ready,
+                shouldPauseOnUnplug: _readPauseOnUnplug,
+                positionPeriod: positionPeriod,
+                audioBufferSeconds: audioBufferSeconds) {
     _subs.add(this.engine.snapshots.listen(_onSnapshot));
     _subs.add(this.engine.errors.listen(_onEngineFailed));
+    final injected = engine != null || engineFactory != null;
+    final network = connectivity ?? (injected ? null : Connectivity().onConnectivityChanged);
+    if (network != null) _subs.add(network.listen(_onConnectivity, onError: (Object _) {}));
     final saved = _prefs?.getDouble(kPlaybackSpeed);
     if (saved != null && saved >= minSpeed && saved <= maxSpeed) _speed = _roundSpeed(saved);
     final savedPitch = _prefs?.getInt(kPlaybackPitch);
     if (savedPitch != null && savedPitch >= minPitch && savedPitch <= maxPitch) _pitch = savedPitch;
     _crossfadeSeconds = _prefs?.getInt(kCrossfadeSeconds) ?? 0;
     if (!crossfadeOptions.contains(_crossfadeSeconds)) _crossfadeSeconds = 0;
-    if (_crossfadeSeconds > 0) _guard(() => this.engine.setCrossfade(_crossfadeSeconds));
+    if (_crossfadeSeconds > 0) _applyCrossfade();
     final eq = this.engine.equalizer;
     if (eq != null) equalizer = EqualizerModel(eq, _prefs);
   }
@@ -95,12 +125,17 @@ class SongModel with ChangeNotifier {
   int _crossfadeSeconds = 0;
   int get crossfadeSeconds => _crossfadeSeconds;
 
+  /// `false` en modo ligero: el motor no funde, pero lo elegido se conserva.
+  final bool crossfadeAllowed;
+
+  Future<void> _applyCrossfade() => _guard(() => engine.setCrossfade(crossfadeAllowed ? _crossfadeSeconds : 0));
+
   Future<void> setCrossfade(int seconds) async {
     if (!crossfadeOptions.contains(seconds) || seconds == _crossfadeSeconds) return;
     _crossfadeSeconds = seconds;
     _prefs?.setInt(kCrossfadeSeconds, seconds);
     notifyListeners();
-    await _guard(() => engine.setCrossfade(seconds));
+    await _applyCrossfade();
   }
 
   // ---- auriculares ---------------------------------------------------------
@@ -416,7 +451,11 @@ class SongModel with ChangeNotifier {
   List<int> _shuffleIndices = const [];
   RepeatMode _repeat = RepeatMode.off;
   String? _error;
-  final Set<String> _failedIds = {};
+  final FailedTracks _failed = FailedTracks();
+
+  /// Pista en la que se detuvo la reproducción por un fallo. Sigue detenida
+  /// aunque su marca en [_failed] caduque: hay que volver a abrirla.
+  String? _stoppedId;
 
   bool get isPlaying => _isPlaying;
   bool get isBuffering => _isBuffering;
@@ -425,7 +464,7 @@ class SongModel with ChangeNotifier {
   Duration get buffered => _buffered;
   RepeatMode get repeat => _repeat;
   String? get lastError => _error;
-  Set<String> get failedIds => Set.unmodifiable(_failedIds);
+  Set<String> get failedIds => _failed.ids;
 
   /// Instantáneas crudas del motor, para widgets que se redibujan con la
   /// posición (barra de progreso) sin rehacer toda la pantalla.
@@ -495,11 +534,11 @@ class SongModel with ChangeNotifier {
   /// La pista actual falló y está detenida.
   bool get currentFailed {
     final cur = currentSongOrNull;
-    return cur != null && _failedIds.contains(_idOf(cur)) && !_isPlaying;
+    return cur != null && !_isPlaying && (_stoppedId == _idOf(cur) || _failed.isFailed(_idOf(cur)));
   }
 
   Iterable<int> get _playableIndices =>
-      Iterable<int>.generate(_songs.length).where((i) => !_failedIds.contains(_idOf(_songs[i])));
+      Iterable<int>.generate(_songs.length).where((i) => !_failed.isFailed(_idOf(_songs[i])));
 
   bool get _hasOtherPlayable => _playableIndices.any((i) => i != _currentSongIndex);
 
@@ -520,6 +559,14 @@ class SongModel with ChangeNotifier {
     return _playableIndices.any((i) => i < _currentSongIndex);
   }
 
+  /// La pista que sonará después, o `null` si no hay o no se sabe: con
+  /// aleatorio el orden lo lleva el motor.
+  Song? get nextSongOrNull {
+    if (_shuffleEngine || _practiceLock) return null;
+    final next = _nextPlayable(_currentSongIndex) ?? (_repeat == RepeatMode.all ? _playableIndices.firstOrNull : null);
+    return next == null || next == _currentSongIndex ? null : _songs[next];
+  }
+
   void setCurrentIndex(int index) {
     _currentSongIndex = index;
     _pendingIndex = index;
@@ -530,6 +577,12 @@ class SongModel with ChangeNotifier {
   /// Tope de la cola que arma «Aleatorio»: cargar el catálogo entero en el
   /// motor congela la interfaz.
   static const int maxShuffleQueue = 300;
+
+  /// Tope de este teléfono, como mucho [maxShuffleQueue].
+  final int shuffleMax;
+
+  /// Muestra barajada de [songs] con el tope de este teléfono.
+  List<Song> shuffled(List<Song> songs) => sampleForShuffle(songs, max: shuffleMax);
 
   /// Muestra barajada de como mucho [max] canciones de [songs], sin repetir
   /// posiciones ni modificar la lista recibida.
@@ -558,7 +611,9 @@ class SongModel with ChangeNotifier {
   /// marcadas como fallidas; si cambia, se olvidan.
   void setQueue(List<Song> songs, {LocalPathResolver? localPathOf}) {
     if (!_sameQueue(_songs, songs)) {
-      _failedIds.clear();
+      _failed.clear();
+      _stoppedId = null;
+      _cancelRetry();
       // El motor aún tiene la cola anterior: su índice ya no describe esta.
       _pendingIndex = _currentSongIndex;
     }
@@ -617,7 +672,7 @@ class SongModel with ChangeNotifier {
     await stop();
     _songs = [];
     _currentSongIndex = 0;
-    _failedIds.clear();
+    _failed.clear();
     _restoredPending = false;
     _pendingSeek = null;
     _saveQueue();
@@ -631,7 +686,7 @@ class SongModel with ChangeNotifier {
     if (index < 0 || index >= _songs.length) return;
     final removingCurrent = index == _currentSongIndex;
     final removed = _songs.removeAt(index);
-    _failedIds.remove(_idOf(removed));
+    _failed.remove(_idOf(removed));
     _saveQueue();
     if (_songs.isEmpty) {
       _currentSongIndex = 0;
@@ -720,14 +775,14 @@ class SongModel with ChangeNotifier {
 
   int? _nextPlayable(int from) {
     for (var i = from + 1; i < _songs.length; i++) {
-      if (!_failedIds.contains(_idOf(_songs[i]))) return i;
+      if (!_failed.isFailed(_idOf(_songs[i]))) return i;
     }
     return null;
   }
 
   int? _previousPlayable(int from) {
     for (var i = from - 1; i >= 0; i--) {
-      if (!_failedIds.contains(_idOf(_songs[i]))) return i;
+      if (!_failed.isFailed(_idOf(_songs[i]))) return i;
     }
     return null;
   }
@@ -743,37 +798,32 @@ class SongModel with ChangeNotifier {
 
   Timer? _loadTimer;
   int? _loadTimerIndex;
+  Duration _loadMargin = loadTimeout;
 
-  void _cancelLoadTimer() {
-    _loadTimer?.cancel();
-    _loadTimer = null;
-    _loadTimerIndex = null;
-  }
+  /// Reintento silencioso en espera; mientras exista, el motor está parado.
+  Timer? _retryTimer;
+  bool _silentRetried = false;
 
-  void _armLoadTimer(int index) {
-    if (_loadTimer != null && _loadTimerIndex == index) return;
-    _cancelLoadTimer();
-    _loadTimerIndex = index;
-    _loadTimer = Timer(loadTimeout, () {
-      if (_disposed) return;
-      if (_isBuffering && _currentSongIndex == index) {
-        _onEngineFailed('tarda demasiado en cargar');
-      }
-    });
-  }
+  /// Cómo se abrió la pista, para que el reintento la abra igual.
+  bool _autoplay = true;
+  Duration _openPosition = Duration.zero;
+
+  /// El motor no tiene nada cargado: los controles deben reabrir la cola.
+  bool get _mustReopen => currentFailed || _retryTimer != null;
 
   /// `play()` del motor puede no completarse hasta que la pista se pause o
   /// termine, así que no se espera: los fallos llegan por el stream de errores.
   void _startPlayback() {
+    _autoplay = true;
     final gen = _generation;
     engine.play().catchError((Object e) {
       if (!_disposed && gen == _generation) {
-        _onEngineFailed(e is EngineFailure ? e.message : 'error de reproducción');
+        _onEngineFailed(e is EngineFailure ? e : const EngineFailure('error de reproducción'));
       }
     });
   }
 
-  Future<void> _openAt(int index, {Duration? position, bool autoplay = true}) async {
+  Future<void> _openAt(int index, {Duration? position, bool autoplay = true, bool isRetry = false, bool silent = false}) async {
     if (_songs.isEmpty) return;
     _generation++;
     final gen = _generation;
@@ -789,8 +839,16 @@ class SongModel with ChangeNotifier {
     _isBuffering = true;
     _position = initial ?? Duration.zero;
     _duration = null;
+    _buffered = Duration.zero;
+    _stoppedId = null;
+    _cancelRetry();
+    _silentRetried = silent;
+    _autoplay = autoplay;
+    _openPosition = _position;
     _error = null;
     notifyListeners();
+    _cancelLoadTimer();
+    _loadMargin = isRetry ? loadTimeout * 2 : loadTimeout;
     _armLoadTimer(_currentSongIndex);
     try {
       await engine.setQueue(_songs,
@@ -809,12 +867,12 @@ class SongModel with ChangeNotifier {
         return;
       }
       _startPlayback();
-    } catch (_) {
+    } catch (e) {
       // El motor ya emitió el error por su stream; aquí solo garantizamos
       // que el estado no quede "cargando".
       if (gen == _generation) _pendingIndex = null;
       if (gen == _generation && _isBuffering && !_handlingFailure) {
-        _onEngineFailed('no se pudo cargar');
+        _onEngineFailed(e is EngineFailure ? e : const EngineFailure('no se pudo cargar'));
       }
     }
   }
@@ -827,8 +885,8 @@ class SongModel with ChangeNotifier {
   Future<void> open({int? startIndex, Duration? position, bool autoplay = true}) async {
     if (_songs.isEmpty) return;
     final index = (startIndex ?? _pendingIndex ?? _currentSongIndex).clamp(0, _songs.length - 1);
-    _failedIds.remove(_idOf(_songs[index]));
-    await _openAt(index, position: position, autoplay: autoplay);
+    final isRetry = _failed.remove(_idOf(_songs[index]));
+    await _openAt(index, position: position, autoplay: autoplay, isRetry: isRetry);
   }
 
   Future<void> retry() => open();
@@ -841,13 +899,18 @@ class SongModel with ChangeNotifier {
     final index = _pendingIndex != null ? _currentSongIndex : (s.currentIndex ?? _currentSongIndex);
     final stillLoading = s.isBuffering && s.position == Duration.zero;
     if (stillLoading) {
+      // Siguen llegando datos: la red es lenta, pero la pista no ha fallado.
+      if (index == _currentSongIndex && s.buffered > _buffered) _cancelLoadTimer();
+      if (index != _currentSongIndex) _loadMargin = loadTimeout;
       _armLoadTimer(index);
     } else {
       _cancelLoadTimer();
     }
+    // Esperando el reintento el motor está parado, pero la pista sigue cargando.
+    final buffering = s.isBuffering || _retryTimer != null;
     final changed = index != _currentSongIndex ||
         s.isPlaying != _isPlaying ||
-        s.isBuffering != _isBuffering ||
+        buffering != _isBuffering ||
         s.duration != _duration ||
         s.repeat != _repeat ||
         s.shuffle != _shuffleEngine ||
@@ -861,7 +924,7 @@ class SongModel with ChangeNotifier {
     _checkLoop(index, s.position);
     if (index < _songs.length) _currentSongIndex = index;
     _isPlaying = s.isPlaying;
-    _isBuffering = s.isBuffering;
+    _isBuffering = buffering;
     _position = s.completed ? (s.duration ?? s.position) : s.position;
     _duration = s.duration;
     _buffered = s.buffered;
@@ -869,7 +932,16 @@ class SongModel with ChangeNotifier {
     _shuffleIndices = s.shuffleIndices;
     _repeat = s.repeat;
     // Si la pista avanza, el error anterior ya no aplica.
-    if (s.isPlaying && s.position > Duration.zero) _error = null;
+    var recovered = false;
+    if (s.isPlaying && s.position > Duration.zero) {
+      _error = null;
+      if (!s.isBuffering && _pendingIndex == null) {
+        _stoppedId = null;
+        if (indexChanged || s.position > _openPosition) _silentRetried = false;
+        final cur = currentSongOrNull;
+        recovered = cur != null && _failed.remove(_idOf(cur));
+      }
+    }
     _trackListened(_position);
     if (stopped && !s.completed) {
       _emitListened(_songListened);
@@ -892,56 +964,11 @@ class SongModel with ChangeNotifier {
         _songStarted.add(song);
       }
     }
-    if (changed || crossed3s) notifyListeners();
+    if (changed || crossed3s || recovered) notifyListeners();
     if (s.completed) {
       _flushListened();
       // La cola terminó de verdad (con repetir, el motor no completa).
       if (_repeat == RepeatMode.off) _fillRadio();
-    }
-  }
-
-  Future<void> _onEngineFailed(String message) async {
-    if (_disposed) return;
-    // Error repetido de la misma pista (stream + rechazo de play()) o error
-    // que llega mientras ya se gestiona un fallo.
-    if (_handlingFailure || currentFailed) return;
-    _cancelLoadTimer();
-    final cur = currentSongOrNull;
-    if (cur == null) {
-      _error = message;
-      _isPlaying = false;
-      _isBuffering = false;
-      notifyListeners();
-      return;
-    }
-    _failedIds.add(_idOf(cur));
-    if (_localPathOf?.call(cur) != null) onLocalSourceFailed?.call();
-    final next = _practiceLock ? null : _nextPlayable(_currentSongIndex);
-    final title = (cur.title ?? '').isEmpty ? 'esta pista' : cur.title!;
-
-    _isPlaying = false;
-    _isBuffering = false;
-    if (next == null) {
-      _error = 'No se pudo reproducir "$title": $message.';
-      debugPrint('SongModel: $_error');
-      notifyListeners();
-      return;
-    }
-
-    _handlingFailure = true;
-    final gen = _generation;
-    try {
-      _error = 'No se pudo reproducir "$title" ($message). Pasando a la siguiente…';
-      debugPrint('SongModel: $_error');
-      _notices.add('No se pudo reproducir "$title": $message. Saltando a la siguiente.');
-      notifyListeners();
-      await Future<void>.delayed(autoSkipDelay);
-      if (_disposed) return;
-      // Si mientras tanto el usuario eligió otra cosa, no interferimos.
-      if (gen != _generation || currentSongOrNull != cur) return;
-      await _openAt(next);
-    } finally {
-      _handlingFailure = false;
     }
   }
 
@@ -1026,7 +1053,7 @@ class SongModel with ChangeNotifier {
   Future<void> playOrPause() async {
     if (!hasSongs) return;
     if (_restoredPending) return open();
-    if (currentFailed) return retry();
+    if (_mustReopen) return retry();
     if (_isPlaying) {
       await _guard(engine.pause);
     } else {
@@ -1036,6 +1063,7 @@ class SongModel with ChangeNotifier {
 
   Future<void> play() => playOrPause();
   Future<void> pause() async {
+    _autoplay = false; // un reintento en espera no debe ponerse a sonar
     await _guard(engine.pause);
     _savePosition(force: true);
   }
@@ -1071,6 +1099,7 @@ class SongModel with ChangeNotifier {
     _savePosition(force: true);
     flushQueueSave();
     _cancelLoadTimer();
+    _cancelRetry();
     _resetLoop();
     await _guard(engine.stop);
     _isPlaying = false;
@@ -1081,19 +1110,14 @@ class SongModel with ChangeNotifier {
 
   Future<void> playAt(int index) async {
     if (index < 0 || index >= _songs.length) return;
-    if (_restoredPending) {
-      if (index != _currentSongIndex) _pendingSeek = null;
-      _failedIds.remove(_idOf(_songs[index]));
-      await _openAt(index);
-      return;
-    }
-    if (currentFailed) {
-      _failedIds.remove(_idOf(_songs[index]));
-      await _openAt(index);
-      return;
-    }
+    if (_restoredPending && index != _currentSongIndex) _pendingSeek = null;
+    // La pista detenida o la pedida habían fallado: se vuelve a cargar la cola.
+    final reopen = _restoredPending || _mustReopen;
+    final isRetry = _failed.remove(_idOf(_songs[index]));
+    if (reopen || isRetry) return _openAt(index, isRetry: isRetry);
     _currentSongIndex = index;
     _pendingIndex = index;
+    _loadMargin = loadTimeout;
     notifyListeners();
     await _guard(() async {
       await engine.seekToIndex(index);
@@ -1111,7 +1135,7 @@ class SongModel with ChangeNotifier {
       final n = _nextPlayable(_currentSongIndex);
       if (n != null) return playAt(n);
     }
-    if (currentFailed) {
+    if (_mustReopen) {
       final n = _nextPlayable(_currentSongIndex);
       if (n != null) await _openAt(n);
       return;
@@ -1126,10 +1150,10 @@ class SongModel with ChangeNotifier {
       final restart = _position > const Duration(seconds: 3);
       final p = restart ? _currentSongIndex : (_previousPlayable(_currentSongIndex) ?? _currentSongIndex);
       _pendingSeek = null;
-      _failedIds.remove(_idOf(_songs[p]));
+      _failed.remove(_idOf(_songs[p]));
       return _openAt(p);
     }
-    if (currentFailed) {
+    if (_mustReopen) {
       final p = _previousPlayable(_currentSongIndex);
       if (p != null) await _openAt(p);
       return;
@@ -1180,6 +1204,8 @@ class SongModel with ChangeNotifier {
     notifyListeners();
   }
 
+  void _notify() => notifyListeners();
+
   @override
   void notifyListeners() {
     if (!_disposed) super.notifyListeners();
@@ -1192,6 +1218,7 @@ class SongModel with ChangeNotifier {
     flushQueueSave();
     _disposed = true;
     _cancelLoadTimer();
+    _cancelRetry();
     _sleepTicker?.cancel();
     sleepRemaining.dispose();
     _notices.close();
@@ -1204,108 +1231,4 @@ class SongModel with ChangeNotifier {
     engine.dispose();
     super.dispose();
   }
-}
-
-class Song {
-  String? type;
-  String? link;
-  dynamic songid;
-  String? title;
-  String? author;
-  String? lrc;
-  String? url;
-  String? pic;
-  String? ext;
-  String? annotation1;
-  String? annotation2;
-
-  // ignore: non_constant_identifier_names
-  dynamic name_collection;
-
-  /// Id del álbum en el catálogo (`id_collection`); null en cachés viejas.
-  dynamic idCollection;
-
-  /// Clasificación Vox Estudio guardada (`choral` en la caché); null si la
-  /// pista viene de una caché vieja o del API y hay que leer el título.
-  bool? choralHint;
-  dynamic sourcetype;
-  List<Tag> tags;
-
-  Song({
-    this.type,
-    this.link,
-    this.songid,
-    this.title,
-    this.author,
-    this.lrc,
-    this.url,
-    this.pic,
-    this.ext,
-    this.annotation1,
-    this.annotation2,
-    this.name_collection,
-    this.idCollection,
-    this.choralHint,
-    this.sourcetype,
-    this.tags = const [],
-  });
-
-  Song.fromJsonMap(Map<dynamic, dynamic> map)
-      : type = map["type"]?.toString(),
-        link = map["link"]?.toString(),
-        songid = map["songid"],
-        title = map["title"]?.toString(),
-        author = map["author"]?.toString(),
-        lrc = map["lrc"]?.toString(),
-        url = map["url"]?.toString(),
-        pic = map["pic"]?.toString(),
-        ext = map["ext"]?.toString(),
-        annotation1 = map["has_annotation1"]?.toString(),
-        annotation2 = map["has_annotation2"]?.toString(),
-        name_collection = map["name_collection"],
-        idCollection = map["id_collection"],
-        choralHint = map["choral"] is bool ? map["choral"] as bool : null,
-        sourcetype = map["sourcetype"],
-        tags = (map["tags"] is List)
-            ? (map["tags"] as List).whereType<Map>().map(Tag.fromJson).toList()
-            : const [];
-
-  Map<String, dynamic> toJson() => {
-        'type': type,
-        'link': link,
-        'songid': songid,
-        'title': title,
-        'author': author,
-        'lrc': lrc,
-        'url': url,
-        'pic': pic,
-        'ext': ext,
-        'has_annotation1': annotation1,
-        'has_annotation2': annotation2,
-        'name_collection': name_collection,
-        'id_collection': idCollection,
-        'choral': isChoralPractice,
-        'sourcetype': sourcetype,
-      };
-
-  /// Dos canciones son la misma si tienen el mismo `songid`.
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is Song && songid != null && '${other.songid}' == '$songid');
-
-  @override
-  int get hashCode => '$songid'.hashCode;
-}
-
-class Tag {
-  // ignore: non_constant_identifier_names
-  dynamic id_tag;
-  // ignore: non_constant_identifier_names
-  dynamic name_tag;
-
-  Tag({this.id_tag, this.name_tag});
-
-  factory Tag.fromJson(Map<dynamic, dynamic> json) =>
-      Tag(id_tag: json["id_tag"], name_tag: json["name_tag"]);
 }

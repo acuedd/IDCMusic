@@ -2,9 +2,12 @@ import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/rehearsal_progress_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
+import 'package:church_of_christ/perf/performance_tier.dart';
+import 'package:church_of_christ/player/rehearsal/just_audio_rehearsal_engine.dart';
 import 'package:church_of_christ/player/rehearsal/rehearsal_engine.dart';
 import 'package:church_of_christ/service/file_opener.dart';
 import 'package:church_of_christ/ui/widgets/choral_mix_section.dart';
@@ -18,6 +21,12 @@ import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+/// Motor de mezcla con el tick y la tolerancia del nivel de rendimiento.
+RehearsalEngine Function() rehearsalEngineFactoryFor(BuildContext context) {
+  final profile = context.read<PerformanceModel?>()?.profile ?? PerformanceProfile.forTier(PerformanceTier.high);
+  return () => JustAudioRehearsalEngine(tick: profile.rehearsalTick, tolerance: profile.rehearsalTolerance);
+}
 
 /// Modo práctica coral: con todas las voces descargadas, la mezcla de voces
 /// (volumen, solo, silencio y desfase por voz); si no, una voz a la vez.
@@ -71,7 +80,7 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
       prefs: ChoralPrefs.prefs,
       localPathOf: local,
       initial: widget.initial,
-      engineFactory: widget.engineFactory,
+      engineFactory: widget.engineFactory ?? rehearsalEngineFactoryFor(context),
       downloads: downloads,
     );
     // Cada práctica suma al progreso del canto (si el modo ensayo lo provee).

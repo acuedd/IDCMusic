@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:io';
 
 import 'package:church_of_christ/model/support_model.dart';
@@ -45,7 +46,7 @@ class _AboutScreenState extends State<AboutScreen> {
     // Puede faltar en tests; en iOS no hay Play Billing.
     final support = Platform.isIOS ? null : context.watch<SupportModel?>();
     return Scaffold(
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Column(
           children: <Widget>[
             const AppBarCarrousel(title: "Información"),
@@ -129,6 +130,18 @@ class _AboutScreenState extends State<AboutScreen> {
                       subtitle: 'Gracias por compartir su música',
                       text: Url.thanksToArtist,
                     ),
+                    ListTile(
+                      leading: const LeadIcon(Icons.description_outlined, Color(0xFF78909C)),
+                      title: const Text('Licencias de software'),
+                      subtitle: const Text('Bibliotecas y fuentes que usa la app'),
+                      trailing: Icon(Icons.chevron_right, color: muted),
+                      onTap: () => showLicensePage(
+                        context: context,
+                        applicationName: 'Acaplayer',
+                        applicationVersion: _packageInfo?.version,
+                        applicationLegalese: 'Hecho con ♥ por Ed Acu',
+                      ),
+                    ),
                   ]),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
@@ -140,7 +153,7 @@ class _AboutScreenState extends State<AboutScreen> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

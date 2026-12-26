@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
@@ -15,6 +16,7 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:church_of_christ/utils/app_share.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Detalle de un repertorio: sus cantos, la voz sugerida, compartir por
@@ -51,7 +53,7 @@ class RepertoirePage extends StatelessWidget {
     final r = context.select<RepertoiresModel, Repertoire?>((m) => m.byId(repertoireId));
     final catalog = context.select<HomeModel, Catalog>((h) => h.catalog);
     if (r == null) {
-      return Scaffold(appBar: AppBar(), body: const Center(child: Text('Este repertorio ya no existe')));
+      return Scaffold(appBar: AppBar(), body: ReadableWidth(child: const Center(child: Text('Este repertorio ya no existe'))));
     }
     final all = ChoralSongs.group(catalog.choralSongs);
     final songs = r.songsIn(all);
@@ -71,7 +73,7 @@ class RepertoirePage extends StatelessWidget {
           ),
         ],
       ),
-      body: ReorderableListView(
+      body: ReadableWidth(child: ReorderableListView(
         padding: const EdgeInsets.only(bottom: 32),
         onReorder: (a, b) => context.read<RepertoiresModel>().moveSong(r.id, a, b),
         header: _Header(repertoire: r, songs: songs, all: all, onShare: () => _share(context, r, songs)),
@@ -92,7 +94,7 @@ class RepertoirePage extends StatelessWidget {
               onTap: () => ChoralPracticePage.open(context, c, initial: trackFor(c, r.voice)),
             ),
         ],
-      ),
+      )),
     );
   }
 
@@ -110,7 +112,7 @@ class RepertoirePage extends StatelessWidget {
         ..showSnackBar(const SnackBar(content: Text('Agrega cantos para compartir el repertorio')));
       return;
     }
-    final share = sharer ?? ((p) => SharePlus.instance.share(p));
+    final share = sharer ?? ((p) => AppShare.share(p));
     await share(ShareParams(subject: 'Acaplayer', text: shareText(r, link)));
   }
 

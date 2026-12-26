@@ -18,7 +18,7 @@ class FakeEngine implements AudioEngine {
   @override
   Stream<EngineSnapshot> get snapshots => const Stream.empty();
   @override
-  Stream<String> get errors => const Stream.empty();
+  Stream<EngineFailure> get errors => const Stream.empty();
   @override
   Future<void> setQueue(List<Song> songs, {int startIndex = 0, LocalPathResolver? localPathOf, Duration? initialPosition}) async =>
       calls.add('setQueue:${songs.length}:$startIndex');
@@ -92,6 +92,21 @@ class SequencePlayer extends AudioPlayer {
   Stream<SequenceState> get sequenceStateStream => sequences.stream;
   @override
   Stream<Duration?> get durationStream => durations.stream;
+}
+
+/// Además, con el aleatorio que diga la prueba.
+class ShufflePlayer extends SequencePlayer {
+  bool shuffling = false;
+  @override
+  bool get shuffleModeEnabled => shuffling;
+}
+
+class FakeFavorites extends ChangeNotifier {
+  final ids = <String>{};
+  void set(String id, bool on) {
+    on ? ids.add(id) : ids.remove(id);
+    notifyListeners();
+  }
 }
 
 Song song(int id, String title) => Song(songid: id, title: title, author: 'Coro', url: 'https://x/$id.mp3');
@@ -230,6 +245,127 @@ void main() {
       await publish(sources([1, 2, 3]));
       await publish(sources([1, 2, 3]));
       expect(queues, hasLength(1));
+    });
+  });
+
+  group('controles personalizados (Android Auto)', () {
+    late ShufflePlayer player;
+    late FakeFavorites favorites;
+    late List<MediaItem> toggled;
+    late AcaplayerAudioHandler auto;
+
+    Future<void> playing(int id) async {
+      player.sequences.add(SequenceState(
+        sequence: [AudioSource.uri(Uri.parse('https://x/$id.mp3'), tag: MediaItem(id: '$id', title: 'S$id'))],
+        currentIndex: 0,
+        shuffleIndices: const [0],
+        shuffleModeEnabled: player.shuffling,
+        loopMode: LoopMode.off,
+      ));
+      await pumpEventQueue();
+    }
+
+    List<MediaControl> controls() => auto.playbackState.value.controls;
+    String iconOf(String name) => controls().singleWhere((c) => c.customAction?.name == name).androidIcon;
+
+    setUp(() async {
+      player = ShufflePlayer();
+      favorites = FakeFavorites();
+      toggled = [];
+      auto = AcaplayerAudioHandler(
+        isFavorite: favorites.ids.contains,
+        favoritesChanges: favorites,
+        onToggleFavorite: (item) async => toggled.add(item),
+      )..attach(transport: engine, player: player);
+      player.durations.add(const Duration(seconds: 10));
+      await pumpEventQueue();
+    });
+
+    tearDown(() => auto.dispose());
+
+    test('[TC-001] apagados: iconos vacíos, en los extremos de los mandos de siempre', () async {
+      await playing(1);
+      expect(controls().map((c) => c.customAction?.name ?? c.action.name),
+          ['favorite', 'skipToPrevious', 'play', 'skipToNext', 'shuffle', 'stop']);
+      expect(controls()[0].label, 'Favorita');
+      expect(controls()[4].label, 'Aleatorio');
+      expect(iconOf('favorite'), 'drawable/ic_auto_favorite');
+      expect(iconOf('shuffle'), 'drawable/ic_auto_shuffle');
+    });
+
+    test('[TC-001] la vista compacta sigue siendo anterior, reproducir y siguiente', () async {
+      await playing(1);
+      // audio_service aplica los índices solo a los controles nativos.
+      final native = controls().where((c) => c.customAction == null).toList();
+      expect(auto.playbackState.value.androidCompactActionIndices!.map((i) => native[i].action),
+          [MediaAction.skipToPrevious, MediaAction.play, MediaAction.skipToNext]);
+    });
+
+    test('[TC-002] favorita y aleatorio encendidos', () async {
+      favorites.ids.add('1');
+      player.shuffling = true;
+      await playing(1);
+      expect(iconOf('favorite'), 'drawable/ic_auto_favorite_on');
+      expect(iconOf('shuffle'), 'drawable/ic_auto_shuffle_on');
+    });
+
+    test('[TC-002] al cambiar de canción el corazón es el de la nueva', () async {
+      favorites.ids.add('2');
+      await playing(1);
+      expect(iconOf('favorite'), 'drawable/ic_auto_favorite');
+      await playing(2);
+      expect(iconOf('favorite'), 'drawable/ic_auto_favorite_on');
+    });
+
+    test('[TC-003] un cambio en favoritas vuelve a publicar el estado', () async {
+      await playing(1);
+      final states = <PlaybackState>[];
+      final sub = auto.playbackState.skip(1).listen(states.add);
+      favorites.set('1', true);
+      await pumpEventQueue();
+      expect(states, hasLength(1));
+      expect(iconOf('favorite'), 'drawable/ic_auto_favorite_on');
+      favorites.set('1', false);
+      expect(iconOf('favorite'), 'drawable/ic_auto_favorite');
+      await sub.cancel();
+    });
+
+    test('[TC-004] favorita avisa con la canción actual; aleatorio alterna el motor', () async {
+      await playing(1);
+      await auto.customAction('favorite');
+      expect(toggled.map((m) => m.id), ['1']);
+
+      await auto.customAction('shuffle');
+      expect(engine.calls, ['shuffle:true']);
+      player.shuffling = true;
+      await playing(2);
+      await auto.customAction('shuffle');
+      expect(engine.calls, ['shuffle:true', 'shuffle:false']);
+    });
+
+    test('[TC-005] sin canción o con un nombre desconocido no pasa nada', () async {
+      await auto.customAction('favorite');
+      await auto.customAction('otra');
+      expect(toggled, isEmpty);
+      expect(engine.calls, isEmpty);
+    });
+
+    test('sin favoritas conectadas, los controles son los de siempre', () async {
+      handler.attach(transport: engine, player: player);
+      await pumpEventQueue();
+      favorites.notifyListeners();
+      expect(handler.playbackState.value.controls.map((c) => c.action),
+          [MediaAction.skipToPrevious, MediaAction.play, MediaAction.skipToNext, MediaAction.stop]);
+    });
+
+    test('tras dispose ya no escucha las favoritas', () async {
+      final other = FakeFavorites();
+      final h = AcaplayerAudioHandler(isFavorite: other.ids.contains, favoritesChanges: other);
+      // ignore: invalid_use_of_protected_member
+      expect(other.hasListeners, isTrue);
+      await h.dispose();
+      // ignore: invalid_use_of_protected_member
+      expect(other.hasListeners, isFalse);
     });
   });
 

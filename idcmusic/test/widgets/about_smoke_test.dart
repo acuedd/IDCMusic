@@ -34,4 +34,33 @@ void main() {
     expect(find.text(Url.disclaimer), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('los agradecimientos no remiten a botones inexistentes ni traen erratas', () {
+    final textos = [Url.strAcknoledgementChurch, Url.strAcknoledgement, Url.thanksToArtist];
+    for (final t in textos) {
+      expect(t, isNot(contains('Apoya la iniciativa')));
+      expect(t, isNot(contains('pinchale')));
+      expect(t, isNot(contains('el app')));
+      expect(t, isNot(contains('Romanos 11:35')));
+      expect(t, isNot(contains(' \n')), reason: 'sin espacios sueltos antes de un salto de línea');
+    }
+    expect(Url.strAcknoledgement, contains('Romanos 11:36'));
+    expect(Url.strAcknoledgement, contains('Hno. Guillermo Acu'));
+    expect(Url.strAcknoledgementChurch, contains('Os saludan todas las iglesias de Cristo'));
+    expect(Url.thanksToArtist, contains('Telegram'));
+  });
+
+  testWidgets('Información tiene la fila de licencias y abre la página de licencias', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: AboutScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Licencias de software'), findsOneWidget);
+    await tester.tap(find.text('Licencias de software'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

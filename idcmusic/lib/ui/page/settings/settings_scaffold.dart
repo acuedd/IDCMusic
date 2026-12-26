@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:flutter/material.dart';
@@ -16,9 +17,9 @@ class SettingsScaffold extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       bottomNavigationBar: hasSongs ? BottomAppBar(child: PlayerWidget(context.read<SongModel>())) : null,
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: ListView(padding: const EdgeInsets.only(bottom: 24), children: children),
-      ),
+      )),
     );
   }
 }

@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:church_of_christ/utils/downloads_flag.dart';
 
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
@@ -7,6 +7,7 @@ import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/empty_state.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -54,7 +55,7 @@ class _FavoritePageState extends State<FavoritePage>
     ].join(' · ');
 
     return Scaffold(
-      bottomNavigationBar: songModel.hasSongs
+      bottomNavigationBar: songModel.hasSongs && !ShellScope.hostsPlayer(context)
           ? BottomAppBar(child: PlayerWidget(songModel))
           : null,
       body: SafeArea(
@@ -123,7 +124,7 @@ class _FavoritePageState extends State<FavoritePage>
               label: 'Aleatorio',
             ),
                       ),
-                      if (!Platform.isIOS) ...[
+                      if (kDownloadsEnabled) ...[
                         const SizedBox(width: 12),
                         DownloadAllButton(
                             songs: () async => songs, outlined: true),

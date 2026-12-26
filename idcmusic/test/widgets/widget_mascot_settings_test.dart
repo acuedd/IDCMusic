@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/download_model.dart';
@@ -135,5 +137,21 @@ void main() {
     await pumpSettings(tester, WidgetSettingsModel(bridge: no));
     expect(find.text('Agregar a la pantalla de inicio'), findsNothing);
     expect(no.pinRequests, 0);
+  });
+
+  test('TC-004 MascotFrames.render: PNG de 260×260 con cuatro fotogramas distintos y esquinas transparentes', () async {
+    final seen = <String>{};
+    for (var frame = 0; frame < 4; frame++) {
+      final png = await MascotFrames.render(WidgetMascot.voice, frame, 260);
+      final image = (await (await ui.instantiateImageCodec(png)).getNextFrame()).image;
+      expect([image.width, image.height], [260, 260]);
+      final rgba = (await image.toByteData())!;
+      expect(rgba.getUint8(3), 0, reason: 'la esquina queda fuera del recuadro redondeado');
+      // Centro del borde superior: el fondo del recuadro, opaco.
+      const top = (5 * 260 + 130) * 4;
+      expect([for (var i = 0; i < 4; i++) rgba.getUint8(top + i)], [0x20, 0x1D, 0x23, 0xFF]);
+      seen.add(base64Encode(rgba.buffer.asUint8List()));
+    }
+    expect(seen, hasLength(4));
   });
 }

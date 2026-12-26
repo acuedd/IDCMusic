@@ -11,6 +11,8 @@ import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
+import 'package:church_of_christ/ui/widgets/player_side_panel.dart';
+import 'package:church_of_christ/ui/widgets/queue_list.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -158,4 +160,99 @@ void main() {
     await tester.pump(const Duration(seconds: 30));
   });
 
+  void useSize(WidgetTester tester, Size size) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
+  testWidgets('TC-006 apaisado y ancho monta el panel, sin letra ni notas bajo la portada', (tester) async {
+    useSize(tester, const Size(1180, 820));
+    await show(tester);
+    final panel = find.byType(PlayerSidePanel);
+    expect(panel, findsOneWidget);
+    expect(find.byType(LyricsCard), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.byType(LyricsCard)), findsOneWidget);
+    expect(find.byType(SongNotesCard), findsNothing);
+    // La portada con los mandos dentro, a la izquierda del panel.
+    final left = tester.getTopLeft(panel).dx;
+    expect(left, closeTo(1180 * 0.52, 1));
+    expect(tester.getTopRight(find.byTooltip('Cola de reproducción')).dx, lessThan(left));
+    expect(tester.getSize(panel).height, 820);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TC-006 en una pantalla muy ancha la portada no pasa de 640', (tester) async {
+    useSize(tester, const Size(1366, 1024));
+    await show(tester);
+    expect(tester.getTopLeft(find.byType(PlayerSidePanel)).dx, 640);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TC-006 en una ventana ancha y muy baja los mandos no desbordan', (tester) async {
+    useSize(tester, const Size(1100, 480));
+    await show(tester);
+    expect(find.byType(PlayerSidePanel), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (name, size) in const [
+    ('TC-006 en teléfono', Size(390, 844)),
+    ('TC-007 en tableta vertical', Size(820, 1180)),
+    ('TC-007 en tableta grande vertical', Size(1024, 1366)),
+    ('TC-007 en tableta mediana apaisada', Size(960, 600)),
+  ]) {
+    testWidgets('$name no hay panel y la letra sigue bajo la portada', (tester) async {
+      useSize(tester, size);
+      await show(tester);
+      expect(find.byType(PlayerSidePanel), findsNothing);
+      expect(find.byType(LyricsCard), findsOneWidget);
+      expect(find.byType(SongNotesCard), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (name, size) in const [('con panel', Size(1180, 820)), ('en teléfono', Size(390, 844))]) {
+    testWidgets('TC-008 $name, deslizar la portada a la izquierda pasa a la siguiente', (tester) async {
+      useSize(tester, size);
+      await show(tester);
+      expect(engine.calls, isNot(contains('next')));
+      await tester.flingFrom(const Offset(300, 250), const Offset(-250, 0), 1200);
+      await tester.pump();
+      expect(engine.calls, contains('next'));
+    });
+
+    testWidgets('TC-008 $name, el doble toque en la portada la marca favorita', (tester) async {
+      useSize(tester, size);
+      await show(tester);
+      await tester.tapAt(const Offset(200, 250));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(const Offset(200, 250));
+      await tester.pump();
+      expect(find.byTooltip('Quitar de favoritas'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
+
+  testWidgets('con panel, la cola se ve al lado y también abre en hoja; al girar vuelve la vista normal',
+      (tester) async {
+    useSize(tester, const Size(1180, 820));
+    await show(tester);
+    await tester.tap(find.byTooltip('Cola de reproducción'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(QueueList), findsOneWidget);
+    Navigator.of(tester.element(find.byType(QueueList))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    tester.view.physicalSize = const Size(820, 1180);
+    await tester.pump();
+    expect(find.byType(PlayerSidePanel), findsNothing);
+    expect(find.byType(SongNotesCard), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // Agota los temporizadores del título que se desliza.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'package:church_of_christ/utils/downloads_flag.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
 
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -32,7 +33,7 @@ class PlaylistPage extends StatelessWidget {
     if (playlist == null) {
       // Se eliminó mientras estaba abierta.
       return Scaffold(
-        body: SafeArea(
+        body: ReadableWidth(child: SafeArea(
           child: Column(children: [
             const AppBarCarrousel(title: 'Lista'),
             Expanded(
@@ -40,11 +41,11 @@ class PlaylistPage extends StatelessWidget {
                     child: Text('Esta lista ya no existe',
                         style: GetTextStyle.M(context)))),
           ]),
-        ),
+        )),
       );
     }
     return Scaffold(
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Column(children: [
           AppBarCarrousel(
             title: playlist.name,
@@ -62,7 +63,7 @@ class PlaylistPage extends StatelessWidget {
           ),
           Expanded(child: _content(context, playlist)),
         ]),
-      ),
+      )),
     );
   }
 
@@ -154,7 +155,7 @@ class PlaylistPage extends StatelessWidget {
             OutlinedButton.icon(
               style: style,
               onPressed: () =>
-                  _play(context, SongModel.sampleForShuffle(songs)),
+                  _play(context, context.read<SongModel>().shuffled(songs)),
               icon: const Icon(Icons.shuffle),
               label: const Text('Aleatorio'),
             ),
@@ -164,7 +165,7 @@ class PlaylistPage extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('Agregar'),
           ),
-          if (songs.isNotEmpty && !Platform.isIOS)
+          if (songs.isNotEmpty && kDownloadsEnabled)
             DownloadAllButton(
                 songs: () async => List<Song>.of(songs), outlined: true),
         ],

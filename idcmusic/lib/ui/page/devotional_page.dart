@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:async';
 
 import 'package:church_of_christ/model/daily_message_model.dart';
@@ -196,7 +197,7 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
                         gradient: LinearGradient(
                             colors: [top, bottom], begin: Alignment.topCenter, end: Alignment.bottomCenter),
                       ),
-                      child: Column(
+                      child: ReadableWidth(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _DayStrip(
@@ -225,7 +226,7 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
                             },
                           ),
                         ],
-                      ),
+                      )),
                     ),
                     Container(
                       height: 48,
@@ -234,7 +235,7 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
                             colors: [bottom, background], begin: Alignment.topCenter, end: Alignment.bottomCenter),
                       ),
                     ),
-                    _Reflection(devotional: devotional),
+                    ReadableWidth(child: _Reflection(devotional: devotional)),
                   ],
                 ),
               ),

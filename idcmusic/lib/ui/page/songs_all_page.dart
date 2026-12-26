@@ -1,5 +1,6 @@
 
 
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
@@ -26,7 +27,7 @@ class _SongsAllCarouselState extends State<SongsAllCarousel>{
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea( 
+      body: ReadableWidth(child: SafeArea( 
         child: Column( 
           children: <Widget>[
             AppBarCarrousel(title: widget.strTitle, iconBottom: true,), 
@@ -80,7 +81,7 @@ class _SongsAllCarouselState extends State<SongsAllCarousel>{
             )
           ],
         ),
-      ),
+      )),
     );
   }
 }

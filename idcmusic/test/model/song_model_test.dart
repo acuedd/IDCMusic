@@ -9,13 +9,16 @@ import 'package:flutter_test/flutter_test.dart';
 class FakeEngine implements AudioEngine {
   final calls = <String>[];
   final snaps = StreamController<EngineSnapshot>.broadcast();
-  final errs = StreamController<String>.broadcast();
+  final failures = StreamController<EngineFailure>.broadcast();
+
+  /// Atajo para emitir un fallo sin clasificar con solo su mensaje.
+  late final errs = StreamController<String>()..stream.map(EngineFailure.new).listen(failures.add);
   bool failOnSetQueue = false;
 
   @override
   Stream<EngineSnapshot> get snapshots => snaps.stream;
   @override
-  Stream<String> get errors => errs.stream;
+  Stream<EngineFailure> get errors => failures.stream;
 
   @override
   Future<void> setQueue(List<Song> songs, {int startIndex = 0, LocalPathResolver? localPathOf, Duration? initialPosition}) async {
@@ -59,7 +62,7 @@ class FakeEngine implements AudioEngine {
   @override
   Future<void> dispose() async {
     await snaps.close();
-    await errs.close();
+    await failures.close();
   }
 }
 
