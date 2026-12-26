@@ -76,8 +76,8 @@ class SongModel with ChangeNotifier {
   /// Pausa antes de saltar automáticamente tras un fallo, para que se lea el aviso.
   static const Duration autoSkipDelay = Duration(milliseconds: 1500);
 
-  /// [positionPeriod], [shuffleMax] y [crossfadeAllowed] salen del nivel de
-  /// rendimiento del teléfono y quedan fijos hasta reabrir la app.
+  /// [positionPeriod], [audioBufferSeconds], [shuffleMax] y [crossfadeAllowed]
+  /// salen del nivel de rendimiento y quedan fijos hasta reabrir la app.
   /// [connectivity] avisa de los cambios de red; por defecto, los del
   /// dispositivo, salvo con un motor inyectado (tests).
   SongModel(
@@ -86,15 +86,22 @@ class SongModel with ChangeNotifier {
       Duration? positionPeriod,
       this.shuffleMax = maxShuffleQueue,
       this.crossfadeAllowed = true,
+      int audioBufferSeconds = JustAudioEngine.defaultBufferSeconds,
+      AudioEngine Function({Duration positionPeriod, int audioBufferSeconds})? engineFactory,
       Stream<List<ConnectivityResult>>? connectivity})
       : engine = engine ??
+            engineFactory?.call(
+                positionPeriod: positionPeriod ?? JustAudioEngine.defaultPositionPeriod,
+                audioBufferSeconds: audioBufferSeconds) ??
             JustAudioEngine(
                 ready: ready,
                 shouldPauseOnUnplug: _readPauseOnUnplug,
-                positionPeriod: positionPeriod ?? JustAudioEngine.defaultPositionPeriod) {
+                positionPeriod: positionPeriod ?? JustAudioEngine.defaultPositionPeriod,
+                audioBufferSeconds: audioBufferSeconds) {
     _subs.add(this.engine.snapshots.listen(_onSnapshot));
     _subs.add(this.engine.errors.listen(_onEngineFailed));
-    final network = connectivity ?? (engine == null ? Connectivity().onConnectivityChanged : null);
+    final injected = engine != null || engineFactory != null;
+    final network = connectivity ?? (injected ? null : Connectivity().onConnectivityChanged);
     if (network != null) _subs.add(network.listen(_onConnectivity, onError: (Object _) {}));
     final saved = _prefs?.getDouble(kPlaybackSpeed);
     if (saved != null && saved >= minSpeed && saved <= maxSpeed) _speed = _roundSpeed(saved);
