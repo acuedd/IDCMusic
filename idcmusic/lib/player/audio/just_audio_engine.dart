@@ -12,6 +12,7 @@ import 'package:church_of_christ/player/audio/acaplayer_audio_handler.dart';
 import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/audio/crossfade.dart';
 import 'package:church_of_christ/player/audio/equalizer.dart';
+import 'package:church_of_christ/player/audio/just_audio_failure.dart';
 import 'package:church_of_christ/player/audio/queue_shuffle_order.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:rxdart/rxdart.dart';
@@ -26,12 +27,12 @@ class JustAudioEngine implements AudioEngine {
 
   final AudioPlayer _player;
   final Future<void> _ready;
-  final _errors = StreamController<String>.broadcast();
+  final _errors = StreamController<EngineFailure>.broadcast();
   StreamSubscription? _errorSub;
 
   /// Último error descrito que llegó por `errorStream` en la cola actual; el
   /// rechazo de `play()` suele traer un mensaje genérico y este es más útil.
-  String? _lastStreamError;
+  EngineFailure? _lastStreamError;
 
   /// [ready] se espera antes de cargar la primera cola (inicialización del
   /// servicio de audio en segundo plano). Por defecto, ya está listo.
@@ -74,7 +75,8 @@ class JustAudioEngine implements AudioEngine {
     // un 404 en la siguiente pista de la cola); sin esto el reproductor se
     // queda "sonando" en una pista que nunca va a cargar.
     _errorSub = _player.errorStream.listen((PlayerException e) {
-      _lastStreamError = describe(e, local: _failedSourceIsLocal(e.index));
+      if (isInterruption(e)) return;
+      _lastStreamError = failureOf(e, local: _failedSourceIsLocal(e.index));
       _errors.add(_lastStreamError!);
     });
   }
@@ -200,35 +202,8 @@ class JustAudioEngine implements AudioEngine {
   static bool isLocalSource(AudioSource? source) =>
       source is UriAudioSource && source.uri.scheme == 'file';
 
-  /// Mensaje corto y entendible a partir del error del motor. Con [local] el
-  /// error viene de una pista descargada, no del servidor.
-  static String describe(Object e, {bool local = false}) {
-    if (e is PlayerInterruptedException) return 'reproducción interrumpida';
-    final text = e.toString();
-    final http = RegExp(r'Response code:\s*(\d{3})').firstMatch(text);
-    if (http != null) {
-      final code = http.group(1)!;
-      if (code == '404') return 'el archivo no existe en el servidor (404)';
-      if (code == '403' || code == '401') return 'acceso denegado por el servidor ($code)';
-      return 'el servidor respondió $code';
-    }
-    final t = text.toLowerCase();
-    // ExoPlayer no expone el código HTTP en el mensaje: un 404/403 llega como "Source error".
-    if (t.contains('source error')) {
-      return local ? 'el archivo descargado ya no está en el teléfono' : 'el archivo no está disponible en el servidor';
-    }
-    if (t.contains('unable to resolve host') || t.contains('unknownhost') || t.contains('unreachable')) {
-      return 'sin conexión con el servidor';
-    }
-    if (t.contains('timeout') || t.contains('timed out')) return 'el servidor tardó demasiado';
-    if (t.contains('unrecognizedinputformat') || t.contains('format')) {
-      return 'formato de audio no compatible';
-    }
-    return 'error de reproducción';
-  }
-
   @override
-  Stream<String> get errors => _errors.stream;
+  Stream<EngineFailure> get errors => _errors.stream;
 
   /// Una sola instancia para todos: quien se suscribe tarde recibe al momento
   /// la última instantánea en vez de empezar sin datos.
@@ -327,8 +302,11 @@ class JustAudioEngine implements AudioEngine {
       // al frente; si no, el orden barajado sería el que trae por defecto.
       if (_player.shuffleModeEnabled) await _player.shuffle();
     } catch (e) {
-      _errors.add(describe(e));
-      rethrow;
+      if (isInterruption(e)) rethrow;
+      final local = startIndex >= 0 && startIndex < songs.length && localPathOf?.call(songs[startIndex]) != null;
+      final failure = failureOf(e, local: local);
+      _errors.add(failure);
+      throw failure;
     }
   }
 
@@ -341,7 +319,7 @@ class JustAudioEngine implements AudioEngine {
     } catch (e) {
       // Damos un instante a errorStream para que llegue el detalle (404, red…).
       await Future<void>.delayed(const Duration(milliseconds: 80));
-      throw EngineFailure(_lastStreamError ?? describe(e));
+      throw _lastStreamError ?? failureOf(e);
     }
   }
 

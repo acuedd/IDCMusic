@@ -19,6 +19,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 export 'package:church_of_christ/player/audio/audio_engine.dart' show RepeatMode, EngineSnapshot;
 
+part 'song_model_failures.dart';
+
 class AlbumListModel extends ViewStateRefreshListModel<Song> {
   final String? input;
 
@@ -776,7 +778,7 @@ class SongModel with ChangeNotifier {
     _loadTimer = Timer(_loadMargin, () {
       if (_disposed) return;
       if (_isBuffering && _currentSongIndex == index) {
-        _onEngineFailed('tarda demasiado en cargar');
+        _onEngineFailed(const EngineFailure('tarda demasiado en cargar', kind: EngineFailureKind.timeout));
       }
     });
   }
@@ -787,7 +789,7 @@ class SongModel with ChangeNotifier {
     final gen = _generation;
     engine.play().catchError((Object e) {
       if (!_disposed && gen == _generation) {
-        _onEngineFailed(e is EngineFailure ? e.message : 'error de reproducción');
+        _onEngineFailed(e is EngineFailure ? e : const EngineFailure('error de reproducción'));
       }
     });
   }
@@ -832,12 +834,12 @@ class SongModel with ChangeNotifier {
         return;
       }
       _startPlayback();
-    } catch (_) {
+    } catch (e) {
       // El motor ya emitió el error por su stream; aquí solo garantizamos
       // que el estado no quede "cargando".
       if (gen == _generation) _pendingIndex = null;
       if (gen == _generation && _isBuffering && !_handlingFailure) {
-        _onEngineFailed('no se pudo cargar');
+        _onEngineFailed(e is EngineFailure ? e : const EngineFailure('no se pudo cargar'));
       }
     }
   }
@@ -931,52 +933,6 @@ class SongModel with ChangeNotifier {
       _flushListened();
       // La cola terminó de verdad (con repetir, el motor no completa).
       if (_repeat == RepeatMode.off) _fillRadio();
-    }
-  }
-
-  Future<void> _onEngineFailed(String message) async {
-    if (_disposed) return;
-    // Error repetido de la misma pista (stream + rechazo de play()) o error
-    // que llega mientras ya se gestiona un fallo.
-    if (_handlingFailure || currentFailed) return;
-    _cancelLoadTimer();
-    final cur = currentSongOrNull;
-    if (cur == null) {
-      _error = message;
-      _isPlaying = false;
-      _isBuffering = false;
-      notifyListeners();
-      return;
-    }
-    _failed.add(_idOf(cur));
-    _stoppedId = _idOf(cur);
-    if (_localPathOf?.call(cur) != null) onLocalSourceFailed?.call();
-    final next = _practiceLock ? null : _nextPlayable(_currentSongIndex);
-    final title = (cur.title ?? '').isEmpty ? 'esta pista' : cur.title!;
-
-    _isPlaying = false;
-    _isBuffering = false;
-    if (next == null) {
-      _error = 'No se pudo reproducir "$title": $message.';
-      debugPrint('SongModel: $_error');
-      notifyListeners();
-      return;
-    }
-
-    _handlingFailure = true;
-    final gen = _generation;
-    try {
-      _error = 'No se pudo reproducir "$title" ($message). Pasando a la siguiente…';
-      debugPrint('SongModel: $_error');
-      _notices.add('No se pudo reproducir "$title": $message. Saltando a la siguiente.');
-      notifyListeners();
-      await Future<void>.delayed(autoSkipDelay);
-      if (_disposed) return;
-      // Si mientras tanto el usuario eligió otra cosa, no interferimos.
-      if (gen != _generation || currentSongOrNull != cur) return;
-      await _openAt(next);
-    } finally {
-      _handlingFailure = false;
     }
   }
 
@@ -1209,6 +1165,8 @@ class SongModel with ChangeNotifier {
     changeSomething = changed;
     notifyListeners();
   }
+
+  void _notify() => notifyListeners();
 
   @override
   void notifyListeners() {

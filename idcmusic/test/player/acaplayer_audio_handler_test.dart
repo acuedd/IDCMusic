@@ -18,7 +18,7 @@ class FakeEngine implements AudioEngine {
   @override
   Stream<EngineSnapshot> get snapshots => const Stream.empty();
   @override
-  Stream<String> get errors => const Stream.empty();
+  Stream<EngineFailure> get errors => const Stream.empty();
   @override
   Future<void> setQueue(List<Song> songs, {int startIndex = 0, LocalPathResolver? localPathOf, Duration? initialPosition}) async =>
       calls.add('setQueue:${songs.length}:$startIndex');
