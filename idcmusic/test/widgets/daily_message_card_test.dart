@@ -8,14 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Primer día desde 2027-06-15 cuyo mensaje tenga (o no) devocional.
-DateTime _dayWhere({required bool devotional}) {
-  for (var i = 0;; i++) {
-    final d = DateTime(2027, 6, 15 + i);
-    if ((messageFor(d).devotional != null) == devotional) return d;
-  }
-}
-
 void main() {
   final day = DateTime(2027, 6, 15);
   final songs = [Song(songid: 7, title: 'Canción del día', author: 'Coro')];
@@ -85,14 +77,10 @@ void main() {
     expect(find.byType(DevotionalPage), findsNothing);
   });
 
-  testWidgets('«Leer devocional» solo aparece si el mensaje tiene devocional', (tester) async {
-    await pump(tester, enabled: true, on: _dayWhere(devotional: true));
+  testWidgets('«Leer devocional» aparece con cualquier mensaje', (tester) async {
+    await pump(tester, enabled: true);
     expect(find.text('Leer devocional ›'), findsOneWidget);
     expect(find.text('Mis devocionales'), findsOneWidget);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await pump(tester, enabled: true, on: _dayWhere(devotional: false));
-    expect(find.text('Leer devocional ›'), findsNothing);
   });
 
   for (final (width, scale) in [(320.0, 1.0), (360.0, 1.3), (320.0, 2.0)]) {

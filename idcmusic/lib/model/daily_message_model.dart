@@ -99,12 +99,12 @@ Song? songFor(DailyMessage message, List<Song> catalog, DateTime day, {Devotiona
   final pool = catalog.where((s) => s.songid != null).toList();
   if (pool.isEmpty) return null;
   final dev = devotional ?? message.devotional;
-  for (final id in dev?.songIds ?? const <int>[]) {
+  for (final id in dev.songIds) {
     for (final s in pool) {
       if ('${s.songid}' == '$id') return s;
     }
   }
-  final keywords = [...message.keywords, ...?dev?.keywords];
+  final keywords = [...message.keywords, ...dev.keywords];
   final matches = pool.where((s) => _matches(s, keywords)).toList();
   final from = matches.isNotEmpty ? matches : pool;
   return from[Random(_daySeed(day)).nextInt(from.length)];
@@ -113,7 +113,7 @@ Song? songFor(DailyMessage message, List<Song> catalog, DateTime day, {Devotiona
 /// Texto para compartir el mensaje con su canción (enlace `/s/<songid>`).
 String shareTextFor(DailyMessage message, Song? song) {
   final quote = '«${message.text}» — ${message.source}';
-  if (song == null) return '$quote\n\nAcaplayer: a capela, para la gloria de Dios';
+  if (song == null) return '$quote\n\nAcaplayer: voces que adoran';
   final link = DeepLinks.shareUri(song);
   final artist = (song.author ?? '').trim();
   final who = artist.isEmpty ? '' : ' de $artist';
