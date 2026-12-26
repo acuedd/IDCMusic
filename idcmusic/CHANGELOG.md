@@ -9,8 +9,16 @@ La app se adapta a iPad y tablets, detecta teléfonos de gama baja y prepara el 
 * Si la app va a tirones o el sistema avisa de poca memoria, baja sola al modo ligero y lo indica en Ajustes.
 
 ### Inicio
+* Tarjeta «Tu racha» bajo el mensaje del día: cuántos días seguidos llevas escuchando, tu mejor racha, los días de esta semana y si hoy aún falta. Al tocarla se abren las estadísticas.
 * En tablets, la navegación pasa a un riel lateral (o a una barra lateral con buscador en pantallas anchas) y hay un solo mini reproductor en toda la app.
 * En tablets apaisadas, el mensaje del día y los accesos rápidos comparten fila y la pantalla aprovecha todo el ancho.
+
+### Estadísticas
+* Calendario de las últimas cinco semanas con los días en que escuchaste, tu mejor racha y cuántos días sumas.
+
+### Widget
+* Muestra tu racha de días seguidos, y cambia sola a medianoche aunque no abras la app.
+* Los botones anterior, reproducir y siguiente son más grandes y fáciles de pulsar.
 
 ### Biblioteca
 * En tablets apaisadas, la lista queda a la izquierda y el álbum o artista elegido se abre al lado, sin cambiar de pantalla.

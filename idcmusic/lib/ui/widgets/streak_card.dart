@@ -90,21 +90,20 @@ class _StreakCardState extends State<StreakCard> with WidgetsBindingObserver {
                     Icon(Icons.local_fire_department, size: 16, color: accent),
                     const SizedBox(width: 6),
                     // Encogen con letra grande, como en el mensaje del día.
-                    Flexible(
+                    Expanded(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
                         child: Text('TU RACHA',
                             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: muted)),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Align(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
                         alignment: Alignment.centerRight,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Ver estadísticas ›', style: TextStyle(fontSize: 12, color: muted)),
-                        ),
+                        child: Text('Ver estadísticas ›', style: TextStyle(fontSize: 12, color: muted)),
                       ),
                     ),
                   ],
