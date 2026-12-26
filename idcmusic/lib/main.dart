@@ -178,8 +178,9 @@ class _MyAppState extends State<MyApp> {
   /// Da al coche la biblioteca de la app y la forma de arrancar una lista:
   /// la cola se arma en `SongModel` igual que al tocar una lista en pantalla.
   void _wireCar(BuildContext context, SongModel songModel, DownloadModel downloads) {
+    final favorites = context.read<FavoriteModel>();
     final source = AppCarSource(
-      favorites: context.read<FavoriteModel>(),
+      favorites: favorites,
       playlists: context.read<PlaylistsModel>(),
       history: context.read<HistoryModel>(),
       downloads: downloads,
@@ -194,6 +195,18 @@ class _MyAppState extends State<MyApp> {
         songModel.setQueue(songs, localPathOf: downloads.localPathFor);
         songModel.open(startIndex: index);
       };
+      handler.connectFavorites(
+        isFavorite: favorites.isCollectId,
+        changes: favorites,
+        onToggle: (item) async {
+          final i = songModel.songs.indexWhere((s) => '${s.songid}' == item.id);
+          if (i < 0) return;
+          final song = songModel.songs[i];
+          // Sin cargar antes, guardar el cambio borraría las favoritas en disco.
+          await favorites.load();
+          favorites.collect(song);
+        },
+      );
       handler.onPlay = () async {
         if (!songModel.hasRestoredSession) return false;
         await songModel.open();

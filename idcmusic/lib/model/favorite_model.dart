@@ -60,5 +60,6 @@ class FavoriteModel with ChangeNotifier {
   Future<void> saveData() =>
       StorageManager.writeList(kFavoriteList, _favoriteSong.map((s) => s.toJson()).toList());
 
-  bool isCollect(Song newSong) => _ids.contains('${newSong.songid}');
+  bool isCollect(Song newSong) => isCollectId('${newSong.songid}');
+  bool isCollectId(String songId) => _ids.contains(songId);
 }
