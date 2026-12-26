@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 /// Las imágenes se eligen por el brillo del tema: en oscuro, los trazos
 /// negros del logo pasan a crema y la cruz y la paloma quedan caladas.
 class SplashScene extends StatelessWidget {
-  static const String slogan = 'A capela, para la gloria de Dios';
+  static const String slogan = 'Voces que adoran';
 
   /// Progreso de la entrada (0 = nada visible, 1 = todo en su sitio).
   final Animation<double> intro;
