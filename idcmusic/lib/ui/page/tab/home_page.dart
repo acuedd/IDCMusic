@@ -25,6 +25,7 @@ import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/quick_access.dart';
 import 'package:church_of_christ/ui/widgets/recently_songs.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
+import 'package:church_of_christ/ui/widgets/streak_card.dart';
 import 'package:church_of_christ/ui/widgets/support_reminder.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
@@ -278,6 +279,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
             )
           else
             const DailyMessageCard(),
+          const StreakCard(),
           if (!Platform.isIOS && SupportReminder.due(context)) const SupportReminder(),
           if (!sideBySide) ...[
             const SizedBox(height: 8),
