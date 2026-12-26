@@ -49,9 +49,11 @@ class PlaybackSettingsPage extends StatelessWidget {
         ListTile(
           leading: const LeadIcon(Icons.blur_linear, Color(0xFF4FA3A5)),
           title: const Text('Fundido entre canciones'),
-          subtitle: Text(songModel.crossfadeSeconds == 0
-              ? 'Apagado · las canciones ya se encadenan sin silencios'
-              : '${crossfadeLabel(songModel.crossfadeSeconds)} · suaviza el cambio de canción'),
+          subtitle: Text(!songModel.crossfadeAllowed
+              ? kCrossfadeUnavailable
+              : songModel.crossfadeSeconds == 0
+                  ? 'Apagado · las canciones ya se encadenan sin silencios'
+                  : '${crossfadeLabel(songModel.crossfadeSeconds)} · suaviza el cambio de canción'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => CrossfadeSheet.show(context),
         ),

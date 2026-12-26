@@ -20,6 +20,7 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
+import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/service/daily_notification_service.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:flutter/material.dart';
@@ -51,7 +52,7 @@ final WidgetCoverStore? _widgetCovers = Platform.isAndroid ? WidgetCoverStore() 
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  configureImageCache();
+  configureImageCache(PerformanceProfile.forTier(PerformanceTier.high));
   // La licencia de Nunito (SIL OFL) aparece en Información › Agradecimientos › Licencias de software.
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Nunito'], await rootBundle.loadString('assets/fonts/OFL-Nunito.txt'));

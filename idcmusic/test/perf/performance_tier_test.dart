@@ -87,7 +87,7 @@ void main() {
     test('el alto coincide con los valores por defecto del motor, el mezclador y el aleatorio', () {
       final high = PerformanceProfile.forTier(PerformanceTier.high);
       final rehearsal = JustAudioRehearsalEngine();
-      expect(high.positionPeriod, JustAudioEngine.positionPeriod);
+      expect(high.positionPeriod, JustAudioEngine.defaultPositionPeriod);
       expect(high.shuffleMax, SongModel.maxShuffleQueue);
       expect(high.rehearsalTick, rehearsal.tick);
       expect(high.rehearsalTolerance, rehearsal.tolerance);

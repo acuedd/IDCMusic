@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/model/name_cleaner.dart';
+import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
 import 'package:church_of_christ/utils/share_image.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/utils/app_share.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import "dart:math";
 import 'dart:io';
@@ -32,9 +34,12 @@ class Utils {
   }
 
   /// Píxeles físicos para decodificar una portada que ocupa [logicalWidth]
-  /// puntos lógicos, con tope de 1440 px: más no se ve y sí pesa en memoria.
-  static int coverCachePx(BuildContext context, double logicalWidth, {int max = 1440}) =>
-      (logicalWidth * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, max);
+  /// puntos lógicos. El tope es el del nivel de rendimiento, 1440 px como
+  /// mucho: más no se ve y sí pesa en memoria.
+  static int coverCachePx(BuildContext context, double logicalWidth, {int? max}) =>
+      (logicalWidth * MediaQuery.devicePixelRatioOf(context))
+          .round()
+          .clamp(1, max ?? context.read<PerformanceModel?>()?.profile.coverMaxPx ?? 1440);
 
   /// Con [cacheWidth] (px físicos) la imagen remota se decodifica a ese tamaño
   /// en vez de a resolución completa, sin deformarla si no es cuadrada.

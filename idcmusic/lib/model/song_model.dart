@@ -17,6 +17,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 export 'package:church_of_christ/player/audio/audio_engine.dart' show RepeatMode, EngineSnapshot;
 
+part 'song.dart';
+
 class AlbumListModel extends ViewStateRefreshListModel<Song> {
   final String? input;
 
@@ -67,8 +69,19 @@ class SongModel with ChangeNotifier {
   /// Pausa antes de saltar automáticamente tras un fallo, para que se lea el aviso.
   static const Duration autoSkipDelay = Duration(milliseconds: 1500);
 
-  SongModel({AudioEngine? engine, Future<void>? ready})
-      : engine = engine ?? JustAudioEngine(ready: ready, shouldPauseOnUnplug: _readPauseOnUnplug) {
+  /// [positionPeriod], [shuffleMax] y [crossfadeAllowed] salen del nivel de
+  /// rendimiento del teléfono y quedan fijos hasta reabrir la app.
+  SongModel(
+      {AudioEngine? engine,
+      Future<void>? ready,
+      Duration? positionPeriod,
+      this.shuffleMax = maxShuffleQueue,
+      this.crossfadeAllowed = true})
+      : engine = engine ??
+            JustAudioEngine(
+                ready: ready,
+                shouldPauseOnUnplug: _readPauseOnUnplug,
+                positionPeriod: positionPeriod ?? JustAudioEngine.defaultPositionPeriod) {
     _subs.add(this.engine.snapshots.listen(_onSnapshot));
     _subs.add(this.engine.errors.listen(_onEngineFailed));
     final saved = _prefs?.getDouble(kPlaybackSpeed);
@@ -77,7 +90,7 @@ class SongModel with ChangeNotifier {
     if (savedPitch != null && savedPitch >= minPitch && savedPitch <= maxPitch) _pitch = savedPitch;
     _crossfadeSeconds = _prefs?.getInt(kCrossfadeSeconds) ?? 0;
     if (!crossfadeOptions.contains(_crossfadeSeconds)) _crossfadeSeconds = 0;
-    if (_crossfadeSeconds > 0) _guard(() => this.engine.setCrossfade(_crossfadeSeconds));
+    if (_crossfadeSeconds > 0) _applyCrossfade();
     final eq = this.engine.equalizer;
     if (eq != null) equalizer = EqualizerModel(eq, _prefs);
   }
@@ -95,12 +108,17 @@ class SongModel with ChangeNotifier {
   int _crossfadeSeconds = 0;
   int get crossfadeSeconds => _crossfadeSeconds;
 
+  /// `false` en modo ligero: el motor no funde, pero lo elegido se conserva.
+  final bool crossfadeAllowed;
+
+  Future<void> _applyCrossfade() => _guard(() => engine.setCrossfade(crossfadeAllowed ? _crossfadeSeconds : 0));
+
   Future<void> setCrossfade(int seconds) async {
     if (!crossfadeOptions.contains(seconds) || seconds == _crossfadeSeconds) return;
     _crossfadeSeconds = seconds;
     _prefs?.setInt(kCrossfadeSeconds, seconds);
     notifyListeners();
-    await _guard(() => engine.setCrossfade(seconds));
+    await _applyCrossfade();
   }
 
   // ---- auriculares ---------------------------------------------------------
@@ -530,6 +548,12 @@ class SongModel with ChangeNotifier {
   /// Tope de la cola que arma «Aleatorio»: cargar el catálogo entero en el
   /// motor congela la interfaz.
   static const int maxShuffleQueue = 300;
+
+  /// Tope de este teléfono, como mucho [maxShuffleQueue].
+  final int shuffleMax;
+
+  /// Muestra barajada de [songs] con el tope de este teléfono.
+  List<Song> shuffled(List<Song> songs) => sampleForShuffle(songs, max: shuffleMax);
 
   /// Muestra barajada de como mucho [max] canciones de [songs], sin repetir
   /// posiciones ni modificar la lista recibida.
@@ -1204,108 +1228,4 @@ class SongModel with ChangeNotifier {
     engine.dispose();
     super.dispose();
   }
-}
-
-class Song {
-  String? type;
-  String? link;
-  dynamic songid;
-  String? title;
-  String? author;
-  String? lrc;
-  String? url;
-  String? pic;
-  String? ext;
-  String? annotation1;
-  String? annotation2;
-
-  // ignore: non_constant_identifier_names
-  dynamic name_collection;
-
-  /// Id del álbum en el catálogo (`id_collection`); null en cachés viejas.
-  dynamic idCollection;
-
-  /// Clasificación Vox Estudio guardada (`choral` en la caché); null si la
-  /// pista viene de una caché vieja o del API y hay que leer el título.
-  bool? choralHint;
-  dynamic sourcetype;
-  List<Tag> tags;
-
-  Song({
-    this.type,
-    this.link,
-    this.songid,
-    this.title,
-    this.author,
-    this.lrc,
-    this.url,
-    this.pic,
-    this.ext,
-    this.annotation1,
-    this.annotation2,
-    this.name_collection,
-    this.idCollection,
-    this.choralHint,
-    this.sourcetype,
-    this.tags = const [],
-  });
-
-  Song.fromJsonMap(Map<dynamic, dynamic> map)
-      : type = map["type"]?.toString(),
-        link = map["link"]?.toString(),
-        songid = map["songid"],
-        title = map["title"]?.toString(),
-        author = map["author"]?.toString(),
-        lrc = map["lrc"]?.toString(),
-        url = map["url"]?.toString(),
-        pic = map["pic"]?.toString(),
-        ext = map["ext"]?.toString(),
-        annotation1 = map["has_annotation1"]?.toString(),
-        annotation2 = map["has_annotation2"]?.toString(),
-        name_collection = map["name_collection"],
-        idCollection = map["id_collection"],
-        choralHint = map["choral"] is bool ? map["choral"] as bool : null,
-        sourcetype = map["sourcetype"],
-        tags = (map["tags"] is List)
-            ? (map["tags"] as List).whereType<Map>().map(Tag.fromJson).toList()
-            : const [];
-
-  Map<String, dynamic> toJson() => {
-        'type': type,
-        'link': link,
-        'songid': songid,
-        'title': title,
-        'author': author,
-        'lrc': lrc,
-        'url': url,
-        'pic': pic,
-        'ext': ext,
-        'has_annotation1': annotation1,
-        'has_annotation2': annotation2,
-        'name_collection': name_collection,
-        'id_collection': idCollection,
-        'choral': isChoralPractice,
-        'sourcetype': sourcetype,
-      };
-
-  /// Dos canciones son la misma si tienen el mismo `songid`.
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is Song && songid != null && '${other.songid}' == '$songid');
-
-  @override
-  int get hashCode => '$songid'.hashCode;
-}
-
-class Tag {
-  // ignore: non_constant_identifier_names
-  dynamic id_tag;
-  // ignore: non_constant_identifier_names
-  dynamic name_tag;
-
-  Tag({this.id_tag, this.name_tag});
-
-  factory Tag.fromJson(Map<dynamic, dynamic> json) =>
-      Tag(id_tag: json["id_tag"], name_tag: json["name_tag"]);
 }
