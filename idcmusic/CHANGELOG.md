@@ -1,17 +1,11 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## Sin publicar
-La app se adapta a iPad y tablets, detecta teléfonos de gama baja y prepara el siguiente canto por adelantado.
-
-### Ajustes
-* Nuevo ajuste «Rendimiento» en Apariencia (Automático, Ligero o Completo). En automático, la app detecta teléfonos con poca memoria y en ellos apaga animaciones, fundido y portadas grandes para que vaya fluida; en los demás, nada cambia.
-* Si la app va a tirones o el sistema avisa de poca memoria, baja sola al modo ligero y lo indica en Ajustes.
+## [4.8.0] - 26 de diciembre de 2026
+Tu racha de escucha, en Inicio, Estadísticas y el widget, con botones más cómodos.
 
 ### Inicio
 * Tarjeta «Tu racha» bajo el mensaje del día: cuántos días seguidos llevas escuchando, tu mejor racha, los días de esta semana y si hoy aún falta. Al tocarla se abren las estadísticas.
-* En tablets, la navegación pasa a un riel lateral (o a una barra lateral con buscador en pantallas anchas) y hay un solo mini reproductor en toda la app.
-* En tablets apaisadas, el mensaje del día y los accesos rápidos comparten fila y la pantalla aprovecha todo el ancho.
 
 ### Estadísticas
 * Calendario de las últimas cinco semanas con los días en que escuchaste, tu mejor racha y cuántos días sumas.
@@ -20,16 +14,40 @@ La app se adapta a iPad y tablets, detecta teléfonos de gama baja y prepara el 
 * Muestra tu racha de días seguidos, y cambia sola a medianoche aunque no abras la app.
 * Los botones anterior, reproducir y siguiente son más grandes y fáciles de pulsar.
 
+### Ajustes
+* La Guía de novedades (Ajustes › Acerca de) se pone al día: estrena las paradas «Tu racha» y «En iPad y tablets», y actualiza el widget, Android Auto, el rendimiento automático y el devocional diario; vuelve a mostrarse una vez tras actualizar.
+
+### Corregido
+* Al tocar el widget con la app cerrada, la app ya no se queda en una pantalla en blanco.
+
+## [4.7.0] - 26 de diciembre de 2026
+Más fluidez en teléfonos de gama baja y el siguiente canto listo por adelantado.
+
+### Ajustes
+* Nuevo ajuste «Rendimiento» en Apariencia (Automático, Ligero o Completo). En automático, la app detecta teléfonos con poca memoria y en ellos apaga animaciones, fundido y portadas grandes para que vaya fluida; en los demás, nada cambia.
+* Si la app va a tirones o el sistema avisa de poca memoria, baja sola al modo ligero y lo indica en Ajustes.
+
+### Reproductor
+* El siguiente canto se prepara mientras suena el actual: la portada y la letra ya están listas al cambiar, y el audio guarda más segundos por delante según el teléfono (en gama baja se precarga menos para no gastar memoria ni datos).
+
+### Corregido
+* Un canto que no cargó por mala conexión ya puede volver a intentarse: el aviso «no se puede reproducir» caduca a los cinco minutos y se limpia al volver la red, y se distingue del canto que de verdad no existe.
+
+## [4.6.0] - 26 de diciembre de 2026
+La app se adapta a iPad y tablets, y Android Auto gana «Favorita» y «Aleatorio».
+
+### Inicio
+* En tablets, la navegación pasa a un riel lateral (o a una barra lateral con buscador en pantallas anchas) y hay un solo mini reproductor en toda la app.
+* En tablets apaisadas, el mensaje del día y los accesos rápidos comparten fila y la pantalla aprovecha todo el ancho.
+
 ### Biblioteca
 * En tablets apaisadas, la lista queda a la izquierda y el álbum o artista elegido se abre al lado, sin cambiar de pantalla.
 
 ### Reproductor
-* El siguiente canto se prepara mientras suena el actual: la portada y la letra ya están listas al cambiar, y el audio guarda más segundos por delante según el teléfono (en gama baja se precarga menos para no gastar memoria ni datos).
 * En tablets apaisadas, un panel lateral muestra Letra, Cola y Mis notas junto a la portada.
 * En Android Auto, botones de «Favorita» y «Aleatorio» en el reproductor del coche (en Android 13 o superior aparecen también en la notificación).
 
 ### Corregido
-* Un canto que no cargó por mala conexión ya puede volver a intentarse: el aviso «no se puede reproducir» caduca a los cinco minutos y se limpia al volver la red, y se distingue del canto que de verdad no existe.
 * Deslizar la portada para cambiar de canto y el doble toque para marcar favorita vuelven a funcionar: el degradado de la portada se quedaba con los toques.
 * La hoja de la cola se desplaza sola hasta el canto que suena.
 
