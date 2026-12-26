@@ -3,12 +3,14 @@ import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/main.dart';
+import 'package:church_of_christ/model/next_track_prefetcher.dart';
 import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/player/audio/just_audio_engine.dart';
 import 'package:church_of_christ/ui/page/splash_page.dart';
 import 'package:church_of_christ/service/system_ui.dart';
+import 'package:church_of_christ/ui/widgets/next_cover_precacher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -31,6 +33,15 @@ void main() {
     final songModel = tester.element(find.byType(Navigator).first).read<SongModel>();
     expect((songModel.shuffleMax, songModel.crossfadeAllowed), (150, false));
     expect((songModel.engine as JustAudioEngine).positionPeriod, const Duration(milliseconds: 500));
+    expect((songModel.engine as JustAudioEngine).audioBufferSeconds, 15);
+    // Leerlo lo crearía: hay que mirar antes si ya existe.
+    final scope = tester.allElements
+        .firstWhere((e) => '${e.widget.runtimeType}'.startsWith('_InheritedProviderScope<NextTrackPrefetcher'));
+    expect('${scope.toDiagnosticsNode().getProperties()}', isNot(contains('<not yet loaded>')),
+        reason: 'la precarga de letra arranca sola');
+    final prefetcher = tester.element(find.byType(Navigator).first).read<NextTrackPrefetcher>();
+    expect((prefetcher.songs, prefetcher.policy), (songModel, PrefetchPolicy.wifiOnly));
+    expect(find.byType(NextCoverPrecacher), findsOneWidget);
     final navigator = tester.state(find.byType(Navigator).first);
 
     performance.setMode(PerformanceMode.full);

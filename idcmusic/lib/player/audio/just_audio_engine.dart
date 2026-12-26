@@ -17,6 +17,17 @@ import 'package:church_of_christ/player/audio/queue_shuffle_order.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:rxdart/rxdart.dart';
 
+/// Configuración de carga para guardar [seconds] de audio por delante, o `null`
+/// con el valor de fábrica: así Android usa exactamente los suyos.
+AudioLoadConfiguration? loadConfigurationFor(int seconds) {
+  if (seconds >= JustAudioEngine.defaultBufferSeconds) return null;
+  final buffer = Duration(seconds: seconds);
+  return AudioLoadConfiguration(
+    androidLoadControl: AndroidLoadControl(minBufferDuration: buffer, maxBufferDuration: buffer),
+    darwinLoadControl: DarwinLoadControl(preferredForwardBufferDuration: buffer),
+  );
+}
+
 /// Implementación del motor sobre just_audio. La notificación, los controles
 /// de pantalla de bloqueo y Android Auto los lleva [AcaplayerAudioHandler],
 /// que se engancha al reproductor en cuanto el servicio está listo.
@@ -57,17 +68,19 @@ class JustAudioEngine implements AudioEngine {
       {AudioPlayer? player,
       Future<void>? ready,
       bool Function()? shouldPauseOnUnplug,
-      Duration positionPeriod = defaultPositionPeriod})
+      Duration positionPeriod = defaultPositionPeriod,
+      int audioBufferSeconds = defaultBufferSeconds})
       : this._(player, ready, shouldPauseOnUnplug,
-            player == null && Platform.isAndroid ? AndroidEqualizer() : null, positionPeriod);
+            player == null && Platform.isAndroid ? AndroidEqualizer() : null, positionPeriod, audioBufferSeconds);
 
   JustAudioEngine._(AudioPlayer? player, Future<void>? ready, bool Function()? shouldPauseOnUnplug,
-      AndroidEqualizer? eq, this.positionPeriod)
+      AndroidEqualizer? eq, this.positionPeriod, this.audioBufferSeconds)
       : _androidEq = eq,
         _player = player ??
             AudioPlayer(
               handleInterruptions: false,
               audioPipeline: eq == null ? null : AudioPipeline(androidAudioEffects: [eq]),
+              audioLoadConfiguration: loadConfigurationFor(audioBufferSeconds),
             ),
         _ready = ready ?? Future.value(),
         _shouldPauseOnUnplug = shouldPauseOnUnplug ?? (() => true) {
@@ -217,6 +230,12 @@ class JustAudioEngine implements AudioEngine {
 
   /// Periodo de este motor; se fija al crearlo, un teléfono lento usa uno mayor.
   final Duration positionPeriod;
+
+  /// Lo que ExoPlayer guarda por delante si no se le dice nada.
+  static const int defaultBufferSeconds = 50;
+
+  /// Segundos de audio por delante; just_audio no deja cambiarlos después.
+  final int audioBufferSeconds;
 
   /// Una sola instancia para todos: quien se suscribe tarde recibe al momento
   /// la última instantánea en vez de empezar sin datos.

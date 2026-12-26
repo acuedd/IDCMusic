@@ -76,25 +76,30 @@ class SongModel with ChangeNotifier {
   /// Pausa antes de saltar automáticamente tras un fallo, para que se lea el aviso.
   static const Duration autoSkipDelay = Duration(milliseconds: 1500);
 
-  /// [positionPeriod], [shuffleMax] y [crossfadeAllowed] salen del nivel de
-  /// rendimiento del teléfono y quedan fijos hasta reabrir la app.
+  /// [positionPeriod], [audioBufferSeconds], [shuffleMax] y [crossfadeAllowed]
+  /// salen del nivel de rendimiento y quedan fijos hasta reabrir la app.
   /// [connectivity] avisa de los cambios de red; por defecto, los del
   /// dispositivo, salvo con un motor inyectado (tests).
   SongModel(
       {AudioEngine? engine,
       Future<void>? ready,
-      Duration? positionPeriod,
+      Duration positionPeriod = JustAudioEngine.defaultPositionPeriod,
       this.shuffleMax = maxShuffleQueue,
       this.crossfadeAllowed = true,
+      int audioBufferSeconds = JustAudioEngine.defaultBufferSeconds,
+      AudioEngine Function({Duration positionPeriod, int audioBufferSeconds})? engineFactory,
       Stream<List<ConnectivityResult>>? connectivity})
       : engine = engine ??
+            engineFactory?.call(positionPeriod: positionPeriod, audioBufferSeconds: audioBufferSeconds) ??
             JustAudioEngine(
                 ready: ready,
                 shouldPauseOnUnplug: _readPauseOnUnplug,
-                positionPeriod: positionPeriod ?? JustAudioEngine.defaultPositionPeriod) {
+                positionPeriod: positionPeriod,
+                audioBufferSeconds: audioBufferSeconds) {
     _subs.add(this.engine.snapshots.listen(_onSnapshot));
     _subs.add(this.engine.errors.listen(_onEngineFailed));
-    final network = connectivity ?? (engine == null ? Connectivity().onConnectivityChanged : null);
+    final injected = engine != null || engineFactory != null;
+    final network = connectivity ?? (injected ? null : Connectivity().onConnectivityChanged);
     if (network != null) _subs.add(network.listen(_onConnectivity, onError: (Object _) {}));
     final saved = _prefs?.getDouble(kPlaybackSpeed);
     if (saved != null && saved >= minSpeed && saved <= maxSpeed) _speed = _roundSpeed(saved);
@@ -552,6 +557,14 @@ class SongModel with ChangeNotifier {
     if (!currentFailed && _position > const Duration(seconds: 3)) return true;
     if (_shuffleEngine || _repeat == RepeatMode.all) return _hasOtherPlayable;
     return _playableIndices.any((i) => i < _currentSongIndex);
+  }
+
+  /// La pista que sonará después, o `null` si no hay o no se sabe: con
+  /// aleatorio el orden lo lleva el motor.
+  Song? get nextSongOrNull {
+    if (_shuffleEngine || _practiceLock) return null;
+    final next = _nextPlayable(_currentSongIndex) ?? (_repeat == RepeatMode.all ? _playableIndices.firstOrNull : null);
+    return next == null || next == _currentSongIndex ? null : _songs[next];
   }
 
   void setCurrentIndex(int index) {
