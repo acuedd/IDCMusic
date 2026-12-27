@@ -200,6 +200,13 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
         ProcessingState.completed => AudioProcessingState.completed,
       };
 
+  /// Tras un fallo de carga just_audio queda en `idle` con `playing` en true
+  /// mientras el modelo reintenta o salta de pista. Publicar `idle` haría que
+  /// audio_service detuviera su servicio, y con la pantalla bloqueada el
+  /// reintento ya no recupera el primer plano.
+  static AudioProcessingState _published(ProcessingState s, {required bool playing}) =>
+      s == ProcessingState.idle && playing ? AudioProcessingState.loading : _processing(s);
+
   static AudioServiceRepeatMode _repeat(LoopMode m) => switch (m) {
         LoopMode.off => AudioServiceRepeatMode.none,
         LoopMode.all => AudioServiceRepeatMode.all,
@@ -251,7 +258,7 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
       // reproducir/pausar y siguiente. Desde Android 13 no usa estos índices y
       // el sistema muestra también los personalizados en la notificación.
       androidCompactActionIndices: const [0, 1, 2],
-      processingState: _processing(event.processingState),
+      processingState: _published(event.processingState, playing: playing),
       playing: playing,
       updatePosition: p.position,
       bufferedPosition: event.bufferedPosition,

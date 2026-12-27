@@ -109,6 +109,26 @@ class FakeFavorites extends ChangeNotifier {
   }
 }
 
+/// Estado de reproducción dictado por la prueba.
+class StatePlayer extends AudioPlayer {
+  final events = StreamController<PlaybackEvent>.broadcast(sync: true);
+  PlaybackEvent current = PlaybackEvent();
+  bool wantsToPlay = false;
+
+  void emit(ProcessingState state, {required bool playing}) {
+    wantsToPlay = playing;
+    current = PlaybackEvent(processingState: state);
+    events.add(current);
+  }
+
+  @override
+  bool get playing => wantsToPlay;
+  @override
+  PlaybackEvent get playbackEvent => current;
+  @override
+  Stream<PlaybackEvent> get playbackEventStream => events.stream;
+}
+
 Song song(int id, String title) => Song(songid: id, title: title, author: 'Coro', url: 'https://x/$id.mp3');
 
 void main() {
@@ -138,6 +158,29 @@ void main() {
       await handler.play();
       await handler.skipToNext();
       await handler.seek(const Duration(seconds: 5));
+    });
+  });
+
+  group('estado publicado', () {
+    late StatePlayer player;
+    setUp(() {
+      player = StatePlayer();
+      handler.attach(transport: engine, player: player);
+    });
+
+    AudioProcessingState published() => handler.playbackState.value.processingState;
+
+    test('una pista que falla mientras sonaba se publica cargando, no detenida', () {
+      player.emit(ProcessingState.ready, playing: true);
+      player.emit(ProcessingState.idle, playing: true);
+      expect(published(), AudioProcessingState.loading);
+      expect(handler.playbackState.value.playing, isTrue);
+    });
+
+    test('sin intención de sonar, idle sigue siendo detenido', () {
+      player.emit(ProcessingState.ready, playing: true);
+      player.emit(ProcessingState.idle, playing: false);
+      expect(published(), AudioProcessingState.idle);
     });
   });
 

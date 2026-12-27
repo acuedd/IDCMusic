@@ -125,4 +125,22 @@ void main() {
       expect(notices, isEmpty);
     });
   });
+
+  test('cuando no queda pista que abrir, el motor se pausa de verdad', () {
+    final engine = FlakyEngine(100, kind: EngineFailureKind.notFound);
+    run(engine, (async, model, _) {
+      async.elapse(SongModel.autoSkipDelay * 4);
+      expect(model.failedIds, {'0', '1', '2'});
+      expect(engine.calls.last, 'pause');
+      expect(engine.calls.where((c) => c == 'pause'), hasLength(1));
+    });
+  });
+
+  test('mientras reintenta o salta, el motor no se pausa', () {
+    final engine = FlakyEngine(2);
+    run(engine, (async, model, _) {
+      async.elapse(wait + SongModel.autoSkipDelay);
+      expect(engine.calls, isNot(contains('pause')));
+    });
+  });
 }

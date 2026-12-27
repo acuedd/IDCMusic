@@ -212,7 +212,7 @@ void main() {
       engine.errs.add('404');
       await tick();
       await Future<void>.delayed(SongModel.autoSkipDelay + const Duration(milliseconds: 100));
-      expect(engine.calls, isEmpty);
+      expect(engine.calls, ['pause']); // sin salto: solo se suelta la reproducción
       expect(model.lastError, contains('No se pudo reproducir "S2"'));
       expect(model.currentFailed, isTrue);
     });

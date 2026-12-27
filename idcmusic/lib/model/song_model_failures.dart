@@ -85,6 +85,9 @@ extension _SongModelFailures on SongModel {
       _error = transient ? 'No se pudo reproducir "$title". $_retryHint.' : 'No se pudo reproducir "$title": $message.';
       debugPrint('SongModel: $_error');
       _notify();
+      // No queda nada que abrir: se suelta la intención de sonar para que la
+      // sesión deje el primer plano.
+      await _guard(engine.pause);
       return;
     }
 
