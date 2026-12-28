@@ -9,7 +9,9 @@ tools/web/build.sh          # base /app/
 tools/web/build.sh /otra/   # otra carpeta del dominio
 ```
 
-El resultado queda en `idcmusic/build/web`.
+El resultado queda en `idcmusic/build/web`. Hace falta Node: tras compilar se
+genera `precache-manifest.json` (los archivos que se guardan para abrir sin
+conexión) y se sella `sw.js` con el identificador de la compilación.
 
 ## Probar en local
 
@@ -22,12 +24,32 @@ fvm flutter run -d chrome --dart-define=API_BASE=http://localhost:8787
 El mock responde con cabeceras CORS; `acaplayer.info` no, así que desde
 `localhost` no se puede usar la API real.
 
+El service worker solo funciona en `localhost` o por HTTPS, y con lo que deja
+`build.sh`: con `flutter run` no llega a instalarse.
+
+Los tests del JavaScript no necesitan paquetes:
+
+```bash
+node --test 'tools/web/test/*.test.mjs'
+```
+
+## Sin conexión
+
+- `sw.js` guarda la app entera la primera vez que se abre con red; después abre
+  desde esa copia.
+- Las portadas ya vistas quedan guardadas (hasta 400).
+- Las llamadas a `webservice.php` van siempre a la red.
+- Una versión nueva se descarga entera aparte. Si falla un solo archivo, sigue la
+  anterior. Se aplica al pedirlo la persona o al cerrar todas las pestañas.
+
 ## Publicar
 
 1. Sube el contenido de `idcmusic/build/web/` (no la carpeta) a `app/` en el dominio.
-2. Sirve `index.html`, `flutter_bootstrap.js`, `flutter_service_worker.js` y
-   `main.dart.js` sin caché larga (`Cache-Control: no-cache`): si no, tras
-   actualizar seguiría abriéndose la versión anterior.
+   Sube `sw.js` y `precache-manifest.json` al final: con ellos el navegador
+   detecta la versión nueva y pide el resto.
+2. Sirve `sw.js`, `precache-manifest.json`, `index.html`, `flutter_bootstrap.js`
+   y `main.dart.js` con `Cache-Control: no-cache`: si no, tras actualizar
+   seguiría abriéndose la versión anterior.
 3. Abre `https://acaplayer.info/app/` y comprueba que carga el catálogo.
 
 La app llama a la API en el mismo origen que sirve la página, con o sin `www`.

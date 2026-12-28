@@ -22,5 +22,11 @@
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // Abre sin conexión; ver sw.js.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch((error) => console.warn('Sin modo sin conexión:', error));
+    }
+  </script>
 </body>
 </html>
