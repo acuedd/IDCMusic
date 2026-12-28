@@ -8,6 +8,8 @@ cd "$(dirname "$0")/../../idcmusic"
 fvm flutter build web --release --no-web-resources-cdn --base-href "${1:-/app/}"
 
 # Lista del cascarón e identificador de la compilación para el service worker.
+# El identificador cuenta la plantilla de sw.js, no una sellada antes.
+cp web/sw.js build/web/sw.js
 build_id="$(node ../tools/web/gen_precache.mjs build/web)"
 sed "s/__BUILD_ID__/$build_id/" web/sw.js > build/web/sw.js
 echo "Cascarón sin conexión: compilación $build_id"

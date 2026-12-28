@@ -30,10 +30,11 @@ test('el manifiesto lista el cascarón y deja fuera sw.js y los mapas', (t) => {
   assert.match(build, /^[0-9a-f]{12}$/);
 });
 
-test('el identificador cambia solo si cambia un archivo del cascarón', (t) => {
+test('el identificador cambia si cambia un archivo del cascarón o sw.js, y solo entonces', (t) => {
   const { build } = buildManifest(carpeta(t, compilacion));
   assert.equal(buildManifest(carpeta(t, compilacion)).build, build);
-  assert.equal(buildManifest(carpeta(t, { ...compilacion, 'sw.js': 'otro' })).build, build);
+  assert.equal(buildManifest(carpeta(t, { ...compilacion, 'main.dart.js.map': '{1}' })).build, build);
+  assert.notEqual(buildManifest(carpeta(t, { ...compilacion, 'sw.js': 'otro' })).build, build);
   assert.notEqual(buildManifest(carpeta(t, { ...compilacion, 'main.dart.js': 'main(1)' })).build, build);
 });
 

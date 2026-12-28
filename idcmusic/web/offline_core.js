@@ -64,6 +64,14 @@
   const fileUrl = (file, scope) =>
     new URL(encodeURI(file).replace(/[?#]/g, encodeURIComponent), scope).href;
 
+  /** Si la caché [name] ya tiene todas las [urls]; no la crea. */
+  async function isComplete(caches, name, urls) {
+    if (!(await caches.has(name))) return false;
+    const cache = await caches.open(name);
+    for (const url of urls) if (!(await cache.match(url))) return false;
+    return true;
+  }
+
   /** Descarga el cascarón entero y solo entonces lo guarda: o todo o nada. */
   async function install({ caches, fetch, manifest, scope }) {
     const files = await Promise.all(manifest.files.map(async (file) => {
@@ -75,6 +83,9 @@
       return [url, new Response(await response.blob(), { headers: type ? { 'Content-Type': type } : {} })];
     }));
     const name = SHELL_PREFIX + manifest.build;
+    // Reinstalación de una compilación ya guardada: puede ser la que se está
+    // sirviendo, así que ni se reescribe ni se arriesga a borrarla.
+    if (await isComplete(caches, name, files.map(([url]) => url))) return;
     try {
       const cache = await caches.open(name);
       for (const [url, response] of files) await cache.put(url, response);
