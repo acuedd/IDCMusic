@@ -11,6 +11,7 @@ import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart
 import 'package:church_of_christ/ui/widgets/song_list_carrousel.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:church_of_christ/utils/downloads_flag.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/haptics.dart';
@@ -122,12 +123,13 @@ class PlayerOverlay extends StatelessWidget {
                   _ShareKind.story => StoryShareSheet.show(context, song,
                       startAt: context.read<SongModel>().position, duration: context.read<SongModel>().duration),
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
                     value: _ShareKind.link,
                     child: ListTile(leading: Icon(Icons.link_rounded), title: Text('Enlace y texto')),
                   ),
-                  PopupMenuItem(
+                  if (AppFeatures.storyShare)
+                    const PopupMenuItem(
                     value: _ShareKind.story,
                     child: ListTile(leading: Icon(Icons.smartphone_outlined), title: Text('Como estado')),
                   ),

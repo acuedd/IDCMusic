@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/foundation.dart';
 
 const String kLocalSongs = 'kLocalSongs';
@@ -221,7 +222,7 @@ class LocalSongsModel with ChangeNotifier {
   /// En Android el selector deja una copia en la caché; ya se copió a
   /// documentos, así que se libera.
   Future<void> _clearPickerCache() async {
-    if (_pick != _systemPicker || !Platform.isAndroid) return;
+    if (_pick != _systemPicker || !AppPlatform.isAndroid) return;
     try {
       await FilePicker.platform.clearTemporaryFiles();
     } catch (_) {}

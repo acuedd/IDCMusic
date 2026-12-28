@@ -24,7 +24,10 @@ import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/repertoire_import.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
+import 'package:church_of_christ/ui/widgets/platforms_notice.dart';
 import 'package:church_of_christ/ui/widgets/tab_switcher.dart';
+import 'package:church_of_christ/ui/widgets/update_banner.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
@@ -304,6 +307,7 @@ class _TabNavigatorState extends State<Tabnavigator> {
                       child: _tabs(pages, besideRail: !compact, abovePlayer: playerHere),
                     ),
                   ),
+                  if (AppPlatform.isWeb) const UpdateBanner(),
                   if (playerHere) BottomAppBar(child: PlayerWidget(context.read<SongModel>())),
                 ],
               ),
@@ -408,6 +412,11 @@ class _TabNavigatorState extends State<Tabnavigator> {
       selectedLabelTextStyle: label.copyWith(color: _selectedColor(context)),
       unselectedLabelTextStyle: label.copyWith(color: muted),
       leading: extended ? _sidebarHeader(context) : _railSearch(context),
+      // Solo pinta algo en la web: en qué plataformas hay app.
+      trailing: PlatformsNotice(
+        style: extended ? PlatformsNoticeStyle.sidebar : PlatformsNoticeStyle.rail,
+        width: _sidebarWidth,
+      ),
       destinations: [
         for (final d in destinations)
           NavigationRailDestination(icon: Icon(d.icon), selectedIcon: _Pill(d.active), label: Text(d.label)),

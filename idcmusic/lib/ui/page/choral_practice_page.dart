@@ -19,6 +19,7 @@ import 'package:church_of_christ/ui/widgets/speed_sheet.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -124,7 +125,8 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
               Text('Práctica coral · ${m.song.tracks.length} voces', style: TextStyle(fontSize: 12, color: muted)),
             ]),
             actions: [
-              SheetMusicActions(songKey: m.song.key, title: m.song.title, opener: widget.fileOpener),
+              if (AppFeatures.rehearsal)
+                SheetMusicActions(songKey: m.song.key, title: m.song.title, opener: widget.fileOpener),
               IconButton(
                 tooltip: 'Mis notas',
                 icon: const Icon(Icons.edit_note_rounded),
@@ -155,7 +157,7 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
                 ),
               if (m.mixing)
                 ChoralMixSection(model: m)
-              else if (m.downloads != null && m.song.tracks.length >= 2 && m.missingVoices.isNotEmpty)
+              else if (AppFeatures.rehearsal && m.downloads != null && m.song.tracks.length >= 2 && m.missingVoices.isNotEmpty)
                 ChoralDownloadAllCard(model: m),
               const SizedBox(height: 12),
               _Progress(model: m),

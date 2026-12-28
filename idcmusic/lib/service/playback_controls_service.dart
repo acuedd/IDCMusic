@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -59,7 +58,7 @@ class PlaybackControlsService {
 
   PlaybackControlsService({MethodChannel? channel, bool? isAndroid})
       : _methods = channel ?? _channel,
-        _isAndroid = isAndroid ?? Platform.isAndroid;
+        _isAndroid = isAndroid ?? AppPlatform.isAndroid;
 
   bool get isSupported => _isAndroid;
 

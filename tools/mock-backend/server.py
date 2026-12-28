@@ -113,6 +113,17 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (time.strftime("%H:%M:%S"), fmt % args))
 
+    def end_headers(self):
+        # Para probar la web desde otro origen (`flutter run -d chrome`).
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "content-type, x-requested-with")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        # Petición previa del navegador, por la cabecera X-Requested-With.
+        self.send_response(204)
+        self.end_headers()
+
     def _send(self, code, body, ctype="application/json; charset=utf-8"):
         data = body.encode("utf-8") if isinstance(body, str) else body
         self.send_response(code)

@@ -1,5 +1,5 @@
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:church_of_christ/utils/downloads_flag.dart';
-import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/collections_model.dart';
@@ -59,7 +59,7 @@ class LibraryPage extends StatefulWidget {
 class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   final bool _hasDownloads = kDownloadsEnabled;
-  final bool _hasLocals = !Platform.isIOS;
+  final bool _hasLocals = AppFeatures.localSongs;
 
   /// Detalle abierto al lado de la lista; solo en ventanas anchas.
   _LibrarySelection? _selected;

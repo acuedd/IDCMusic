@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/utils/functions.dart';
@@ -54,7 +53,7 @@ class _NextCoverPrecacherState extends State<NextCoverPrecacher> {
     if (!_requested.add('${next.songid}')) return;
     // El mismo ancho y ajuste que PlayerHero: así comparten la entrada de caché.
     final width = Utils.coverCachePx(context, MediaQuery.sizeOf(context).width);
-    final image = ResizeImage(CachedNetworkImageProvider(url), width: width, policy: ResizeImagePolicy.fit);
+    final image = ResizeImage(Utils.coverProvider(url), width: width, policy: ResizeImagePolicy.fit);
     unawaited(widget.precache(image, context).catchError((Object _) {}));
   }
 

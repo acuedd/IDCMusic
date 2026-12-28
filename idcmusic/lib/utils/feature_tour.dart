@@ -38,6 +38,14 @@ class TourStop {
   final List<String> steps;
   final TourAction action;
 
+  /// Si la función existe también en la web.
+  final bool web;
+
+  /// Texto y pasos para la web cuando los normales nombran algo que allí no
+  /// existe (widget, notificación, descargas, archivos locales, estados).
+  final String? webBody;
+  final List<String>? webSteps;
+
   const TourStop({
     required this.icon,
     required this.color,
@@ -45,8 +53,28 @@ class TourStop {
     required this.body,
     required this.steps,
     this.action = TourAction.none,
+    this.web = true,
+    this.webBody,
+    this.webSteps,
   });
+
+  /// La parada tal como se muestra en la web.
+  TourStop forWeb() => webBody == null && webSteps == null
+      ? this
+      : TourStop(
+          icon: icon,
+          color: color,
+          title: title,
+          body: webBody ?? body,
+          steps: webSteps ?? steps,
+          action: action,
+        );
 }
+
+/// Paradas que se muestran: en web solo las de funciones que existen allí,
+/// con su texto de web.
+List<TourStop> tourStopsFor(List<TourStop> stops, {required bool web}) =>
+    web ? [for (final s in stops) if (s.web) s.forWeb()] : stops;
 
 // Colores de los iconos de Ajustes (`LeadIcon`), para que cada tema se reconozca.
 const _teal = Color(0xFF00897B);
@@ -70,6 +98,13 @@ const List<TourStop> kFeatureTour = [
       'Un canto cuenta a partir de 30 segundos (o la mitad si es muy corto); la racha se mantiene hasta medianoche.',
       'Toca la tarjeta para abrir Estadísticas: un calendario de las últimas cinco semanas marca los días en que escuchaste.',
       'En el widget de la pantalla de inicio, un chip con llama muestra tu racha y cambia solo a medianoche.',
+    ],
+    webBody: 'Cuenta los días seguidos en que escuchas al menos un canto, para que no se te pase ninguno. '
+        'La ves en Inicio y en Estadísticas.',
+    webSteps: [
+      'En Inicio, bajo el «Mensaje de hoy», la tarjeta «Tu racha» muestra tus días seguidos, tu mejor racha y la semana en curso.',
+      'Un canto cuenta a partir de 30 segundos (o la mitad si es muy corto); la racha se mantiene hasta medianoche.',
+      'Toca la tarjeta para abrir Estadísticas: un calendario de las últimas cinco semanas marca los días en que escuchaste.',
     ],
     action: TourAction.stats,
   ),
@@ -97,12 +132,21 @@ const List<TourStop> kFeatureTour = [
       '«Como estado» crea una imagen o un vídeo con el versículo y el canto, con la plantilla «Devocional».',
       '«Mis devocionales» (antes «Guardados») agrupa los que guardaste por mes.',
     ],
+    webBody: 'El «Mensaje de hoy» abre un devocional completo: versículo, una reflexión y una oración breves cada día, '
+        'y el canto del día elegido para ese pasaje.',
+    webSteps: [
+      'En Inicio, toca la tarjeta «Mensaje de hoy» o «Leer devocional ›».',
+      'Arriba hay una tira con los últimos 7 días; toca uno para leerlo.',
+      'Desde el devocional reproduces el canto, lo guardas con el marcador o lo compartes.',
+      '«Mis devocionales» (antes «Guardados») agrupa los que guardaste por mes.',
+    ],
     action: TourAction.devotional,
   ),
   TourStop(
     icon: Icons.mic,
     color: _teal,
     title: 'Modo ensayo',
+    web: false,
     body: 'Pensado para coros, cuartetos y agrupaciones: escucha todas las voces de un canto a la vez y practica la tuya.',
     steps: [
       'En la pestaña General: Ajustes › Modo ensayo, y activa el interruptor. La pestaña Inicio pasa a llamarse «Ensayo».',
@@ -117,6 +161,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.auto_awesome_motion,
     color: AppPalette.accent,
     title: 'Compartir como estado',
+    web: false,
     body: 'Crea una imagen o un vídeo vertical con el canto, listo para tus estados de WhatsApp, Instagram o Facebook.',
     steps: [
       'Mantén pulsada una canción y elige «Compartir como estado», o en el reproductor toca Compartir › «Como estado».',
@@ -130,6 +175,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.widgets_outlined,
     color: AppPalette.success,
     title: 'Widget de inicio',
+    web: false,
     body: 'Acaplayer en la pantalla de inicio del teléfono, con la portada, los controles y una mascota que canta contigo.',
     steps: [
       'En la pestaña General: Ajustes › Inicio y widget.',
@@ -143,6 +189,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.directions_car_outlined,
     color: _blue,
     title: 'Android Auto',
+    web: false,
     body: 'Acaplayer aparece entre las apps de música del coche: tus listas, favoritas y el catálogo '
         'en la pantalla del auto, con búsqueda por voz.',
     steps: [
@@ -171,6 +218,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.speed,
     color: _coral,
     title: 'Para ensayar a solas',
+    web: false,
     body: 'Baja la velocidad sin cambiar el tono, une las canciones con un fundido suave y ajusta el sonido a tu gusto.',
     steps: [
       'En el reproductor toca ⋮ › «Velocidad» para ir de 0.5× a 2×; ahí mismo puedes subir o bajar el tono.',
@@ -191,6 +239,12 @@ const List<TourStop> kFeatureTour = [
       'En Favoritas vacía, «Empieza por estas» sugiere cantos de lo último que escuchaste o del catálogo, con su corazón a la vista.',
       'Toca el corazón de una sugerencia y ya tienes tu primera favorita.',
     ],
+    webBody: 'Cuando Favoritas o Listas están vacías, la pantalla explica qué hacer y te propone por dónde empezar.',
+    webSteps: [
+      'En Biblioteca entra a una pestaña vacía: verás un botón para explorar el catálogo o crear una lista.',
+      'En Favoritas vacía, «Empieza por estas» sugiere cantos de lo último que escuchaste o del catálogo, con su corazón a la vista.',
+      'Toca el corazón de una sugerencia y ya tienes tu primera favorita.',
+    ],
   ),
   TourStop(
     icon: Icons.auto_awesome_outlined,
@@ -203,12 +257,19 @@ const List<TourStop> kFeatureTour = [
       'En el buscador escribe sin acentos o con un error; «Buscar en letras» busca también en las letras guardadas.',
       'En Biblioteca, el icono de arriba a la derecha abre tus estadísticas.',
     ],
+    webSteps: [
+      'En la pestaña Listas, mira «Listas inteligentes»: más escuchadas, nunca escuchadas y otras.',
+      'En una lista de canciones, ordena con «Predeterminado» o filtra por «Favoritas».',
+      'En el buscador escribe sin acentos o con un error; «Buscar en letras» busca también en las letras guardadas.',
+      'En Biblioteca, el icono de arriba a la derecha abre tus estadísticas.',
+    ],
     action: TourAction.stats,
   ),
   TourStop(
     icon: Icons.cloud_download_outlined,
     color: _teal,
     title: 'Sin conexión, respaldo y enlaces',
+    web: false,
     body: 'Lleva tus cantos y sus letras sin internet, pasa tus datos a otro teléfono y comparte con un enlace.',
     steps: [
       'En una lista, el botón de descarga de arriba baja todas sus canciones con sus letras.',
@@ -233,6 +294,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.coffee_outlined,
     color: _copper,
     title: 'Invítame un café',
+    web: false,
     body: 'Si Acaplayer te sirve, puedes colaborar con un pago único por Google Play. No es suscripción y no desbloquea nada: ayuda a pagar los servidores.',
     steps: [
       'En la pestaña General, toca la tarjeta «Invítame un café».',

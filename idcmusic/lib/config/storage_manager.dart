@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,6 +17,7 @@ class StorageManager {
   StorageManager._();
 
   static late SharedPreferences sharedPreferences;
+  /// Los tres directorios solo existen fuera de web: allí quedan sin asignar.
   static late Directory temporaryDirectory;
   static late Directory documentsDirectory;
 
@@ -28,6 +30,7 @@ class StorageManager {
 
   static Future<void> init() async {
     sharedPreferences = await SharedPreferences.getInstance();
+    if (AppPlatform.isWeb) return;
     temporaryDirectory = await getTemporaryDirectory();
     documentsDirectory = await getApplicationDocumentsDirectory();
     supportDirectory = await getApplicationSupportDirectory();
@@ -59,6 +62,7 @@ class StorageManager {
   }
 
   static Future<List<Map<String, dynamic>>> _readLegacy(String key) async {
+    if (AppPlatform.isWeb) return [];
     try {
       final file = File('${documentsDirectory.path}/$legacyBucket');
       if (!await file.exists()) return [];

@@ -9,6 +9,7 @@ import 'package:church_of_christ/ui/page/stats_page.dart';
 import 'package:church_of_christ/ui/widgets/coffee_sheet.dart';
 import 'package:church_of_christ/ui/widgets/splash_scene.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/feature_tour.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -52,6 +53,8 @@ class FeatureTourPage extends StatefulWidget {
 
 class _FeatureTourPageState extends State<FeatureTourPage> {
   final _controller = PageController();
+  late final List<TourStop> _stops =
+      tourStopsFor(widget.stops, web: AppPlatform.isWeb);
   int _page = 0;
 
   @override
@@ -66,7 +69,7 @@ class _FeatureTourPageState extends State<FeatureTourPage> {
     super.dispose();
   }
 
-  bool get _last => _page == widget.stops.length - 1;
+  bool get _last => _page == _stops.length - 1;
 
   void _next() {
     if (_last) {
@@ -109,8 +112,8 @@ class _FeatureTourPageState extends State<FeatureTourPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = AppPalette.mutedOf(context);
-    final n = widget.stops.length;
-    final color = widget.stops[_page].color;
+    final n = _stops.length;
+    final color = _stops[_page].color;
     final duration = _colorDuration(context);
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -152,7 +155,7 @@ class _FeatureTourPageState extends State<FeatureTourPage> {
                 controller: _controller,
                 itemCount: n,
                 onPageChanged: (i) => setState(() => _page = i),
-                itemBuilder: (context, i) => _StopView(stop: widget.stops[i], onAction: _runAction),
+                itemBuilder: (context, i) => _StopView(stop: _stops[i], onAction: _runAction),
               ),
             ),
             Padding(

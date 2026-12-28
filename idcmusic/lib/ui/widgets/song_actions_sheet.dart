@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:church_of_christ/utils/downloads_flag.dart';
 
 import 'package:church_of_christ/model/choral_practice.dart';
@@ -172,7 +173,8 @@ class SongActionsSheet extends StatelessWidget {
           title: const Text('Compartir'),
           onTap: () => run(() => Utils.share(song)),
         ),
-        ListTile(
+        if (AppFeatures.storyShare)
+          ListTile(
           leading: const Icon(Icons.smartphone_outlined),
           title: const Text('Compartir como estado'),
           subtitle: Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(color: muted)),

@@ -22,6 +22,7 @@ String downloadResultMessage(DownloadBatchResult r) {
     '${r.done} ${r.done == 1 ? 'canción descargada' : 'canciones descargadas'}',
     if (r.failed > 0) '${r.failed} ${r.failed == 1 ? 'falló' : 'fallaron'}',
     if (r.blocked) 'se pausó sin wifi',
+    if (r.reason != null) r.reason!,
   ];
   return parts.join(' · ');
 }

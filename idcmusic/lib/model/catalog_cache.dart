@@ -1,8 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/song_parsing.dart' show offMain;
+import 'package:church_of_christ/utils/text_store.dart';
 import 'package:flutter/foundation.dart';
 
 /// Copia en disco de las cuatro respuestas crudas del catálogo (colecciones,
@@ -24,8 +23,8 @@ class CachedCatalog {
   });
 }
 
-/// Lee y escribe `catalog_cache.json` en los documentos de la app. Nunca
-/// lanza: si el archivo falta o está corrupto, [read] devuelve `null`.
+/// Lee y escribe `catalog_cache.json` en los documentos de la app (en web, en
+/// las preferencias). Nunca lanza: si falta o está corrupto, [read] devuelve `null`.
 class CatalogCache {
   static const fileName = 'catalog_cache.json';
 
@@ -33,15 +32,17 @@ class CatalogCache {
   /// `StorageManager.documentsDirectory/catalog_cache.json`.
   final String? path;
 
-  CatalogCache({this.path});
+  final TextStore? _given;
 
-  File get _file => File(path ?? '${StorageManager.documentsDirectory.path}/$fileName');
+  CatalogCache({this.path, TextStore? store}) : _given = store;
+
+  TextStore get _store => _given ?? (path != null ? FileTextStore(path!) : defaultTextStore(fileName));
 
   Future<CachedCatalog?> read() async {
     try {
-      final file = _file;
-      if (!await file.exists()) return null;
-      final decoded = await _decode(await file.readAsString());
+      final text = await _store.read();
+      if (text == null) return null;
+      final decoded = await _decode(text);
       if (decoded is! Map) return null;
       final savedAt = DateTime.tryParse('${decoded['savedAt']}');
       Map<dynamic, dynamic>? part(String key) => decoded[key] is Map ? decoded[key] as Map : null;
@@ -69,8 +70,7 @@ class CatalogCache {
   static Future<dynamic> _decode(String text) => offMain<dynamic>(() => jsonDecode(text));
   static Future<String> _encode(Map<String, dynamic> data) => offMain(() => jsonEncode(data));
 
-  /// Guarda las cuatro respuestas. Escribe a un temporal y lo renombra para
-  /// no dejar un archivo a medias si la app se cierra en mitad.
+  /// Guarda las cuatro respuestas.
   Future<void> write({
     required Map<dynamic, dynamic> collections,
     required Map<dynamic, dynamic> authors,
@@ -79,16 +79,13 @@ class CatalogCache {
     DateTime? savedAt,
   }) async {
     try {
-      final file = _file;
-      final tmp = File('${file.path}.tmp');
-      await tmp.writeAsString(await _encode({
+      await _store.write(await _encode({
         'savedAt': (savedAt ?? DateTime.now()).toIso8601String(),
         'collections': collections,
         'authors': authors,
         'songs': songs,
         'recently': recently,
       }));
-      await tmp.rename(file.path);
     } catch (e) {
       debugPrint('CatalogCache: no se pudo guardar ($e)');
     }

@@ -14,6 +14,7 @@ const double kExpandedMinWidth = 1000;
 /// Un iPad en Split View estrecho es [compact], como un teléfono.
 enum WindowClass { compact, medium, expanded }
 
+/// En web vale la misma regla: una ventana estrecha se ve como un teléfono.
 WindowClass windowClassOf(double width) => width >= kExpandedMinWidth
     ? WindowClass.expanded
     : width >= kMediumMinWidth

@@ -27,12 +27,15 @@ import 'package:church_of_christ/ui/widgets/recently_songs.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/ui/widgets/streak_card.dart';
 import 'package:church_of_christ/ui/widgets/support_reminder.dart';
+import 'package:church_of_christ/ui/widgets/platforms_notice.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/app_version.dart';
 import 'package:church_of_christ/utils/url.dart';
+import 'package:church_of_christ/utils/app_features.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/material.dart';
 import 'package:in_app_review/in_app_review.dart';
 import 'package:in_app_update/in_app_update.dart';
@@ -78,6 +81,8 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
   /// solo cuando informa una versión mayor que la instalada. Una respuesta
   /// "versión desconocida" del backend ya no se interpreta como "actualiza".
   Future<void> _checkVersion() async {
+    // La web siempre es la última: no hay tienda que consultar.
+    if (AppPlatform.isWeb) return;
     final packageInfo = await PackageInfo.fromPlatform();
     final version = packageInfo.version;
     final packageName = packageInfo.packageName;
@@ -94,7 +99,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
 
     Future<void> openStore() => InAppReview.instance.openStoreListing(appStoreId: Url.appStoreID);
 
-    if (Platform.isAndroid) {
+    if (AppFeatures.inAppUpdate) {
       try {
         final info = await InAppUpdate.checkForUpdate();
         if (!mounted) return;
@@ -260,6 +265,9 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
       child: ListView(
         padding: const EdgeInsets.only(bottom: 16),
         children: <Widget>[
+          // En ventanas con riel o barra lateral el aviso vive allí.
+          if (windowClassFor(context) == WindowClass.compact)
+            const PlatformsNotice(style: PlatformsNoticeStyle.banner),
           if (home.offline) _OfflineBanner(home: home),
           if (sideBySide)
             Row(
@@ -280,7 +288,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
           else
             const DailyMessageCard(),
           const StreakCard(),
-          if (!Platform.isIOS && SupportReminder.due(context)) const SupportReminder(),
+          if (AppFeatures.support && SupportReminder.due(context)) const SupportReminder(),
           if (!sideBySide) ...[
             const SizedBox(height: 8),
             QuickAccess(catalog: catalog),
