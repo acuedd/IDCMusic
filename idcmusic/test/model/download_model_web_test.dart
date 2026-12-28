@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
@@ -201,6 +202,60 @@ void main() {
     store.kept['1'] = 500;
     await DownloadModel(store: store).downloadFile(song(2));
     expect(await index(), [1, 2]);
+  });
+
+  group('con la app abierta en dos pestañas', () {
+    /// La otra pestaña deja [songs] en el índice. La copia en memoria de las
+    /// preferencias de esta no se entera, como en el navegador.
+    void otherTabSaves(List<Song> songs) {
+      for (final s in songs) {
+        store.kept['${s.songid}'] = 1000;
+      }
+      SharedPreferences.setMockInitialValues(
+          {kDownloadList: jsonEncode([for (final s in songs) s.toJson()])});
+    }
+
+    /// Lo que de verdad quedó guardado, sin la copia en memoria.
+    Future<List<dynamic>> savedIndex() async {
+      await StorageManager.sharedPreferences.reload();
+      return index();
+    }
+
+    test('descargar conserva lo que descargó la otra', () async {
+      final dm = DownloadModel(store: store);
+      await dm.load();
+      otherTabSaves([song(1)]);
+      await dm.downloadFile(song(2));
+      expect(await savedIndex(), [1, 2]);
+      expect([dm.isDownload(song(1)), dm.isDownload(song(2))], [true, true]);
+      expect(dm.totalBytes, 2000);
+    });
+
+    test('borrar conserva lo que descargó la otra', () async {
+      final dm = DownloadModel(store: store);
+      await dm.downloadMany([song(1), song(2)]);
+      otherTabSaves([song(1), song(2), song(3), song(4)]);
+      await dm.removeFile(song(1));
+      expect(await savedIndex(), [2, 3, 4]);
+      await dm.removeMany([song(2)]);
+      expect(await savedIndex(), [3, 4]);
+    });
+
+    test('quitar lo que ya no está guardado conserva lo de la otra', () async {
+      final dm = DownloadModel(store: store);
+      await dm.downloadFile(song(1));
+      otherTabSaves([song(1), song(2)]);
+      store.kept.remove('1');
+      await dm.refreshSizes();
+      expect(await savedIndex(), [2]);
+    });
+
+    test('dos descargas a la vez en la misma pestaña quedan las dos', () async {
+      final dm = DownloadModel(store: store);
+      await Future.wait([dm.downloadFile(song(1)), dm.downloadFile(song(2))]);
+      expect(await savedIndex(), unorderedEquals([1, 2]));
+      expect(dm.totalBytes, 2000);
+    });
   });
 
   test('removeMany borra cada entrada, vacía el índice y deja el total en 0', () async {

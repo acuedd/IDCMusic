@@ -182,9 +182,7 @@ class DownloadModel with ChangeNotifier {
       }
     }
     if (missing.isNotEmpty) {
-      _downloadSong.removeWhere((s) => missing.contains('${s.songid}'));
-      _rebuildIds();
-      await saveData();
+      await _updateIndex((list) => list.removeWhere((s) => missing.contains('${s.songid}')));
     }
     notifyListeners();
   }
@@ -264,12 +262,12 @@ class DownloadModel with ChangeNotifier {
       });
       final sizes = await _store.sizes([s]);
       if (sizes.containsKey(key)) {
-        if (sizes[key] case final size?) _bytes[key] = size;
         if (!isDownload(s)) {
-          _downloadSong.add(s);
-          _ids.add(key);
-          await saveData();
+          await _updateIndex((list) {
+            if (!list.any((d) => '${d.songid}' == key)) list.add(s);
+          });
         }
+        if (sizes[key] case final size?) _bytes[key] = size;
         _prefetchLyrics(key);
       }
     } on OfflineQuotaExceeded {
@@ -339,9 +337,7 @@ class DownloadModel with ChangeNotifier {
       await _store.remove(s);
       await _lyrics?.cache.remove('${s.songid}');
     }
-    _downloadSong.removeWhere((d) => ids.contains('${d.songid}'));
-    _rebuildIds();
-    await saveData();
+    await _updateIndex((list) => list.removeWhere((d) => ids.contains('${d.songid}')));
     notifyListeners();
   }
 
@@ -364,15 +360,51 @@ class DownloadModel with ChangeNotifier {
   Future<void> removeFile(Song s) async {
     await _store.remove(s);
     await _lyrics?.cache.remove('${s.songid}');
-    _downloadSong.removeWhere((d) => '${d.songid}' == '${s.songid}');
-    _ids.remove('${s.songid}');
-    _bytes.remove('${s.songid}');
-    await saveData();
+    await _updateIndex((list) => list.removeWhere((d) => '${d.songid}' == '${s.songid}'));
     notifyListeners();
   }
 
-  Future<void> saveData() =>
-      StorageManager.writeList(kDownloadList, _downloadSong.map((s) => s.toJson()).toList());
+  /// Último cambio del índice en web: van de uno en uno.
+  Future<void>? _indexUpdate;
+
+  /// Aplica [change] a la lista y la guarda. En web otra pestaña pudo cambiar
+  /// el índice: se parte de lo guardado y no de la copia de esta.
+  Future<void> _updateIndex(void Function(List<Song> list) change) {
+    if (!AppPlatform.isWeb) return _applyToIndex(change);
+    final previous = _indexUpdate;
+    Future<void> run() async {
+      await previous;
+      // Las preferencias también tienen su copia en memoria por pestaña.
+      await StorageManager.sharedPreferences.reload();
+      final saved = await StorageManager.readList(kDownloadList);
+      _downloadSong = saved.map(Song.fromJsonMap).toList();
+      final fromOtherTab = _downloadSong.where((s) => !isDownload(s)).toList();
+      await _applyToIndex(change);
+      if (fromOtherTab.isNotEmpty) await _measure(fromOtherTab);
+    }
+
+    final update = run();
+    _indexUpdate = update.catchError((_) {}); // El error lo recibe quien llamó.
+    return update;
+  }
+
+  /// Apunta el tamaño de [songs]; si no se puede, el total queda corto.
+  Future<void> _measure(List<Song> songs) async {
+    try {
+      final sizes = await _store.sizes(songs);
+      for (final MapEntry(:key, :value) in sizes.entries) {
+        if (value != null && _ids.contains(key)) _bytes[key] = value;
+      }
+    } catch (e) {
+      debugPrint('DownloadModel: no se pudieron medir las descargas: $e');
+    }
+  }
+
+  Future<void> _applyToIndex(void Function(List<Song> list) change) {
+    change(_downloadSong);
+    _rebuildIds();
+    return StorageManager.writeList(kDownloadList, _downloadSong.map((s) => s.toJson()).toList());
+  }
 
   bool isDownload(Song newSong) => _ids.contains('${newSong.songid}');
 }
