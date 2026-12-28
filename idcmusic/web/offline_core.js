@@ -72,15 +72,26 @@
     return true;
   }
 
-  /** Descarga el cascarón entero y solo entonces lo guarda: o todo o nada. */
+  async function sha256(blob) {
+    const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  /**
+   * Descarga el cascarón entero, comprueba cada archivo contra el manifiesto y
+   * solo entonces lo guarda: o todo o nada.
+   */
   async function install({ caches, fetch, manifest, scope }) {
     const files = await Promise.all(manifest.files.map(async (file) => {
       const url = fileUrl(file, scope);
       const response = await fetch(url, { cache: 'reload' });
       if (response.status !== 200) throw new Error(`${file}: http ${response.status}`);
+      const body = await response.blob();
+      // Mientras se publica, el servidor mezcla archivos de dos compilaciones.
+      if (await sha256(body) !== manifest.hashes?.[file]) throw new Error(`${file}: no es de esta compilación`);
       // Se rehace la respuesta: una redirigida no sirve para navegar.
       const type = response.headers.get('Content-Type');
-      return [url, new Response(await response.blob(), { headers: type ? { 'Content-Type': type } : {} })];
+      return [url, new Response(body, { headers: type ? { 'Content-Type': type } : {} })];
     }));
     const name = SHELL_PREFIX + manifest.build;
     // Reinstalación de una compilación ya guardada: puede ser la que se está

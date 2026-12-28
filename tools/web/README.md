@@ -11,7 +11,7 @@ tools/web/build.sh /otra/   # otra carpeta del dominio
 
 El resultado queda en `idcmusic/build/web`. Hace falta Node: tras compilar se
 genera `precache-manifest.json` (los archivos que se guardan para abrir sin
-conexión) y se sella `sw.js` con el identificador de la compilación.
+conexión, con su huella SHA-256) y se sella `sw.js` con el identificador de la compilación.
 
 ## Probar en local
 
@@ -41,14 +41,18 @@ node --test 'tools/web/test/*.test.mjs'
 - Los cantos descargados suenan desde el navegador, con saltos. Escuchar un canto
   no lo guarda.
 - Las llamadas a `webservice.php` van siempre a la red.
-- Una versión nueva se descarga entera aparte. Si falla un solo archivo, sigue la
-  anterior. Se aplica al pedirlo la persona o al cerrar todas las pestañas.
+- Una versión nueva se descarga entera aparte. Si falla un solo archivo, o no es el
+  que dice el manifiesto, sigue la anterior. Se aplica al pedirlo la persona o al cerrar todas las pestañas.
 
 ## Publicar
 
 1. Sube el contenido de `idcmusic/build/web/` (no la carpeta) a `app/` en el dominio.
    Sube `sw.js` y `precache-manifest.json` al final: con ellos el navegador
-   detecta la versión nueva y pide el resto.
+   detecta la versión nueva y pide el resto. Quien entre a media subida no guarda
+   nada mezclado: se queda como estaba y lo reintenta en otra visita.
+   Los archivos deben llegar byte a byte: sube en modo binario y sin que el
+   servidor o un CDN los minifique o modifique. Si uno cambia, no coincide con su
+   huella y nadie recibe la versión nueva ni el modo sin conexión.
 2. Sirve `sw.js`, `precache-manifest.json`, `index.html`, `flutter_bootstrap.js`
    y `main.dart.js` con `Cache-Control: no-cache`: si no, tras actualizar
    seguiría abriéndose la versión anterior.

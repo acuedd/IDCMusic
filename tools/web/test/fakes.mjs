@@ -1,5 +1,6 @@
 // Dobles de prueba de Cache Storage, compartidos por los tests de tools/web.
 // `offline_core.js` y compañía son scripts clásicos que cuelgan de `self`.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -114,10 +115,13 @@ export function startWorker({ build, caches, server }) {
   return { dispatch };
 }
 
+export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+
 /** Archivos publicados de la compilación [build]; [tag] distingue su contenido. */
 export function publish(build, tag) {
   const files = { 'index.html': `index ${tag}`, 'main.dart.js': `main ${tag}` };
-  return { ...files, 'precache-manifest.json': JSON.stringify({ build, files: Object.keys(files) }) };
+  const hashes = Object.fromEntries(Object.entries(files).map(([file, text]) => [file, sha256(text)]));
+  return { ...files, 'precache-manifest.json': JSON.stringify({ build, files: Object.keys(files), hashes }) };
 }
 
 /** Texto de [file] en el cascarón guardado de [build], si lo hay. */

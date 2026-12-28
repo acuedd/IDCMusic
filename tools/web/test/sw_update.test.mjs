@@ -22,7 +22,7 @@ test('a medio publicar no cambia el cascarón activo', async () => {
   const caches = await conVersionActiva(server);
   // Ya se subió la app nueva; faltan sw.js y el manifiesto.
   server['main.dart.js'] = 'main vB';
-  await startWorker({ build: 'A', caches, server }).dispatch('install').catch(() => {});
+  await assert.rejects(startWorker({ build: 'A', caches, server }).dispatch('install'), /main\.dart\.js/);
   assert.equal(await savedInShell(caches, 'A', 'main.dart.js'), 'main vA');
 });
 
@@ -42,6 +42,15 @@ test('una versión nueva que no cabe se descarta y sigue la activa', async () =>
   await assert.rejects(nueva.dispatch('install'), { name: 'QuotaExceededError' });
   assert.deepEqual(await caches.keys(), ['acaplayer-shell-A']);
   assert.equal(await savedInShell(caches, 'A', 'index.html'), 'index vA');
+});
+
+test('no se guarda un cascarón con archivos de otra compilación', async () => {
+  const caches = await conVersionActiva(publish('A', 'vA'));
+  // sw.js y el manifiesto son de B, pero ya se está subiendo la siguiente.
+  const server = { ...publish('B', 'vB'), 'main.dart.js': 'main vC' };
+  await assert.rejects(startWorker({ build: 'B', caches, server }).dispatch('install'), /main\.dart\.js/);
+  assert.deepEqual(await caches.keys(), ['acaplayer-shell-A']);
+  assert.equal(await savedInShell(caches, 'A', 'main.dart.js'), 'main vA');
 });
 
 test('una instalación interrumpida se completa al reintentarla', async () => {

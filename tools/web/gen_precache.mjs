@@ -19,8 +19,9 @@ const included = (file) =>
   !file.split('/').some((part) => part.startsWith('.'));
 
 /**
- * `{build, files}` de [dir]; `build` resume rutas y contenidos. También cuenta
- * `sw.js` (la plantilla sin sellar): con otro service worker, otra caché.
+ * `{build, files, hashes}` de [dir]. `hashes` es el SHA-256 de cada archivo y
+ * `build` resume rutas y contenidos. También cuenta `sw.js` (la plantilla sin
+ * sellar): con otro service worker, otra caché.
  */
 export function buildManifest(dir) {
   const files = readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -28,10 +29,14 @@ export function buildManifest(dir) {
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'))
     .filter(included)
     .sort();
+  const read = (file) => readFileSync(join(dir, file));
+  const hashes = Object.fromEntries(
+    files.map((file) => [file, createHash('sha256').update(read(file)).digest('hex')]),
+  );
   const hash = createHash('sha256');
   const hashed = existsSync(join(dir, 'sw.js')) ? [...files, 'sw.js'] : files;
-  for (const file of hashed) hash.update(file).update('\0').update(readFileSync(join(dir, file)));
-  return { build: hash.digest('hex').slice(0, 12), files };
+  for (const file of hashed) hash.update(file).update('\0').update(read(file));
+  return { build: hash.digest('hex').slice(0, 12), files, hashes };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

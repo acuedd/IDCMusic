@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { buildManifest } from '../gen_precache.mjs';
+import { sha256 } from './fakes.mjs';
 
 function carpeta(t, files) {
   const dir = mkdtempSync(join(tmpdir(), 'precache-'));
@@ -36,6 +37,14 @@ test('el identificador cambia si cambia un archivo del cascarón o sw.js, y solo
   assert.equal(buildManifest(carpeta(t, { ...compilacion, 'main.dart.js.map': '{1}' })).build, build);
   assert.notEqual(buildManifest(carpeta(t, { ...compilacion, 'sw.js': 'otro' })).build, build);
   assert.notEqual(buildManifest(carpeta(t, { ...compilacion, 'main.dart.js': 'main(1)' })).build, build);
+});
+
+test('el manifiesto lleva la huella de cada archivo de la lista', (t) => {
+  assert.deepEqual(buildManifest(carpeta(t, compilacion)).hashes, {
+    'canvaskit/canvaskit.wasm': sha256('wasm'),
+    'index.html': sha256('<html>'),
+    'main.dart.js': sha256('main()'),
+  });
 });
 
 test('no lista su propio manifiesto, version.json, el service worker de Flutter ni archivos ocultos', (t) => {

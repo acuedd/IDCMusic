@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeCache, FakeCaches, fakeFetch, loadWebScript, sinRed } from './fakes.mjs';
+import { FakeCache, FakeCaches, fakeFetch, loadWebScript, sha256, sinRed } from './fakes.mjs';
 
 loadWebScript('offline_core.js');
 const { routeOf, handleShell, handleImage, install, activate, trimCache } = globalThis.AcaOffline;
@@ -56,11 +56,13 @@ test('sin caché activa, el cascarón va una vez a la red y no crea la caché', 
   assert.deepEqual(await caches.keys(), []);
 });
 
-const manifest = { build: 'B', files: ['index.html', 'main.dart.js', 'assets/con%20espacio.png'] };
+const files = ['index.html', 'main.dart.js', 'assets/con%20espacio.png'];
+const hashes = Object.fromEntries(files.map((file) => [file, sha256('ok')]));
+const manifest = { build: 'B', files, hashes };
 
 test('la instalación guarda todos los archivos, con la ruta que pide el navegador', async () => {
   const caches = new FakeCaches();
-  const fetch = fakeFetch((url) => new Response(url));
+  const fetch = fakeFetch(() => new Response('ok'));
   await install({ caches, fetch, manifest, scope });
   assert.deepEqual((await caches.open('acaplayer-shell-B')).urls, [
     `${scope}index.html`, `${scope}main.dart.js`, `${scope}assets/con%2520espacio.png`,
@@ -76,6 +78,13 @@ test('si falla un archivo, por red o por estado, la instalación rechaza sin dej
     await assert.rejects(install({ caches, fetch, manifest, scope }));
     assert.deepEqual(await caches.keys(), ['acaplayer-shell-A']);
   }
+});
+
+test('un archivo sin huella en el manifiesto impide la instalación', async () => {
+  const caches = new FakeCaches();
+  const fetch = fakeFetch(() => new Response('ok'));
+  await assert.rejects(install({ caches, fetch, manifest: { build: 'B', files }, scope }), /index\.html/);
+  assert.deepEqual(await caches.keys(), []);
 });
 
 test('si no cabe el cascarón nuevo, la instalación rechaza y borra lo escrito', async () => {
