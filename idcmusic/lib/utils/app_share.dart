@@ -1,7 +1,6 @@
-import 'dart:io';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Única puerta de salida hacia la hoja de compartir del sistema.
@@ -51,7 +50,7 @@ class AppShare {
     sender = SharePlus.instance.share;
   }
 
-  static bool _isApple() => !kIsWeb && (Platform.isIOS || Platform.isMacOS);
+  static bool _isApple() => AppPlatform.isIOS || AppPlatform.isMacOS;
 
   /// Un punto en el centro de la ventana principal, en puntos lógicos.
   static Rect _windowCenter() {

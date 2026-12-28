@@ -1,7 +1,10 @@
 import 'dart:io';
 
+import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _ok = {'valido': 1, 'razon': '', 'first_annotation': '## Letra\n\nSublime gracia'};
 const _empty = {'valido': 0, 'razon': 'Sin anotaciones'};
@@ -30,6 +33,18 @@ void main() {
       expect(hasLyrics({'valido': 1}), isFalse);
       expect(hasLyrics(null), isFalse);
     });
+  });
+
+  test('en web las letras van y vuelven por las preferencias', () async {
+    AppPlatform.debugIsWeb = true;
+    addTearDown(() => AppPlatform.debugIsWeb = null);
+    SharedPreferences.setMockInitialValues({});
+    await StorageManager.init();
+    await LyricsCache().write('1', _ok);
+    expect((await LyricsCache().read('1'))!['first_annotation'], _ok['first_annotation']);
+    expect(StorageManager.sharedPreferences.getKeys(), {'store.lyrics_cache.json'});
+    await LyricsCache().clear();
+    expect(await LyricsCache().read('1'), isNull);
   });
 
   group('LyricsCache', () {

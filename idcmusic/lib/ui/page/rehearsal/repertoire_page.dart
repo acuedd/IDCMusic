@@ -1,5 +1,4 @@
 import 'package:church_of_christ/utils/adaptive.dart';
-import 'dart:io';
 
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
@@ -12,6 +11,7 @@ import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/download_feedback.dart';
 import 'package:church_of_christ/ui/widgets/playlists/playlist_dialogs.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
@@ -100,7 +100,7 @@ class RepertoirePage extends StatelessWidget {
 
   /// Texto con que se comparte: el enlace y la tienda.
   static String shareText(Repertoire r, Uri link) {
-    final store = Platform.isIOS ? Url.appStore : Url.playStore;
+    final store = AppPlatform.isIOS ? Url.appStore : Url.playStore;
     return 'Te comparto el repertorio «${r.name}» de ${Url.appName}\n$link\n\n¿No tienes la app? $store';
   }
 

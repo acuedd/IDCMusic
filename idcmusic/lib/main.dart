@@ -1,6 +1,9 @@
 import 'package:church_of_christ/config/performance_setup.dart';
 import 'package:church_of_christ/config/player_setup.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
+import 'package:church_of_christ/utils/app_features.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
+import 'package:church_of_christ/utils/app_scroll_behavior.dart';
 import 'package:church_of_christ/config/rehearsal_providers.dart';
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/config/storage_manager.dart';
@@ -25,6 +28,7 @@ import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/perf/frame_monitor.dart';
 import 'package:church_of_christ/perf/performance_tier.dart';
+import 'package:church_of_christ/service/coffee_store.dart';
 import 'package:church_of_christ/service/daily_notification_service.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/service/streak_publisher.dart';
@@ -52,10 +56,10 @@ import 'package:church_of_christ/service/widget_cover_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Widget de inicio: solo existe en Android.
-final WidgetBridge _widgetBridge = Platform.isAndroid ? const MethodChannelWidgetBridge() : const NoopWidgetBridge();
+final WidgetBridge _widgetBridge = AppPlatform.isAndroid ? const MethodChannelWidgetBridge() : const NoopWidgetBridge();
 
 /// Portadas en disco para el widget; en iOS no hay widget que las lea.
-final WidgetCoverStore? _widgetCovers = Platform.isAndroid ? WidgetCoverStore() : null;
+final WidgetCoverStore? _widgetCovers = AppPlatform.isAndroid ? WidgetCoverStore() : null;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -169,7 +173,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   /// cuando ya no se puede pedir, Ajustes y el aviso al reproducir llevan al
   /// ajuste del sistema.
   Future<void> _requestNotificationPermission() async {
-    if (!Platform.isAndroid) return;
+    if (!AppPlatform.isAndroid) return;
     try {
       final status = await Permission.notification.status;
       if (status.isGranted || status.isPermanentlyDenied) return;
@@ -214,7 +218,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       await _requestNotificationPermission();
       songModel.songStarted.listen((_) => _warnIfControlsHidden());
       try {
-        await downloads.load();
+        if (!AppPlatform.isWeb) await downloads.load();
       } catch (e) {
         debugPrint('descargas no disponibles al restaurar: $e');
       }
@@ -261,7 +265,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ChangeNotifierProvider<FavoriteModel>(create: (_) => FavoriteModel()),
         Provider<LyricsRepository>.value(value: _lyrics),
         ChangeNotifierProvider<DownloadModel>(create: (_) => DownloadModel(lyrics: _lyrics)),
-        ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel()..load()),
+        ChangeNotifierProvider<LocalSongsModel>(create: (_) {
+          final local = LocalSongsModel();
+          if (!AppPlatform.isWeb) local.load();
+          return local;
+        }),
         ChangeNotifierProvider<PlaylistsModel>(create: (_) => PlaylistsModel()..load()),
         ChangeNotifierProvider<HomeModel>(create: (_) => HomeModel()),
         ChangeNotifierProvider<HistoryModel>(create: (_) => HistoryModel()..load()),
@@ -316,7 +324,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ChangeNotifierProvider<DailyMessageModel>(create: (context) {
           final home = context.read<HomeModel>();
           final model = DailyMessageModel(
-              notifier: LocalDailyNotifier(),
+              notifier: AppFeatures.dailyNotification ? LocalDailyNotifier() : null,
               songs: () => home.catalog.songs,
               widgetBridge: _widgetBridge,
               coverStore: _widgetCovers);
@@ -329,7 +337,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ChangeNotifierProvider<ChangelogModel>(create: (_) => ChangelogModel()),
         // «Invítame un café»: escucha las compras desde el arranque para no
         // perder una que Google Play confirme tarde.
-        ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel()..load()),
+        ChangeNotifierProvider<SupportModel>(
+            create: (_) => SupportModel(store: AppPlatform.isWeb ? const NoopCoffeeStore() : null)..load()),
         // Enlaces compartidos (https://acaplayer.info/s/<id>): se escuchan desde
         // el arranque y la pestaña principal los atiende cuando está lista.
         Provider<DeepLinkHandler>(
@@ -352,6 +361,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             hideFooterWhenNotFull: true,
             child: MaterialApp(
               title: 'Acaplayer',
+              scrollBehavior: AppScrollBehavior(web: AppPlatform.isWeb),
               navigatorKey: navigatorKey,
               scaffoldMessengerKey: _messengerKey,
               debugShowCheckedModeBanner: false,
@@ -396,6 +406,7 @@ Widget withoutAnimationsIf(bool off, {required Widget child}) => Builder(
     );
 
 Future<Uri?> _copyLogoForArtwork() async {
+  if (AppPlatform.isWeb) return null;
   try {
     final file = File('${StorageManager.documentsDirectory.path}/artwork_fallback.png');
     if (!file.existsSync()) {

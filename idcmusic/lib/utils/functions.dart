@@ -1,10 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/model/name_cleaner.dart';
 import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
 import 'package:church_of_christ/utils/share_image.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/cupertino.dart';
@@ -41,6 +44,12 @@ class Utils {
           .round()
           .clamp(1, max ?? context.read<PerformanceModel?>()?.profile.coverMaxPx ?? 1440);
 
+  /// Proveedor de una portada remota. En web se descarga y se identifica por
+  /// su contenido: el servidor entrega JPEG con tipo `image/png` y el motor
+  /// web, que se fía de esa cabecera, no los decodifica desde la URL.
+  static CachedNetworkImageProvider coverProvider(String url) =>
+      CachedNetworkImageProvider(url, imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet);
+
   /// Con [cacheWidth] (px físicos) la imagen remota se decodifica a ese tamaño
   /// en vez de a resolución completa, sin deformarla si no es cuadrada.
   static image(String? src, {height, width, fit, justprovide, int? cacheWidth, int? cacheHeight}) {
@@ -48,10 +57,10 @@ class Utils {
       if(src != null && src != '') {
         if (src.startsWith('http')) {
           if(justprovide == true){
-            return CachedNetworkImageProvider(src);
+            return coverProvider(src);
           }
           else{
-            final ImageProvider provider = CachedNetworkImageProvider(src);
+            final ImageProvider provider = coverProvider(src);
             return Image(
               image: cacheWidth == null
                   ? provider
@@ -107,7 +116,7 @@ class Utils {
   /// Texto con que se comparte una canción: su enlace y la tienda, o solo
   /// la tienda si no tiene id.
   static String songShareText(Song s) {
-    final store = (Platform.isIOS) ? Url.appStore : Url.playStore;
+    final store = (AppPlatform.isIOS) ? Url.appStore : Url.playStore;
     final link = DeepLinks.shareUri(s);
     return link == null
         ? 'Escucha *${s.title}* de ${s.author} en ${Url.appName}\n$store'
@@ -125,7 +134,8 @@ class Utils {
   static Future<void> shareTextWithImage(String text, String? imageUrl,
       {Duration timeout = const Duration(seconds: 6)}) async {
     final url = imageUrl ?? '';
-    if (url.isEmpty) return shareText(text);
+    // En web la portada no es un archivo que se pueda adjuntar.
+    if (url.isEmpty || AppPlatform.isWeb) return shareText(text);
     File? file;
     try {
       file = await DefaultCacheManager().getSingleFile(url).timeout(timeout);
@@ -146,7 +156,7 @@ class Utils {
   static Future<bool> sharePlaylist(Playlist p) async {
     final link = DeepLinks.playlistShareUri(p);
     if (link == null) return false;
-    final store = (Platform.isIOS) ? Url.appStore : Url.playStore;
+    final store = (AppPlatform.isIOS) ? Url.appStore : Url.playStore;
     final n = p.songs.length;
     final text = 'Escucha mi lista *${p.name}* ($n ${n == 1 ? 'canción' : 'canciones'}) '
         'en ${Url.appName}\n$link\n\n¿No tienes la app? $store';

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/playback_controls_service.dart';
 import 'package:church_of_christ/ui/page/equalizer_page.dart';
@@ -8,6 +6,7 @@ import 'package:church_of_christ/ui/widgets/crossfade_sheet.dart';
 import 'package:church_of_christ/ui/widgets/playback_controls_tile.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -57,7 +56,7 @@ class PlaybackSettingsPage extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => CrossfadeSheet.show(context),
         ),
-        if (songModel.equalizer != null)
+        if (!AppPlatform.isWeb && songModel.equalizer != null)
           ListTile(
             leading: const LeadIcon(Icons.equalizer, Color(0xFFD9822B)),
             title: const Text('Ecualizador'),
@@ -71,7 +70,7 @@ class PlaybackSettingsPage extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => EqualizerPage.open(context),
           ),
-        if (Platform.isAndroid)
+        if (AppPlatform.isAndroid)
           PlaybackControlsTile(service: context.read<PlaybackControlsService>()),
         SwitchListTile(
           secondary: const LeadIcon(Icons.radio_outlined, Color(0xFF26A69A)),

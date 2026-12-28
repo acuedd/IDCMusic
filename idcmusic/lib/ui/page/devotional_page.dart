@@ -14,6 +14,7 @@ import 'package:church_of_christ/utils/devotionals.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -219,7 +220,7 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
                                     ? widget.onPlay!(context, song)
                                     : SongListPage.play(context, [song]),
                             onShare: () => Utils.shareTextWithImage(shareTextFor(message, song), song?.pic),
-                            onShareStory: song == null ? null : () => _shareStory(message, song),
+                            onShareStory: song == null || !AppFeatures.storyShare ? null : () => _shareStory(message, song),
                             onSave: () {
                               Haptics.select();
                               model.toggleSaved(message, _day, song: song);
@@ -316,7 +317,7 @@ class _Hero extends StatelessWidget {
   final VoidCallback? onPlay;
   final VoidCallback onShare;
 
-  /// `null` sin canto: el botón no aparece.
+  /// `null` sin canto o en web: el botón no aparece.
   final VoidCallback? onShareStory;
   final VoidCallback onSave;
 

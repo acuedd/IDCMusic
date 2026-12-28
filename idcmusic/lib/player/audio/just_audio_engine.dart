@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'dart:math' show pow;
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -14,12 +13,15 @@ import 'package:church_of_christ/player/audio/crossfade.dart';
 import 'package:church_of_christ/player/audio/equalizer.dart';
 import 'package:church_of_christ/player/audio/just_audio_failure.dart';
 import 'package:church_of_christ/player/audio/queue_shuffle_order.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:rxdart/rxdart.dart';
 
 /// Configuración de carga para guardar [seconds] de audio por delante, o `null`
-/// con el valor de fábrica: así Android usa exactamente los suyos.
+/// con el valor de fábrica: así Android usa exactamente los suyos. En web el
+/// navegador decide cuánto guarda.
 AudioLoadConfiguration? loadConfigurationFor(int seconds) {
+  if (AppPlatform.isWeb) return null;
   if (seconds >= JustAudioEngine.defaultBufferSeconds) return null;
   final buffer = Duration(seconds: seconds);
   return AudioLoadConfiguration(
@@ -58,6 +60,9 @@ class JustAudioEngine implements AudioEngine {
   /// el resto de inserciones al final, en vez de a posiciones al azar.
   final _order = QueueShuffleOrder();
 
+  /// Ecualizador y `AudioPipeline`: solo existen en Android.
+  static bool get usesAndroidEffects => AppPlatform.isAndroid;
+
   /// Ecualizador nativo; solo se crea en Android (en iOS no hay efecto).
   final AndroidEqualizer? _androidEq;
   @override
@@ -71,7 +76,7 @@ class JustAudioEngine implements AudioEngine {
       Duration positionPeriod = defaultPositionPeriod,
       int audioBufferSeconds = defaultBufferSeconds})
       : this._(player, ready, shouldPauseOnUnplug,
-            player == null && Platform.isAndroid ? AndroidEqualizer() : null, positionPeriod, audioBufferSeconds);
+            player == null && usesAndroidEffects ? AndroidEqualizer() : null, positionPeriod, audioBufferSeconds);
 
   JustAudioEngine._(AudioPlayer? player, Future<void>? ready, bool Function()? shouldPauseOnUnplug,
       AndroidEqualizer? eq, this.positionPeriod, this.audioBufferSeconds)
@@ -215,9 +220,17 @@ class JustAudioEngine implements AudioEngine {
     }
   }
 
-  /// Las descargas se abren con [AudioSource.file], que usa una URI `file://`.
-  static bool isLocalSource(AudioSource? source) =>
-      source is UriAudioSource && source.uri.scheme == 'file';
+  /// ¿[source] es un archivo del teléfono? Acepta la fuente ya creada (las
+  /// descargas usan [AudioSource.file], con una URI `file://`) o la ruta o URL
+  /// con que se va a crear. En web nunca lo es: el navegador no abre archivos.
+  static bool isLocalSource(Object? source) {
+    if (AppPlatform.isWeb) return false;
+    return switch (source) {
+      UriAudioSource(:final uri) => uri.isScheme('file'),
+      String() => source.startsWith('/') || source.startsWith('file:'),
+      _ => false,
+    };
+  }
 
   @override
   Stream<EngineFailure> get errors => _errors.stream;
@@ -306,7 +319,7 @@ class JustAudioEngine implements AudioEngine {
       artUri: (s.pic ?? '').isNotEmpty ? Uri.tryParse(s.pic!) : fallbackArtUri,
     );
     final local = localPathOf?.call(s);
-    if (local != null) return AudioSource.file(local, tag: tag);
+    if (local != null && isLocalSource(local)) return AudioSource.file(local, tag: tag);
     return AudioSource.uri(Uri.parse(s.url ?? ''), tag: tag);
   }
 
@@ -317,6 +330,9 @@ class JustAudioEngine implements AudioEngine {
     _cancelFade();
     try {
       await _ready;
+      // just_audio_web guarda las pistas por id y la lista siempre usa el mismo:
+      // sin soltar el reproductor, la cola nueva sonaría con las pistas de la primera.
+      if (AppPlatform.isWeb) await _player.stop();
       await _player.setAudioSources(
         songs.map((s) => _source(s, localPathOf)).toList(),
         initialIndex: startIndex.clamp(0, songs.isEmpty ? 0 : songs.length - 1),
@@ -399,7 +415,7 @@ class JustAudioEngine implements AudioEngine {
   /// Solo Android (Sonic en ExoPlayer); en iOS just_audio no lo implementa.
   @override
   Future<void> setPitch(double semitones) async {
-    if (!Platform.isAndroid) throw UnsupportedError('Cambiar el tono no está disponible en esta plataforma');
+    if (!AppPlatform.isAndroid) throw UnsupportedError('Cambiar el tono no está disponible en esta plataforma');
     try {
       await _player.setPitch(pow(2, semitones / 12).toDouble());
     } on PlatformException catch (e) {

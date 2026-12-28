@@ -1,4 +1,5 @@
 import 'package:church_of_christ/utils/adaptive.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -25,6 +26,23 @@ void main() {
       1000.0: WindowClass.expanded,
       1366.0: WindowClass.expanded,
     });
+  });
+
+  test('en web la disposición sigue el ancho igual que en la app', () {
+    AppPlatform.debugIsWeb = true;
+    addTearDown(() => AppPlatform.debugIsWeb = null);
+    expect([for (final w in [390.0, 599.0, 600.0, 999.0, 1000.0]) windowClassOf(w)], [
+      WindowClass.compact,
+      WindowClass.compact,
+      WindowClass.medium,
+      WindowClass.medium,
+      WindowClass.expanded,
+    ]);
+  });
+
+  test('fuera de web los umbrales no cambian', () {
+    expect([for (final w in [390.0, 600.0, 1000.0]) windowClassOf(w)],
+        [WindowClass.compact, WindowClass.medium, WindowClass.expanded]);
   });
 
   testWidgets('TC-002: windowClassFor usa el ancho de la ventana, no el lado corto', (tester) async {

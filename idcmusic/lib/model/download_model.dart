@@ -4,6 +4,7 @@ import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/view_state_list_model.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/config/net/app_http.dart';
@@ -74,9 +75,9 @@ class DownloadModel with ChangeNotifier {
       : _connectivityProbe = connectivityProbe ?? onWifiOrEthernet,
         _lyrics = lyrics,
         _dio = dio,
-        _withExtension = withExtension ?? Platform.isIOS {
+        _withExtension = withExtension ?? AppPlatform.isIOS {
     _directoryPath = StorageManager.sharedPreferences.getString(kDirectoryPath) ??
-        StorageManager.documentsDirectory.path;
+        (AppPlatform.isWeb ? '' : StorageManager.documentsDirectory.path);
     _wifiOnly = StorageManager.sharedPreferences.getBool(kDownloadWifiOnly) ?? true;
   }
 

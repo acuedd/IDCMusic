@@ -1,4 +1,5 @@
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,8 +27,10 @@ class AppModeModel extends ChangeNotifier {
   }
 
   late AppMode _mode;
-  AppMode get mode => _mode;
-  bool get rehearsal => _mode == AppMode.rehearsal;
+
+  /// Clásico donde no hay modo ensayo (web), aunque estuviera guardado.
+  AppMode get mode => AppFeatures.rehearsal ? _mode : AppMode.classic;
+  bool get rehearsal => mode == AppMode.rehearsal;
 
   Future<void> setMode(AppMode mode) async {
     if (mode == _mode) return;

@@ -1,11 +1,11 @@
-import 'dart:io';
-
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/ui/page/saved_messages_page.dart';
 import 'package:church_of_christ/ui/page/settings/settings_scaffold.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/ui/widgets/widget_mascot_sheet.dart';
+import 'package:church_of_christ/utils/app_features.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,11 +13,13 @@ import 'package:provider/provider.dart';
 class HomeSettingsPage extends StatelessWidget {
   const HomeSettingsPage({super.key});
 
+  static String get title => AppPlatform.isWeb ? 'Inicio' : 'Inicio y widget';
+
   @override
   Widget build(BuildContext context) {
-    return SettingsScaffold(title: 'Inicio y widget', children: [
+    return SettingsScaffold(title: title, children: [
       const _DailyMessageSettings(),
-      if (!Platform.isIOS) const _HomeWidgetSettings(),
+      if (!AppPlatform.isWeb && !AppPlatform.isIOS) const _HomeWidgetSettings(),
     ]);
   }
 }
@@ -50,14 +52,15 @@ class _DailyMessageSettings extends StatelessWidget {
         trailing: const Icon(Icons.chevron_right),
         onTap: () => SavedMessagesPage.open(context),
       ),
-      SwitchListTile(
+      if (AppFeatures.dailyNotification)
+        SwitchListTile(
         secondary: const LeadIcon(Icons.notifications_none, Color(0xFF3C9A6B)),
         title: const Text('Notificación diaria'),
         subtitle: const Text('El mensaje del día y su canción'),
         value: daily.notify,
         onChanged: daily.setNotify,
       ),
-      if (daily.notify)
+      if (daily.notify && AppFeatures.dailyNotification)
         ListTile(
           leading: const LeadIcon(Icons.schedule, Color(0xFF9C6ADE)),
           title: const Text('Hora del aviso'),

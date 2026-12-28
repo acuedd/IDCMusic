@@ -23,6 +23,7 @@ import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/tab_navigator.dart';
 import 'package:church_of_christ/ui/widgets/empty_state.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -232,6 +233,38 @@ void main() {
       await pumpShell(tester, _phone);
       expect(bottomBar, findsOneWidget);
       expect(rail, findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('en web una ventana de teléfono se ve como la app: barra inferior y sin riel', (tester) async {
+      AppPlatform.debugIsWeb = true;
+      addTearDown(() => AppPlatform.debugIsWeb = null);
+      await pumpShell(tester, _phone);
+      expect(bottomBar, findsOneWidget);
+      expect(rail, findsNothing);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('en web una ventana de tableta lleva riel y no barra inferior', (tester) async {
+      AppPlatform.debugIsWeb = true;
+      addTearDown(() => AppPlatform.debugIsWeb = null);
+      await pumpShell(tester, _portrait);
+      expect(rail, findsOneWidget);
+      expect(bottomBar, findsNothing);
+      // El aviso de plataformas va dentro del riel.
+      expect(inRail(find.byTooltip('Disponible en Android · Google Play')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('en web la barra lateral lleva el aviso de plataformas', (tester) async {
+      AppPlatform.debugIsWeb = true;
+      addTearDown(() => AppPlatform.debugIsWeb = null);
+      await pumpShell(tester, _landscape);
+      expect(railOf(tester).extended, isTrue);
+      expect(inRail(find.text('Android · Google Play')), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await unmount(tester);
     });
 

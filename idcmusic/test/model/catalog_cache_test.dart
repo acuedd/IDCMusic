@@ -3,7 +3,11 @@ import 'dart:io';
 
 import 'package:church_of_christ/model/catalog_cache.dart';
 import 'package:church_of_christ/model/home_model.dart';
+import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
+import 'package:church_of_christ/utils/text_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final _collections = {
   "detailCollections": [
@@ -29,6 +33,16 @@ final _recently = {
 
 Future<List<dynamic>> _ok() async => [_collections, _authors, _songs, _recently];
 Future<List<dynamic>> _fail() async => throw const SocketException('sin red');
+
+/// Almacén lleno: nunca guarda nada.
+class _FullStore implements TextStore {
+  @override
+  Future<String?> read() async => null;
+  @override
+  Future<void> write(String text) async => throw StateError('cuota llena');
+  @override
+  Future<void> delete() async {}
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -94,6 +108,24 @@ void main() {
       expect(await CatalogCache(path: path).read(), isNull);
       await File(path).writeAsString('{"savedAt":"2026-01-01T00:00:00","songs":{}}');
       expect(await CatalogCache(path: path).read(), isNull);
+    });
+  });
+
+  group('CatalogCache sin archivos', () {
+    test('si el almacén no admite la escritura, no falla y no hay copia', () async {
+      final cache = CatalogCache(store: _FullStore());
+      await cache.write(collections: _collections, authors: _authors, songs: _songs, recently: _recently);
+      expect(await cache.read(), isNull);
+    });
+
+    test('en web va y vuelve por las preferencias', () async {
+      AppPlatform.debugIsWeb = true;
+      addTearDown(() => AppPlatform.debugIsWeb = null);
+      SharedPreferences.setMockInitialValues({});
+      await StorageManager.init();
+      await CatalogCache().write(collections: _collections, authors: _authors, songs: _songs, recently: _recently);
+      expect((await CatalogCache().read())!.songs, _songs);
+      expect(StorageManager.sharedPreferences.getKeys(), {'store.catalog_cache.json'});
     });
   });
 

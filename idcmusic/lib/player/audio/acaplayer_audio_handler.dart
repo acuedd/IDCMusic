@@ -7,6 +7,7 @@ import 'package:church_of_christ/player/audio/audio_engine.dart';
 import 'package:church_of_christ/player/car/car_library.dart';
 import 'package:church_of_christ/service/widget_bridge.dart';
 import 'package:church_of_christ/service/widget_cover_store.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'package:just_audio/just_audio.dart';
@@ -50,14 +51,19 @@ class AcaplayerAudioHandler extends BaseAudioHandler with QueueHandler, SeekHand
       );
 
   /// Registra el servicio con el sistema. Debe llamarse antes de `runApp`.
+  /// En web, si el navegador no admite la sesión multimedia, la app sigue
+  /// sonando sin teclas multimedia.
   static Future<AcaplayerAudioHandler> init(
       {required Color notificationColor, WidgetBridge? widgetBridge, WidgetCoverStore? coverStore}) async {
-    final h = await AudioService.init(
-      builder: () => AcaplayerAudioHandler(widgetBridge: widgetBridge, coverStore: coverStore),
-      config: serviceConfig(notificationColor: notificationColor),
-    );
-    instance = h;
-    return h;
+    AcaplayerAudioHandler build() => AcaplayerAudioHandler(widgetBridge: widgetBridge, coverStore: coverStore);
+    try {
+      return instance = await AudioService.init(
+          builder: build, config: serviceConfig(notificationColor: notificationColor));
+    } catch (e) {
+      if (!AppPlatform.isWeb) rethrow;
+      debugPrint('sesión multimedia no disponible: $e');
+      return instance = build();
+    }
   }
 
   /// Refresco del widget de inicio. Con él, cada cambio de canción o de
