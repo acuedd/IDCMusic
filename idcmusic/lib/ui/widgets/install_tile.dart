@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 /// Entrada de Ajustes para instalar la web como aplicación. No pinta nada si ya
 /// está instalada o el navegador no lo permite.
-class InstallTile extends StatelessWidget {
+class InstallTile extends StatefulWidget {
   const InstallTile({super.key});
 
   static bool get available => switch (OfflineBridge.instance.installState) {
@@ -13,8 +13,23 @@ class InstallTile extends StatelessWidget {
       };
 
   @override
+  State<InstallTile> createState() => _InstallTileState();
+}
+
+class _InstallTileState extends State<InstallTile> {
+  /// El navegador deja abrir su diálogo una sola vez: se acepte o se cancele,
+  /// la entrada ya no haría nada y se quita.
+  Future<void> _install() async {
+    try {
+      await OfflineBridge.instance.promptInstall();
+    } finally {
+      if (mounted) setState(() {});
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (!available) return const SizedBox.shrink();
+    if (!InstallTile.available) return const SizedBox.shrink();
     final bridge = OfflineBridge.instance;
     // Safari de iPhone y iPad no tiene diálogo de instalación: se explica.
     final byHand = bridge.installState == InstallState.iosSafari;
@@ -24,7 +39,7 @@ class InstallTile extends StatelessWidget {
       subtitle: Text(byHand
           ? 'Toca Compartir y luego Añadir a pantalla de inicio'
           : 'Ábrela como una aplicación, también sin conexión'),
-      onTap: byHand ? null : bridge.promptInstall,
+      onTap: byHand ? null : _install,
     );
   }
 }

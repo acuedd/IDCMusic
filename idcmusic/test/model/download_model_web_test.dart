@@ -47,7 +47,11 @@ class FakeBridge implements OfflineBridge {
   @override
   Future<bool> requestPersistence() async => ++persistenceRequests > 0;
   @override
-  Future<void> promptInstall() async => installPrompts++;
+  Future<void> promptInstall() async {
+    installPrompts++;
+    // El navegador deja usar el diálogo una vez, se acepte o se cancele.
+    if (installState == InstallState.canInstall) installState = InstallState.none;
+  }
   @override
   Stream<void> get updateReady => updates.stream;
   @override

@@ -159,6 +159,8 @@ void main() {
     expect(find.text(pasos), findsNothing);
     await tester.tap(find.text('Instalar Acaplayer'));
     expect(bridge.installPrompts, 1);
+    await tester.pumpAndSettle();
+    expect(find.text('Instalar Acaplayer'), findsNothing, reason: 'el diálogo ya se usó');
 
     bridge.installState = InstallState.iosSafari;
     await show(tester, const SettingsPage());
