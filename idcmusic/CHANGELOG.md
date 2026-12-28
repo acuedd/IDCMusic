@@ -4,6 +4,7 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 ## Sin publicar
 
 ### Corregido
+* Los controles de la notificación, de los auriculares y de Android Auto dejaban de responder si la música se reanudaba con la app en segundo plano (por ejemplo, tras un aviso de otra app).
 * Si un canto no cargaba con la pantalla bloqueada, la reproducción podía quedarse detenida: el reproductor del sistema ya no se cierra mientras se reintenta o se pasa al siguiente.
 
 ## [4.8.1] - 26 de diciembre de 2026
