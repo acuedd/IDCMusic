@@ -1,4 +1,3 @@
-import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -15,14 +14,12 @@ const double kExpandedMinWidth = 1000;
 /// Un iPad en Split View estrecho es [compact], como un teléfono.
 enum WindowClass { compact, medium, expanded }
 
-///
-/// En web nunca es [compact]: la navegación es la de tableta (riel lateral)
-/// también en una ventana estrecha. [web] nulo pregunta a la plataforma.
-WindowClass windowClassOf(double width, {bool? web}) {
-  if (width >= kExpandedMinWidth) return WindowClass.expanded;
-  if (width >= kMediumMinWidth || (web ?? AppPlatform.isWeb)) return WindowClass.medium;
-  return WindowClass.compact;
-}
+/// En web vale la misma regla: una ventana estrecha se ve como un teléfono.
+WindowClass windowClassOf(double width) => width >= kExpandedMinWidth
+    ? WindowClass.expanded
+    : width >= kMediumMinWidth
+        ? WindowClass.medium
+        : WindowClass.compact;
 
 WindowClass windowClassFor(BuildContext context) => windowClassOf(MediaQuery.sizeOf(context).width);
 

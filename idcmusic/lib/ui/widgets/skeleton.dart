@@ -83,7 +83,7 @@ class HomeSkeleton extends StatelessWidget {
           const SizedBox(height: 28),
           const SkeletonBox(width: 120, height: 22),
           const SizedBox(height: 14),
-          // Junto al riel de una ventana estrecha no caben en una fila.
+          // En una ventana muy estrecha no caben en una fila.
           _row([
             for (final w in [86.0, 64.0, 110.0]) ...[
               SkeletonBox(width: w, height: 34, radius: 8),

@@ -236,12 +236,21 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('en web un teléfono también lleva riel y no barra inferior', (tester) async {
+    testWidgets('en web una ventana de teléfono se ve como la app: barra inferior y sin riel', (tester) async {
       AppPlatform.debugIsWeb = true;
       addTearDown(() => AppPlatform.debugIsWeb = null);
       await pumpShell(tester, _phone);
+      expect(bottomBar, findsOneWidget);
+      expect(rail, findsNothing);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('en web una ventana de tableta lleva riel y no barra inferior', (tester) async {
+      AppPlatform.debugIsWeb = true;
+      addTearDown(() => AppPlatform.debugIsWeb = null);
+      await pumpShell(tester, _portrait);
       expect(rail, findsOneWidget);
-      expect(railOf(tester).extended, isFalse);
       expect(bottomBar, findsNothing);
       expect(tester.takeException(), isNull);
       await unmount(tester);
