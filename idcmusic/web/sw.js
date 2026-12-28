@@ -1,5 +1,5 @@
 // Service worker de Acaplayer. Sustituye al de Flutter, que ya no guarda nada.
-importScripts('offline_core.js');
+importScripts('offline_core.js', 'offline_audio.js');
 
 // Lo rellena tools/web/build.sh: al cambiar, el navegador ve una versión nueva.
 const BUILD = '__BUILD_ID__';
@@ -36,6 +36,9 @@ self.addEventListener('fetch', (event) => {
       break;
     case 'image':
       event.respondWith(AcaOffline.handleImage(request, { caches, fetch: net, max: MAX_IMAGES }));
+      break;
+    case 'audio':
+      event.respondWith(AcaOffline.handleAudio(request, { caches, fetch: net }));
       break;
   }
 });

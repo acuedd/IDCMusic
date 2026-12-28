@@ -38,6 +38,8 @@ node --test 'tools/web/test/*.test.mjs'
 - `sw.js` guarda la app entera la primera vez que se abre con red; después abre
   desde esa copia.
 - Las portadas ya vistas quedan guardadas (hasta 400).
+- Los cantos descargados suenan desde el navegador, con saltos. Escuchar un canto
+  no lo guarda.
 - Las llamadas a `webservice.php` van siempre a la red.
 - Una versión nueva se descarga entera aparte. Si falla un solo archivo, sigue la
   anterior. Se aplica al pedirlo la persona o al cerrar todas las pestañas.

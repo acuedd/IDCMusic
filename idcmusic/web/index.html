@@ -21,11 +21,13 @@
   <style>body { background: #17151A; }</style>
 </head>
 <body>
+  <script src="offline_bridge.js"></script>
   <script src="flutter_bootstrap.js" async></script>
   <script>
-    // Abre sin conexión; ver sw.js.
+    // Abre sin conexión; ver sw.js. Con `updateViaCache`, los scripts que
+    // importa tampoco salen de la caché HTTP al buscar una versión nueva.
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch((error) => console.warn('Sin modo sin conexión:', error));
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((error) => console.warn('Sin modo sin conexión:', error));
     }
   </script>
 </body>
