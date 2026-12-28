@@ -1,5 +1,4 @@
 import 'package:church_of_christ/utils/app_platform.dart';
-import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,134 +11,195 @@ enum PlatformsNoticeStyle {
   /// Riel de iconos (ventana mediana).
   rail,
 
-  /// Franja sobre Inicio (ventana de teléfono, sin riel).
+  /// Tarjetas sobre Inicio (ventana de teléfono, sin riel).
   banner,
 }
 
-/// Aviso fijo de la versión web: en qué plataformas hay app de Acaplayer
-/// (hoy solo Android, en Google Play). No se puede cerrar y solo existe en web.
+/// Avisos fijos de la versión web: en qué plataformas hay app de Acaplayer
+/// (hoy solo Android, en Google Play) y el himnario EnUnisono. No se pueden
+/// cerrar y solo existen en web.
 class PlatformsNotice extends StatelessWidget {
   static const title = 'Disponible en';
   static const platform = 'Android · Google Play';
-  static const message = 'Para una mejor experiencia, usa la app Acaplayer de Google Play.';
-  static const action = 'Ver en Google Play';
+  static const message = 'Mejor experiencia en la app';
+  static const hymnalTitle = '¿Necesitas un himnario?';
+  static const hymnalAction = 'Ve con EnUnisono';
+
+  // Verde de Android y los dos degradados: cada tarjeta se reconoce por su color.
+  static const _android = Color(0xFF3DDC84);
+  static const _appGradient = [Color(0xFF1B7F5A), Color(0xFF0F4C5C)];
+  static const _hymnalGradient = [Color(0xFF7B4FD6), Color(0xFFD6457A)];
 
   final PlatformsNoticeStyle style;
 
   /// Ancho de la barra lateral que lo aloja.
   final double width;
 
-  /// Abre la ficha de Google Play; los tests lo sustituyen.
+  /// Abre un enlace; los tests lo sustituyen.
   final Future<void> Function(Uri uri)? open;
   const PlatformsNotice({super.key, required this.style, this.width = 240, this.open});
 
-  Future<void> _openStore() {
-    final uri = Uri.parse(Url.playStore);
+  Future<void> _open(String url) {
+    final uri = Uri.parse(url);
     return open?.call(uri) ?? launchUrl(uri, mode: LaunchMode.externalApplication);
   }
+
+  Widget _appCard() => _PromoCard(
+        colors: _appGradient,
+        icon: Icons.android,
+        iconColor: _android,
+        eyebrow: title,
+        headline: platform,
+        caption: message,
+        onTap: () => _open(Url.playStore),
+      );
+
+  Widget _hymnalCard() => _PromoCard(
+        colors: _hymnalGradient,
+        icon: Icons.menu_book_rounded,
+        iconColor: Colors.white,
+        eyebrow: hymnalTitle,
+        headline: hymnalAction,
+        onTap: () => _open(Url.enUnisono),
+      );
 
   @override
   Widget build(BuildContext context) {
     if (!AppPlatform.isWeb) return const SizedBox.shrink();
     return switch (style) {
-      PlatformsNoticeStyle.sidebar => _sidebar(context),
-      PlatformsNoticeStyle.rail => _rail(context),
-      PlatformsNoticeStyle.banner => _banner(context),
-    };
-  }
-
-  Widget _sidebar(BuildContext context) {
-    final muted = AppPalette.mutedOf(context);
-    // El riel no acota el ancho de lo que cuelga de él: se fija aquí.
-    return Container(
-      width: width,
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
-      child: Material(
-        color: AppPalette.surface2Of(context),
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: _openStore,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title.toUpperCase(),
-                    style: TextStyle(fontSize: 10, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: muted)),
-                const SizedBox(height: 6),
-                const Row(
-                  children: [
-                    Icon(Icons.android, size: 18),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(platform, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(message, style: TextStyle(fontSize: 11, color: muted)),
-                const SizedBox(height: 6),
-                Text(action,
-                    style: TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
-              ],
-            ),
+      // El riel no acota el ancho de lo que cuelga de él: se fija aquí.
+      PlatformsNoticeStyle.sidebar => Container(
+          width: width,
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+          child: Column(children: [_appCard(), const SizedBox(height: 10), _hymnalCard()]),
+        ),
+      PlatformsNoticeStyle.rail => Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 8),
+          child: Column(
+            children: [
+              _RailBadge(
+                colors: _appGradient,
+                icon: Icons.android,
+                iconColor: _android,
+                tooltip: '$title $platform',
+                onTap: () => _open(Url.playStore),
+              ),
+              const SizedBox(height: 10),
+              _RailBadge(
+                colors: _hymnalGradient,
+                icon: Icons.menu_book_rounded,
+                iconColor: Colors.white,
+                tooltip: '$hymnalTitle $hymnalAction',
+                onTap: () => _open(Url.enUnisono),
+              ),
+            ],
           ),
         ),
-      ),
-    );
+      PlatformsNoticeStyle.banner => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Column(children: [_appCard(), const SizedBox(height: 8), _hymnalCard()]),
+        ),
+    };
   }
+}
 
-  Widget _rail(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 8),
-        child: Tooltip(
-          message: '$title $platform',
+/// Tarjeta con degradado: icono en círculo, dos líneas y una flecha.
+class _PromoCard extends StatelessWidget {
+  final List<Color> colors;
+  final IconData icon;
+  final Color iconColor;
+  final String eyebrow;
+  final String headline;
+  final String? caption;
+  final VoidCallback onTap;
+  const _PromoCard({
+    required this.colors,
+    required this.icon,
+    required this.iconColor,
+    required this.eyebrow,
+    required this.headline,
+    required this.onTap,
+    this.caption,
+  });
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+          ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: _openStore,
+            onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Column(
+              padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+              child: Row(
                 children: [
-                  Icon(Icons.android, size: 22, color: AppPalette.mutedOf(context)),
-                  const SizedBox(height: 2),
-                  Text('App Android', style: TextStyle(fontSize: 10, color: AppPalette.mutedOf(context))),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.25), shape: BoxShape.circle),
+                    child: Icon(icon, size: 20, color: iconColor),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          eyebrow.toUpperCase(),
+                          style: const TextStyle(
+                              fontSize: 9.5, letterSpacing: 0.6, fontWeight: FontWeight.w700, color: Colors.white70),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(headline,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                        if (caption != null)
+                          Text(caption!, style: const TextStyle(fontSize: 11, color: Colors.white70)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_outward_rounded, size: 16, color: Colors.white),
                 ],
               ),
             ),
           ),
         ),
       );
+}
 
-  Widget _banner(BuildContext context) {
-    final muted = AppPalette.mutedOf(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      decoration: BoxDecoration(color: AppPalette.surface2Of(context), borderRadius: BorderRadius.circular(12)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.android, size: 18, color: muted),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('$title $platform', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 2),
-                Text(message, style: TextStyle(fontSize: 12, color: muted)),
-                TextButton(
-                  style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
-                  onPressed: _openStore,
-                  child: const Text(action),
-                ),
-              ],
+/// Versión de riel: solo el círculo de color, con la explicación al pasar el ratón.
+class _RailBadge extends StatelessWidget {
+  final List<Color> colors;
+  final IconData icon;
+  final Color iconColor;
+  final String tooltip;
+  final VoidCallback onTap;
+  const _RailBadge({
+    required this.colors,
+    required this.icon,
+    required this.iconColor,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
             ),
+            child: InkWell(onTap: onTap, child: Icon(icon, size: 22, color: iconColor)),
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      );
 }
