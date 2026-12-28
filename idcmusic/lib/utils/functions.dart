@@ -5,6 +5,7 @@ import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
 import 'package:church_of_christ/utils/share_image.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/cupertino.dart';
@@ -107,7 +108,7 @@ class Utils {
   /// Texto con que se comparte una canción: su enlace y la tienda, o solo
   /// la tienda si no tiene id.
   static String songShareText(Song s) {
-    final store = (Platform.isIOS) ? Url.appStore : Url.playStore;
+    final store = (AppPlatform.isIOS) ? Url.appStore : Url.playStore;
     final link = DeepLinks.shareUri(s);
     return link == null
         ? 'Escucha *${s.title}* de ${s.author} en ${Url.appName}\n$store'
@@ -146,7 +147,7 @@ class Utils {
   static Future<bool> sharePlaylist(Playlist p) async {
     final link = DeepLinks.playlistShareUri(p);
     if (link == null) return false;
-    final store = (Platform.isIOS) ? Url.appStore : Url.playStore;
+    final store = (AppPlatform.isIOS) ? Url.appStore : Url.playStore;
     final n = p.songs.length;
     final text = 'Escucha mi lista *${p.name}* ($n ${n == 1 ? 'canción' : 'canciones'}) '
         'en ${Url.appName}\n$link\n\n¿No tienes la app? $store';

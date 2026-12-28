@@ -1,3 +1,4 @@
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -45,7 +46,7 @@ class MethodChannelStoryVideoBridge implements StoryVideoBridge {
 
   @override
   bool get isSupported =>
-      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+      !AppPlatform.isWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
   @override
   Future<String> encode({
