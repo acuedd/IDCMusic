@@ -21,6 +21,8 @@ class Url {
   static const String authorStore = 'https://play.google.com/store/apps/developer?id=acuedd';
   static const String authorAppStore = "https://apps.apple.com/gt/developer/edward-guillermo-lopez/id1482988460";
   static const String playStore = 'https://play.google.com/store/apps/details?id=gt.com.acuedd.idcmusic';
+  /// EnUnisono, el himnario del mismo autor.
+  static const String enUnisono = 'https://play.google.com/store/apps/details?id=gt.com.acuedd.enunisono';
   static const String appStore = "https://apps.apple.com/gt/app/acapella-music-idc/id1564129767";
   static const String appStoreID = "1564129767";
   static const String apiTelegramChannel = "https://t.me/AcapellaMusicApp";
