@@ -27,6 +27,7 @@ import 'package:church_of_christ/ui/widgets/recently_songs.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/ui/widgets/streak_card.dart';
 import 'package:church_of_christ/ui/widgets/support_reminder.dart';
+import 'package:church_of_christ/ui/widgets/web_app_banner.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
@@ -264,6 +265,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
       child: ListView(
         padding: const EdgeInsets.only(bottom: 16),
         children: <Widget>[
+          const WebAppBanner(),
           if (home.offline) _OfflineBanner(home: home),
           if (sideBySide)
             Row(
