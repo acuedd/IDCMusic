@@ -96,12 +96,21 @@ test('si no cabe el cascarón nuevo, la instalación rechaza y borra lo escrito'
   assert.deepEqual(await caches.keys(), []);
 });
 
-test('la activación borra solo los cascarones de otras compilaciones', async () => {
+test('la activación borra solo los cascarones anteriores', async () => {
   const caches = new FakeCaches();
-  const nombres = ['acaplayer-shell-A', 'acaplayer-shell-B', 'acaplayer-audio-v1', 'acaplayer-img-v1'];
+  const nombres = [
+    'acaplayer-shell-A', 'acaplayer-shell-B', 'acaplayer-audio-v1', 'acaplayer-img-v1', 'acaplayer-shell-C',
+  ];
   for (const nombre of nombres) await caches.open(nombre);
   await activate({ caches, build: 'B' });
   assert.deepEqual(await caches.keys(), nombres.slice(1));
+});
+
+test('si el cascarón que se activa no está, la activación no borra ninguno', async () => {
+  const caches = new FakeCaches();
+  await caches.open('acaplayer-shell-A');
+  await activate({ caches, build: 'B' });
+  assert.deepEqual(await caches.keys(), ['acaplayer-shell-A']);
 });
 
 test('una portada ya vista se responde sin red; una nunca vista propaga el error', async () => {

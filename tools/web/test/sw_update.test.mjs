@@ -60,3 +60,23 @@ test('una instalación interrumpida se completa al reintentarla', async () => {
   await startWorker({ build: 'A', caches, server: publish('A', 'vA') }).dispatch('install');
   assert.equal(await savedInShell(caches, 'A', 'main.dart.js'), 'main vA');
 });
+
+test('activar una versión no deja sin cascarón a la que se está instalando', async () => {
+  const caches = await conVersionActiva(publish('A', 'vA'));
+  const enEspera = startWorker({ build: 'B', caches, server: publish('B', 'vB') });
+  await enEspera.dispatch('install');
+  const siguiente = startWorker({ build: 'C', caches, server: publish('C', 'vC') });
+  // «Actualizar» se toca justo entre abrir la caché de C y escribir en ella.
+  const open = caches.open.bind(caches);
+  caches.open = async (name) => {
+    const cache = await open(name);
+    if (name === 'acaplayer-shell-C') await enEspera.dispatch('activate');
+    return cache;
+  };
+  await siguiente.dispatch('install');
+  caches.open = open;
+  assert.deepEqual(await caches.keys(), ['acaplayer-shell-B', 'acaplayer-shell-C']);
+  await siguiente.dispatch('activate');
+  assert.deepEqual(await caches.keys(), ['acaplayer-shell-C']);
+  assert.equal(await savedInShell(caches, 'C', 'index.html'), 'index vC');
+});

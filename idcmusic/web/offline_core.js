@@ -106,11 +106,15 @@
     }
   }
 
-  /** Borra los cascarones de otras compilaciones; audio y portadas se quedan. */
+  /**
+   * Borra los cascarones anteriores al de [build]; audio y portadas se quedan.
+   * `keys()` va en orden de creación: uno posterior es de una versión que se
+   * está instalando, y lo borrará la que se active después.
+   */
   async function activate({ caches, build }) {
-    for (const name of await caches.keys()) {
-      if (name.startsWith(SHELL_PREFIX) && name !== SHELL_PREFIX + build) await caches.delete(name);
-    }
+    const shells = (await caches.keys()).filter((name) => name.startsWith(SHELL_PREFIX));
+    const older = shells.slice(0, Math.max(0, shells.indexOf(SHELL_PREFIX + build)));
+    for (const name of older) await caches.delete(name);
   }
 
   self.AcaOffline = { routeOf, handleShell, handleImage, trimCache, install, activate };
