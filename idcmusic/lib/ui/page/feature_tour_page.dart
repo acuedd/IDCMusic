@@ -54,7 +54,7 @@ class FeatureTourPage extends StatefulWidget {
 class _FeatureTourPageState extends State<FeatureTourPage> {
   final _controller = PageController();
   late final List<TourStop> _stops =
-      AppPlatform.isWeb ? widget.stops.where((s) => s.web).toList() : widget.stops;
+      tourStopsFor(widget.stops, web: AppPlatform.isWeb);
   int _page = 0;
 
   @override

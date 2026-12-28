@@ -187,4 +187,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('inicio'), findsOneWidget);
   });
+
+  test('en web la guía no nombra funciones que allí no existen', () {
+    final stops = tourStopsFor(kFeatureTour, web: true);
+    final text = [for (final s in stops) ...[s.title, s.body, ...s.steps]].join(' ').toLowerCase();
+    for (final absent in ['widget', 'notificación', 'descarga', 'archivos', 'como estado', 'respaldo', 'ecualizador']) {
+      expect(text, isNot(contains(absent)), reason: absent);
+    }
+    expect(stops.map((s) => s.title), containsAll(['Tu racha', 'Devocional musical', 'Empezar es más fácil']));
+  });
+
+  test('fuera de la web la guía se muestra completa y sin cambios', () {
+    expect(tourStopsFor(kFeatureTour, web: false), same(kFeatureTour));
+  });
 }
