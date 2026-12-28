@@ -1,59 +1,65 @@
-import 'package:church_of_christ/config/storage_manager.dart';
-import 'package:church_of_christ/ui/widgets/web_app_banner.dart';
+import 'package:church_of_christ/ui/widgets/platforms_notice.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-const _text = 'Para una mejor experiencia, usa la app Acaplayer de Google Play.';
-
-Future<void> _pump(WidgetTester tester, {Map<String, Object> prefs = const {}, List<Uri>? opened, double width = 800}) async {
-  SharedPreferences.setMockInitialValues(prefs);
-  StorageManager.sharedPreferences = await SharedPreferences.getInstance();
-  tester.view.physicalSize = Size(width, 800);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(
-    home: Scaffold(body: WebAppBanner(open: (uri) async => opened?.add(uri))),
-  ));
-}
+Future<void> _pump(WidgetTester tester, PlatformsNoticeStyle style, {List<Uri>? opened, double width = 240}) =>
+    tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: width,
+            child: PlatformsNotice(style: style, open: (uri) async => opened?.add(uri)),
+          ),
+        ),
+      ),
+    ));
 
 void main() {
   tearDown(() => AppPlatform.debugIsWeb = null);
 
-  testWidgets('en web invita a usar la app de Google Play y abre su ficha', (tester) async {
+  testWidgets('en la barra lateral dice dónde hay app y abre Google Play', (tester) async {
     AppPlatform.debugIsWeb = true;
     final opened = <Uri>[];
-    await _pump(tester, opened: opened);
+    await _pump(tester, PlatformsNoticeStyle.sidebar, opened: opened);
 
-    expect(find.text(_text), findsOneWidget);
-    await tester.tap(find.text('Ver en Google Play'));
+    expect(find.text('DISPONIBLE EN'), findsOneWidget);
+    expect(find.text(PlatformsNotice.platform), findsOneWidget);
+    expect(find.text(PlatformsNotice.message), findsOneWidget);
+    await tester.tap(find.text(PlatformsNotice.action));
     expect(opened, [Uri.parse(Url.playStore)]);
-  });
-
-  testWidgets('al cerrarlo desaparece y no vuelve a salir', (tester) async {
-    AppPlatform.debugIsWeb = true;
-    await _pump(tester);
-    await tester.tap(find.byTooltip('Cerrar'));
-    await tester.pump();
-
-    expect(find.text(_text), findsNothing);
-    expect(StorageManager.sharedPreferences.getBool(kWebAppBannerDismissed), isTrue);
-
-    await _pump(tester, prefs: {kWebAppBannerDismissed: true});
-    expect(find.text(_text), findsNothing);
-  });
-
-  testWidgets('cabe en una ventana de teléfono sin desbordes', (tester) async {
-    AppPlatform.debugIsWeb = true;
-    await _pump(tester, width: 320);
-    expect(find.text(_text), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('fuera de la web no aparece', (tester) async {
-    await _pump(tester);
-    expect(find.text(_text), findsNothing);
+  testWidgets('en el riel es un icono con su explicación y abre Google Play', (tester) async {
+    AppPlatform.debugIsWeb = true;
+    final opened = <Uri>[];
+    await _pump(tester, PlatformsNoticeStyle.rail, opened: opened, width: 88);
+
+    expect(find.byTooltip('Disponible en Android · Google Play'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.android));
+    expect(opened, [Uri.parse(Url.playStore)]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('la franja de Inicio cabe en un teléfono y no se puede cerrar', (tester) async {
+    AppPlatform.debugIsWeb = true;
+    final opened = <Uri>[];
+    await _pump(tester, PlatformsNoticeStyle.banner, opened: opened, width: 320);
+
+    expect(find.text(PlatformsNotice.message), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsNothing);
+    await tester.tap(find.text(PlatformsNotice.action));
+    expect(opened, [Uri.parse(Url.playStore)]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fuera de la web no aparece en ninguna de sus formas', (tester) async {
+    for (final style in PlatformsNoticeStyle.values) {
+      await _pump(tester, style);
+      expect(find.byIcon(Icons.android), findsNothing);
+    }
   });
 }

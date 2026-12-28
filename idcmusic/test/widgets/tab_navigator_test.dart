@@ -252,6 +252,18 @@ void main() {
       await pumpShell(tester, _portrait);
       expect(rail, findsOneWidget);
       expect(bottomBar, findsNothing);
+      // El aviso de plataformas va dentro del riel.
+      expect(inRail(find.byTooltip('Disponible en Android · Google Play')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('en web la barra lateral lleva el aviso de plataformas', (tester) async {
+      AppPlatform.debugIsWeb = true;
+      addTearDown(() => AppPlatform.debugIsWeb = null);
+      await pumpShell(tester, _landscape);
+      expect(railOf(tester).extended, isTrue);
+      expect(inRail(find.text('Android · Google Play')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await unmount(tester);
     });
