@@ -1,12 +1,15 @@
 import 'dart:io';
 
+import 'package:church_of_christ/service/offline_bridge.dart';
 import 'package:church_of_christ/utils/app_features.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/downloads_flag.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../model/download_model_web_test.dart' show FakeBridge;
+
 void main() {
-  test('en web ninguna capacidad del dispositivo está disponible', () {
+  test('en web, sin soporte del navegador, ninguna capacidad está disponible', () {
     AppPlatform.debugIsWeb = true;
     addTearDown(() => AppPlatform.debugIsWeb = null);
 
@@ -26,6 +29,33 @@ void main() {
     expect(features.entries.where((e) => e.value).map((e) => e.key), isEmpty);
     expect(features, hasLength(11));
     expect(kDownloadsEnabled, isFalse);
+  });
+
+  test('en web las descargas siguen al soporte del navegador, y nada más', () {
+    AppPlatform.debugIsWeb = true;
+    final bridge = FakeBridge();
+    OfflineBridge.debugInstance = bridge;
+    addTearDown(() {
+      AppPlatform.debugIsWeb = null;
+      OfflineBridge.debugInstance = null;
+    });
+    for (final supported in [true, false]) {
+      bridge.supported = supported;
+      expect(AppFeatures.downloads, supported);
+      expect(kDownloadsEnabled, supported);
+      expect([
+        AppFeatures.backup,
+        AppFeatures.localSongs,
+        AppFeatures.storyShare,
+        AppFeatures.rehearsal,
+        AppFeatures.equalizer,
+        AppFeatures.support,
+        AppFeatures.inAppUpdate,
+        AppFeatures.storeReview,
+        AppFeatures.dailyNotification,
+        AppFeatures.homeWidget,
+      ], everyElement(isFalse));
+    }
   });
 
   test('fuera de web cada capacidad conserva su regla', () {

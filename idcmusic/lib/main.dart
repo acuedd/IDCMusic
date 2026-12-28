@@ -218,7 +218,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       await _requestNotificationPermission();
       songModel.songStarted.listen((_) => _warnIfControlsHidden());
       try {
-        if (!AppPlatform.isWeb) await downloads.load();
+        if (!AppPlatform.isWeb || AppFeatures.downloads) await downloads.load();
       } catch (e) {
         debugPrint('descargas no disponibles al restaurar: $e');
       }
