@@ -3,6 +3,7 @@ import 'package:church_of_christ/ui/page/settings/settings_scaffold.dart';
 import 'package:church_of_christ/ui/page/stats_page.dart';
 import 'package:church_of_christ/ui/widgets/backup_flow.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -11,11 +12,13 @@ import 'package:provider/provider.dart';
 class DataSettingsPage extends StatelessWidget {
   const DataSettingsPage({super.key});
 
+  static String get title => AppFeatures.backup ? 'Historial y respaldo' : 'Historial';
+
   @override
   Widget build(BuildContext context) {
     final history = context.watch<HistoryModel>();
     final muted = AppPalette.mutedOf(context);
-    return SettingsScaffold(title: 'Historial y respaldo', children: [
+    return SettingsScaffold(title: title, children: [
       SettingsGroup(title: 'Historial', children: [
         ListTile(
           leading: const LeadIcon(Icons.insights_outlined, Color(0xFF7E57C2)),
@@ -36,7 +39,8 @@ class DataSettingsPage extends StatelessWidget {
               : () => _clearHistory(context, history),
         ),
       ]),
-      SettingsGroup(title: 'Respaldo', children: [
+      if (AppFeatures.backup)
+        SettingsGroup(title: 'Respaldo', children: [
         ListTile(
           leading: const LeadIcon(Icons.upload_file_outlined, Color(0xFF5C6BC0)),
           title: const Text('Exportar respaldo'),

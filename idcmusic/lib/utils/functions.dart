@@ -126,7 +126,8 @@ class Utils {
   static Future<void> shareTextWithImage(String text, String? imageUrl,
       {Duration timeout = const Duration(seconds: 6)}) async {
     final url = imageUrl ?? '';
-    if (url.isEmpty) return shareText(text);
+    // En web la portada no es un archivo que se pueda adjuntar.
+    if (url.isEmpty || AppPlatform.isWeb) return shareText(text);
     File? file;
     try {
       file = await DefaultCacheManager().getSingleFile(url).timeout(timeout);

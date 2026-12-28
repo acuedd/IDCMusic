@@ -38,6 +38,9 @@ class TourStop {
   final List<String> steps;
   final TourAction action;
 
+  /// Si la función existe también en la web.
+  final bool web;
+
   const TourStop({
     required this.icon,
     required this.color,
@@ -45,6 +48,7 @@ class TourStop {
     required this.body,
     required this.steps,
     this.action = TourAction.none,
+    this.web = true,
   });
 }
 
@@ -103,6 +107,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.mic,
     color: _teal,
     title: 'Modo ensayo',
+    web: false,
     body: 'Pensado para coros, cuartetos y agrupaciones: escucha todas las voces de un canto a la vez y practica la tuya.',
     steps: [
       'En la pestaña General: Ajustes › Modo ensayo, y activa el interruptor. La pestaña Inicio pasa a llamarse «Ensayo».',
@@ -117,6 +122,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.auto_awesome_motion,
     color: AppPalette.accent,
     title: 'Compartir como estado',
+    web: false,
     body: 'Crea una imagen o un vídeo vertical con el canto, listo para tus estados de WhatsApp, Instagram o Facebook.',
     steps: [
       'Mantén pulsada una canción y elige «Compartir como estado», o en el reproductor toca Compartir › «Como estado».',
@@ -130,6 +136,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.widgets_outlined,
     color: AppPalette.success,
     title: 'Widget de inicio',
+    web: false,
     body: 'Acaplayer en la pantalla de inicio del teléfono, con la portada, los controles y una mascota que canta contigo.',
     steps: [
       'En la pestaña General: Ajustes › Inicio y widget.',
@@ -143,6 +150,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.directions_car_outlined,
     color: _blue,
     title: 'Android Auto',
+    web: false,
     body: 'Acaplayer aparece entre las apps de música del coche: tus listas, favoritas y el catálogo '
         'en la pantalla del auto, con búsqueda por voz.',
     steps: [
@@ -171,6 +179,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.speed,
     color: _coral,
     title: 'Para ensayar a solas',
+    web: false,
     body: 'Baja la velocidad sin cambiar el tono, une las canciones con un fundido suave y ajusta el sonido a tu gusto.',
     steps: [
       'En el reproductor toca ⋮ › «Velocidad» para ir de 0.5× a 2×; ahí mismo puedes subir o bajar el tono.',
@@ -209,6 +218,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.cloud_download_outlined,
     color: _teal,
     title: 'Sin conexión, respaldo y enlaces',
+    web: false,
     body: 'Lleva tus cantos y sus letras sin internet, pasa tus datos a otro teléfono y comparte con un enlace.',
     steps: [
       'En una lista, el botón de descarga de arriba baja todas sus canciones con sus letras.',
@@ -233,6 +243,7 @@ const List<TourStop> kFeatureTour = [
     icon: Icons.coffee_outlined,
     color: _copper,
     title: 'Invítame un café',
+    web: false,
     body: 'Si Acaplayer te sirve, puedes colaborar con un pago único por Google Play. No es suscripción y no desbloquea nada: ayuda a pagar los servidores.',
     steps: [
       'En la pestaña General, toca la tarjeta «Invítame un café».',

@@ -27,6 +27,16 @@ void main() {
     });
   });
 
+  test('en web una ventana estrecha usa la navegación de tableta', () {
+    expect([for (final w in [390.0, 999.0, 1000.0]) windowClassOf(w, web: true)],
+        [WindowClass.medium, WindowClass.medium, WindowClass.expanded]);
+  });
+
+  test('fuera de web los umbrales no cambian', () {
+    expect([for (final w in [390.0, 600.0, 1000.0]) windowClassOf(w)],
+        [WindowClass.compact, WindowClass.medium, WindowClass.expanded]);
+  });
+
   testWidgets('TC-002: windowClassFor usa el ancho de la ventana, no el lado corto', (tester) async {
     expect(windowClassFor(await contextAt(tester, const Size(800, 1180))), WindowClass.medium);
     expect(windowClassFor(await contextAt(tester, const Size(1180, 820))), WindowClass.expanded);

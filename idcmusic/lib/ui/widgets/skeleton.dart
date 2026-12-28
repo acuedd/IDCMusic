@@ -83,7 +83,8 @@ class HomeSkeleton extends StatelessWidget {
           const SizedBox(height: 28),
           const SkeletonBox(width: 120, height: 22),
           const SizedBox(height: 14),
-          Row(children: [
+          // Junto al riel de una ventana estrecha no caben en una fila.
+          _row([
             for (final w in [86.0, 64.0, 110.0]) ...[
               SkeletonBox(width: w, height: 34, radius: 8),
               const SizedBox(width: 8),
@@ -111,7 +112,7 @@ class HomeSkeleton extends StatelessWidget {
           const SizedBox(height: 24),
           const SkeletonBox(width: 110, height: 22),
           const SizedBox(height: 14),
-          Row(children: [
+          _row([
             for (var i = 0; i < 3; i++)
               Padding(
                 padding: const EdgeInsets.only(right: 24),
@@ -127,6 +128,10 @@ class HomeSkeleton extends StatelessWidget {
     );
   }
 }
+
+/// Fila que se recorta por la derecha si no cabe, en vez de desbordar.
+Widget _row(List<Widget> children) =>
+    SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: children));
 
 /// Esqueleto de una lista de canciones (Biblioteca, favoritas, resultados).
 class SongListSkeleton extends StatelessWidget {

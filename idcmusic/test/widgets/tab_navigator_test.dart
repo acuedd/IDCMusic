@@ -23,6 +23,7 @@ import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/tab_navigator.dart';
 import 'package:church_of_christ/ui/widgets/empty_state.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -232,6 +233,17 @@ void main() {
       await pumpShell(tester, _phone);
       expect(bottomBar, findsOneWidget);
       expect(rail, findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('en web un teléfono también lleva riel y no barra inferior', (tester) async {
+      AppPlatform.debugIsWeb = true;
+      addTearDown(() => AppPlatform.debugIsWeb = null);
+      await pumpShell(tester, _phone);
+      expect(rail, findsOneWidget);
+      expect(railOf(tester).extended, isFalse);
+      expect(bottomBar, findsNothing);
+      expect(tester.takeException(), isNull);
       await unmount(tester);
     });
 

@@ -1,5 +1,4 @@
 import 'package:church_of_christ/utils/adaptive.dart';
-import 'dart:io';
 
 import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
@@ -7,6 +6,8 @@ import 'package:church_of_christ/ui/widgets/coffee_sheet.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
+import 'package:church_of_christ/utils/app_features.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/material.dart';
 import 'package:in_app_review/in_app_review.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -43,8 +44,8 @@ class _AboutScreenState extends State<AboutScreen> {
   @override
   Widget build(BuildContext context) {
     final muted = AppPalette.mutedOf(context);
-    // Puede faltar en tests; en iOS no hay Play Billing.
-    final support = Platform.isIOS ? null : context.watch<SupportModel?>();
+    // Puede faltar en tests; en iOS y en web no hay Play Billing.
+    final support = AppFeatures.support ? context.watch<SupportModel?>() : null;
     return Scaffold(
       body: ReadableWidth(child: SafeArea(
         child: Column(
@@ -62,7 +63,8 @@ class _AboutScreenState extends State<AboutScreen> {
                       subtitle: 'Importante sobre la música',
                       text: Url.disclaimer,
                     ),
-                    ListTile(
+                    if (AppFeatures.storeReview)
+                      ListTile(
                       leading: const LeadIcon(Icons.star_outline, Color(0xFFE2B93B)),
                       title: const Text('Calificar en la tienda'),
                       subtitle: const Text('Cuéntanos tu experiencia'),
@@ -86,7 +88,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       title: const Text('Más apps del autor'),
                       subtitle: const Text('Bien diseñadas y hechas con amor'),
                       trailing: Icon(Icons.chevron_right, color: muted),
-                      onTap: () => _openUrl(Platform.isAndroid ? Url.authorStore : Url.authorAppStore),
+                      onTap: () => _openUrl(AppPlatform.isIOS ? Url.authorAppStore : Url.authorStore),
                     ),
                     ListTile(
                       leading: const LeadIcon(Icons.forum_outlined, Color(0xFF26A69A)),

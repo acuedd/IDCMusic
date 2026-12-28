@@ -1,5 +1,4 @@
 import 'package:church_of_christ/utils/downloads_flag.dart';
-import 'dart:io';
 
 import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
@@ -21,6 +20,7 @@ import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/ui/widgets/support_card.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +58,7 @@ class _SettingsPageState extends State<SettingsPage>
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
               child: Text('General', style: GetTextStyle.XL(context)),
             ),
-            if (!Platform.isIOS) ...[
+            if (AppFeatures.support) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
                 child: Text('APOYA ACAPLAYER',
@@ -75,16 +75,17 @@ class _SettingsPageState extends State<SettingsPage>
                   AppPalette.accent, _appearance, AppearanceSettingsPage()),
               const _Entry('playback', 'Reproducción', Icons.play_circle_outline,
                   Color(0xFF42A5F5), _playback, PlaybackSettingsPage()),
-              const _Entry('rehearsal', 'Modo ensayo', Icons.mic, Color(0xFF00897B),
+              if (AppFeatures.rehearsal)
+                const _Entry('rehearsal', 'Modo ensayo', Icons.mic, Color(0xFF00897B),
                   _rehearsal, RehearsalSettingsPage()),
-              const _Entry('home', 'Inicio y widget', Icons.wb_twilight_outlined,
-                  Color(0xFFE08A3C), _home, HomeSettingsPage()),
+              _Entry('home', HomeSettingsPage.title, Icons.wb_twilight_outlined,
+                  const Color(0xFFE08A3C), _home, const HomeSettingsPage()),
               if (kDownloadsEnabled)
                 const _Entry('storage', 'Descargas y archivos',
                   Icons.cloud_done_outlined, AppPalette.success, _storage,
                   StorageSettingsPage()),
-              const _Entry('data', 'Historial y respaldo', Icons.history,
-                  Color(0xFF7E57C2), _data, DataSettingsPage()),
+              _Entry('data', DataSettingsPage.title, Icons.history,
+                  const Color(0xFF7E57C2), _data, const DataSettingsPage()),
             ]),
             // Sin página intermedia: cada fila ya abre otra pantalla.
             SettingsGroup(title: 'Acerca de', children: [
@@ -178,7 +179,7 @@ String _home(BuildContext context) {
           ));
   return [
     enabled ? 'Mensaje del día' : 'Sin mensaje del día',
-    if (notify)
+    if (notify && AppFeatures.dailyNotification)
       'Aviso ${TimeOfDay(hour: hour, minute: minute).format(context)}',
   ].join(' · ');
 }
