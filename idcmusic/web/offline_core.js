@@ -72,6 +72,10 @@
     return true;
   }
 
+  // Hay alojamientos que añaden su propio script a cada página HTML: la de
+  // entrada se guarda tal como llega. El código que carga sí se comprueba.
+  const AS_SERVED = new Set(['index.html']);
+
   async function sha256(blob) {
     const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
     return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -88,7 +92,9 @@
       if (response.status !== 200) throw new Error(`${file}: http ${response.status}`);
       const body = await response.blob();
       // Mientras se publica, el servidor mezcla archivos de dos compilaciones.
-      if (await sha256(body) !== manifest.hashes?.[file]) throw new Error(`${file}: no es de esta compilación`);
+      if (!AS_SERVED.has(file) && await sha256(body) !== manifest.hashes?.[file]) {
+        throw new Error(`${file}: no es de esta compilación`);
+      }
       // Se rehace la respuesta: una redirigida no sirve para navegar.
       const type = response.headers.get('Content-Type');
       return [url, new Response(body, { headers: type ? { 'Content-Type': type } : {} })];

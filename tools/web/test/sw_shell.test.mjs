@@ -80,10 +80,25 @@ test('si falla un archivo, por red o por estado, la instalación rechaza sin dej
   }
 });
 
+test('una página a la que el alojamiento añade algo se guarda tal como llega', async () => {
+  const caches = new FakeCaches();
+  const fetch = fakeFetch((url) => new Response(url.endsWith('index.html') ? 'ok<script>del alojamiento</script>' : 'ok'));
+  await install({ caches, fetch, manifest, scope });
+  const guardada = await (await caches.open('acaplayer-shell-B')).match(`${scope}index.html`);
+  assert.equal(await guardada.text(), 'ok<script>del alojamiento</script>');
+});
+
+test('el código alterado sí impide la instalación', async () => {
+  const caches = new FakeCaches();
+  const fetch = fakeFetch((url) => new Response(url.endsWith('main.dart.js') ? 'ok y algo más' : 'ok'));
+  await assert.rejects(install({ caches, fetch, manifest, scope }), /main\.dart\.js/);
+  assert.deepEqual(await caches.keys(), []);
+});
+
 test('un archivo sin huella en el manifiesto impide la instalación', async () => {
   const caches = new FakeCaches();
   const fetch = fakeFetch(() => new Response('ok'));
-  await assert.rejects(install({ caches, fetch, manifest: { build: 'B', files }, scope }), /index\.html/);
+  await assert.rejects(install({ caches, fetch, manifest: { build: 'B', files }, scope }), /no es de esta compilación/);
   assert.deepEqual(await caches.keys(), []);
 });
 

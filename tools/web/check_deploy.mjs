@@ -28,10 +28,14 @@ for (const file of manifest.files) {
   const res = await get(file);
   const body = Buffer.from(await res.arrayBuffer());
   const hash = createHash('sha256').update(body).digest('hex');
-  if (!res.ok || hash !== manifest.hashes[file]) {
-    bad++;
-    console.log(`✗ ${file}: ${res.ok ? 'el contenido no coincide con su huella' : 'HTTP ' + res.status}`);
+  if (res.ok && hash === manifest.hashes[file]) continue;
+  if (res.ok && file === 'index.html') {
+    // La app la guarda tal como llega: no impide instalar.
+    console.log('! index.html: el servidor le añade o cambia algo (no impide instalar)');
+    continue;
   }
+  bad++;
+  console.log(`✗ ${file}: ${res.ok ? 'el contenido no coincide con su huella' : 'HTTP ' + res.status}`);
 }
 for (const file of NO_CACHE) {
   const cc = (await get(file)).headers.get('cache-control') ?? '';
