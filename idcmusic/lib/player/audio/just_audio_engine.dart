@@ -330,6 +330,9 @@ class JustAudioEngine implements AudioEngine {
     _cancelFade();
     try {
       await _ready;
+      // just_audio_web guarda las pistas por id y la lista siempre usa el mismo:
+      // sin soltar el reproductor, la cola nueva sonaría con las pistas de la primera.
+      if (AppPlatform.isWeb) await _player.stop();
       await _player.setAudioSources(
         songs.map((s) => _source(s, localPathOf)).toList(),
         initialIndex: startIndex.clamp(0, songs.isEmpty ? 0 : songs.length - 1),
