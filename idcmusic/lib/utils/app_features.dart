@@ -1,7 +1,8 @@
+import 'package:church_of_christ/service/offline_bridge.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
 
 /// Qué funciones se pueden ofrecer en la plataforma actual. Las pantallas
-/// preguntan aquí y no por la plataforma. En web todas son falsas.
+/// preguntan aquí y no por la plataforma. En web solo [downloads] puede ser verdadera.
 class AppFeatures {
   AppFeatures._();
 
@@ -12,7 +13,9 @@ class AppFeatures {
 
   static bool get _native => !AppPlatform.isWeb;
 
-  static bool get downloads => _native && (!AppPlatform.isIOS || _iosDownloads);
+  /// En web, solo si el navegador puede guardarlas y responderlas sin red.
+  static bool get downloads =>
+      _native ? !AppPlatform.isIOS || _iosDownloads : OfflineBridge.instance.supported;
 
   /// Cantos del propio teléfono; en iOS no se ofrecen.
   static bool get localSongs => _native && !AppPlatform.isIOS;

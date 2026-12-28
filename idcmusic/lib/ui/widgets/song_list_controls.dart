@@ -3,6 +3,7 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_filters.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -147,7 +148,7 @@ class SongListControls extends StatelessWidget {
                 ]),
               ),
             ),
-            if (showDownloaded && !AppPlatform.isWeb) ...[
+            if (showDownloaded && (!AppPlatform.isWeb || AppFeatures.downloads)) ...[
               const SizedBox(width: 6),
               FilterChip(
                 label: const Text('Descargadas'),

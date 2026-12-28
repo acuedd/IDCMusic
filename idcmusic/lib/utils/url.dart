@@ -47,11 +47,11 @@ class Url {
 
   static String getURL() {
     final isWeb = AppPlatform.isWeb;
-    return resolveBase(isWeb: isWeb, origin: isWeb ? _pageOrigin : '', override: _override);
+    return resolveBase(isWeb: isWeb, origin: isWeb ? pageOrigin : '', override: _override);
   }
 
-  /// `Uri.origin` lanza si la página no viene de un servidor (tests, `file:`).
-  static String get _pageOrigin {
+  /// Servidor que sirve la página web. `Uri.origin` lanza si la página no viene de un servidor (tests, `file:`).
+  static String get pageOrigin {
     final page = Uri.base;
     return page.isScheme('https') || page.isScheme('http') ? page.origin : release;
   }

@@ -12,6 +12,7 @@ import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/model/widget_settings_model.dart';
+import 'package:church_of_christ/service/offline_bridge.dart';
 import 'package:church_of_christ/ui/page/about.dart';
 import 'package:church_of_christ/ui/page/feature_tour_page.dart';
 import 'package:church_of_christ/ui/page/settings/data_settings_page.dart';
@@ -28,6 +29,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../model/download_model_web_test.dart' show FakeBridge;
 import '../model/song_model_test.dart' show FakeEngine;
 import '../model/support_model_test.dart' show FakeCoffeeStore;
 import '../model/widget_settings_model_test.dart' show FakeWidgetBridge;
@@ -48,9 +50,14 @@ void main() {
 
   tearDown(() => songModel.dispose());
 
-  void onWeb() {
+  /// [downloads]: si el navegador puede guardar cantos.
+  void onWeb({bool downloads = false}) {
     AppPlatform.debugIsWeb = true;
-    addTearDown(() => AppPlatform.debugIsWeb = null);
+    OfflineBridge.debugInstance = FakeBridge(supported: downloads);
+    addTearDown(() {
+      AppPlatform.debugIsWeb = null;
+      OfflineBridge.debugInstance = null;
+    });
   }
 
   /// Monta [page] desde cero en una ventana alta, para que quepa entera.
@@ -115,7 +122,7 @@ void main() {
       expect(find.text('Apariencia'), findsOneWidget);
       expect(find.text('Historial'), findsOneWidget);
       expect(find.byType(SupportCard), findsNothing);
-      for (final text in ['APOYA ACAPLAYER', 'Modo ensayo', 'Descargas y archivos', 'Inicio y widget']) {
+      for (final text in ['APOYA ACAPLAYER', 'Modo ensayo', 'Descargas y archivos', 'Almacenamiento', 'Inicio y widget']) {
         expect(find.text(text), findsNothing, reason: text);
       }
       expect(find.textContaining('Aviso'), findsNothing);
@@ -181,6 +188,28 @@ void main() {
       expect(find.byTooltip('Descargar'), findsNothing);
       await openShareMenu(tester);
       expect(find.text('Como estado'), findsNothing);
+      await unmount(tester);
+    });
+  });
+
+  group('en web, si el navegador guarda descargas', () {
+    testWidgets('el menú y el reproductor ofrecen descargar, pero no compartir como estado', (tester) async {
+      onWeb(downloads: true);
+      await showMenu(tester);
+      expect(find.text('Descargar'), findsOneWidget);
+      expect(find.text('Compartir como estado'), findsNothing);
+      await showPlayer(tester);
+      expect(find.byTooltip('Descargar'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('Ajustes ofrece Almacenamiento y sigue sin café, ensayo ni respaldo', (tester) async {
+      onWeb(downloads: true);
+      await show(tester, const SettingsPage());
+      expect(find.text('Almacenamiento'), findsOneWidget);
+      expect(find.byType(SupportCard), findsNothing);
+      expect(find.text('Modo ensayo'), findsNothing);
+      expect(find.text('Historial y respaldo'), findsNothing);
       await unmount(tester);
     });
   });

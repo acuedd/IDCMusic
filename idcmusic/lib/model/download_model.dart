@@ -1,28 +1,23 @@
-import 'dart:io';
-
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/download_store.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/view_state_list_model.dart';
+import 'package:church_of_christ/service/offline_bridge.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
+import 'package:church_of_christ/utils/url.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:church_of_christ/config/net/app_http.dart';
 import 'package:dio/dio.dart';
+
+export 'package:church_of_christ/model/download_store.dart' show DownloadBlocked;
 
 const String kDownloadList = 'kDownloadList';
 const String kDirectoryPath = 'kDirectoryPath';
 const String kDownloadWifiOnly = 'kDownloadWifiOnly';
 
-/// La descarga no se hizo porque la preferencia "Solo con wifi" está activa y
-/// el teléfono no está en wifi (ni ethernet).
-class DownloadBlocked implements Exception {
-  final String message;
-  const DownloadBlocked([this.message = 'Las descargas están limitadas a wifi. Cámbialo en General › Descargas y archivos.']);
-
-  @override
-  String toString() => message;
-}
+/// Ya se pidió al navegador que no borre los datos por su cuenta (web).
+const String kOfflinePersistAsked = 'offlinePersistAsked';
 
 /// Resultado de [DownloadModel.downloadMany].
 class DownloadBatchResult {
@@ -38,7 +33,11 @@ class DownloadBatchResult {
   /// `true` si no se descargó nada por la preferencia "Solo con wifi".
   final bool blocked;
 
-  const DownloadBatchResult({this.done = 0, this.failed = 0, this.skipped = 0, this.blocked = false});
+  /// Por qué falló alguna, si se sabe (web: sin espacio, otro servidor).
+  final String? reason;
+
+  const DownloadBatchResult(
+      {this.done = 0, this.failed = 0, this.skipped = 0, this.blocked = false, this.reason});
 }
 
 /// Carga la lista de descargas guardada y la entrega a [DownloadModel].
@@ -55,9 +54,9 @@ class DownloadListModel extends ViewStateListModel<Song> {
   }
 }
 
-/// Descargas para escuchar sin conexión. El archivo se guarda en los
-/// documentos de la app con el nombre `<songid>` (igual que siempre, para
-/// respetar lo ya descargado) y la lista en `SharedPreferences`.
+/// Descargas para escuchar sin conexión. El audio lo guarda un [DownloadStore]
+/// (en el teléfono, un archivo `<songid>` en los documentos de la app; en web,
+/// el navegador) y la lista va en `SharedPreferences`.
 class DownloadModel with ChangeNotifier {
   /// [connectivityProbe] dice si hay wifi/ethernet ahora; por defecto
   /// consulta `connectivity_plus`. Los tests inyectan uno propio.
@@ -70,12 +69,20 @@ class DownloadModel with ChangeNotifier {
   /// [withExtension]: guarda cada descarga con la extensión de su URL
   /// (`1234.mp3`). En iOS es obligatorio: AVPlayer no abre un archivo sin
   /// extensión (error -11828). En Android el nombre sigue siendo el id a secas.
+  ///
+  /// [store]: dónde se guarda el audio; por defecto, el de la plataforma.
   DownloadModel(
-      {Future<bool> Function()? connectivityProbe, LyricsRepository? lyrics, Dio? dio, bool? withExtension})
+      {Future<bool> Function()? connectivityProbe,
+      LyricsRepository? lyrics,
+      Dio? dio,
+      bool? withExtension,
+      DownloadStore? store})
       : _connectivityProbe = connectivityProbe ?? onWifiOrEthernet,
         _lyrics = lyrics,
-        _dio = dio,
-        _withExtension = withExtension ?? AppPlatform.isIOS {
+        _store = store ??
+            (AppPlatform.isWeb
+                ? WebDownloadStore(OfflineBridge.instance, Url.pageOrigin)
+                : FileDownloadStore(dio: dio, withExtension: withExtension ?? AppPlatform.isIOS)) {
     _directoryPath = StorageManager.sharedPreferences.getString(kDirectoryPath) ??
         (AppPlatform.isWeb ? '' : StorageManager.documentsDirectory.path);
     _wifiOnly = StorageManager.sharedPreferences.getBool(kDownloadWifiOnly) ?? true;
@@ -83,8 +90,7 @@ class DownloadModel with ChangeNotifier {
 
   final Future<bool> Function() _connectivityProbe;
   final LyricsRepository? _lyrics;
-  final Dio? _dio;
-  final bool _withExtension;
+  final DownloadStore _store;
 
   /// Letras pidiéndose en segundo plano tras una descarga.
   final Set<Future<void>> _lyricsTasks = {};
@@ -116,8 +122,10 @@ class DownloadModel with ChangeNotifier {
     notifyListeners();
   }
 
-  /// `true` si se puede descargar ya: sin la restricción de wifi, o en wifi.
-  Future<bool> canDownloadNow() async => !_wifiOnly || await _connectivityProbe();
+  /// `true` si se puede descargar ya: sin la restricción de wifi, o en wifi. En
+  /// web no hay restricción: el navegador no dice con fiabilidad qué red usa.
+  Future<bool> canDownloadNow() async =>
+      AppPlatform.isWeb || !_wifiOnly || await _connectivityProbe();
 
   /// `true` con wifi o cable.
   static Future<bool> onWifiOrEthernet() async {
@@ -151,28 +159,30 @@ class DownloadModel with ChangeNotifier {
   /// la última descarga, borrado o [refreshSizes].
   int get totalBytes => _bytes.values.fold(0, (a, b) => a + b);
 
-  /// Vuelve a medir los archivos y quita de la lista los que ya no existen.
+  /// Vuelve a medir lo guardado y quita de la lista lo que ya no existe.
   Future<void> refreshSizes() async {
+    final measured = List.of(_downloadSong);
+    final Map<String, int?> sizes;
+    try {
+      sizes = await _store.sizes(measured);
+    } catch (e) {
+      // Sin respuesta no se sabe qué falta: la lista se queda como estaba.
+      debugPrint('DownloadModel: no se pudieron medir las descargas: $e');
+      notifyListeners();
+      return;
+    }
     final missing = <String>{};
-    for (final s in List.of(_downloadSong)) {
-      final key = '${s.songid}';
-      final file = File(_fileFor(s));
-      try {
-        final size = await file.length();
+    for (final key in measured.map((s) => '${s.songid}')) {
+      final size = sizes[key];
+      if (!sizes.containsKey(key)) {
+        missing.add(key);
+      } else if (size != null && _ids.contains(key)) {
         // Pudo borrarse la descarga mientras se medía.
-        if (_ids.contains(key)) _bytes[key] = size;
-      } on FileSystemException catch (e) {
-        if (await file.exists()) {
-          debugPrint('DownloadModel: no se pudo medir $key: $e');
-        } else {
-          missing.add(key);
-        }
+        _bytes[key] = size;
       }
     }
     if (missing.isNotEmpty) {
-      _downloadSong.removeWhere((s) => missing.contains('${s.songid}'));
-      _rebuildIds();
-      await saveData();
+      await _updateIndex((list) => list.removeWhere((s) => missing.contains('${s.songid}')));
     }
     notifyListeners();
   }
@@ -189,17 +199,24 @@ class DownloadModel with ChangeNotifier {
   /// Cuántas descargas hay en curso (para resúmenes en la UI).
   int get inProgressCount => _inProgress.length;
 
-  bool _loaded = false;
+  Future<void>? _loading;
 
-  Future<void> load() async {
-    if (_loaded) return;
-    final items = await StorageManager.readList(kDownloadList);
+  /// Carga la lista una sola vez; las llamadas simultáneas esperan la misma.
+  Future<void> load() => _loading ??= _load();
+
+  Future<void> _load() async {
+    final List<Map<String, dynamic>> items;
+    try {
+      items = await StorageManager.readList(kDownloadList);
+    } catch (_) {
+      _loading = null; // Se puede reintentar.
+      rethrow;
+    }
     _downloadSong = items.map(Song.fromJsonMap).toList();
-    _loaded = true;
-    if (_withExtension) _migrateLegacyNames();
     // Si el archivo ya no existe (p. ej. el sistema limpió documentos), se
     // quita de la lista para no ofrecer algo que no va a sonar.
-    _downloadSong.removeWhere((s) => !File(_fileFor(s)).existsSync());
+    final store = _store;
+    if (store is FileDownloadStore) _downloadSong = store.existing(_downloadSong);
     _rebuildIds();
     await refreshSizes(); // notifica al terminar
   }
@@ -224,8 +241,11 @@ class DownloadModel with ChangeNotifier {
   String getSongUrl(Song s) => s.url ?? '';
 
   /// Descarga [s]. Lanza [DownloadBlocked] si "Solo con wifi" está activo y
-  /// no hay wifi; lanza el error de red si la descarga falla.
+  /// no hay wifi, o en web si el navegador no puede guardarla; lanza el error
+  /// de red si la descarga falla.
   Future<void> downloadFile(Song s) async {
+    // Sin la lista cargada, guardarla pisaría lo ya descargado.
+    if (AppPlatform.isWeb) await load();
     final key = '${s.songid}';
     if (_inProgress.contains(key)) return;
     final url = getSongUrl(s);
@@ -235,22 +255,23 @@ class DownloadModel with ChangeNotifier {
     _progress[key] = 0;
     notifyListeners();
     try {
-      final file = File(_fileFor(s));
-      if (!await file.exists()) {
-        await _fetchTo(url, file, (p) {
-          _progress[key] = p;
-          notifyListeners();
-        });
-      }
-      if (await file.exists()) {
-        _bytes[key] = await file.length();
+      if (AppPlatform.isWeb) _askPersistence();
+      await _store.save(s, url, (p) {
+        _progress[key] = p;
+        notifyListeners();
+      });
+      final sizes = await _store.sizes([s]);
+      if (sizes.containsKey(key)) {
         if (!isDownload(s)) {
-          _downloadSong.add(s);
-          _ids.add(key);
-          await saveData();
+          await _updateIndex((list) {
+            if (!list.any((d) => '${d.songid}' == key)) list.add(s);
+          });
         }
+        if (sizes[key] case final size?) _bytes[key] = size;
         _prefetchLyrics(key);
       }
+    } on OfflineQuotaExceeded {
+      throw const DownloadBlocked(_noSpace);
     } catch (e) {
       debugPrint('DownloadModel: fallo al descargar $key: $e');
       rethrow;
@@ -261,44 +282,18 @@ class DownloadModel with ChangeNotifier {
     }
   }
 
-  /// Descarga en streaming a un archivo temporal y lo renombra al terminar,
-  /// para no dejar archivos a medias si se corta la red. Informa el avance
-  /// (0..1) cuando el servidor manda `Content-Length`; si no, `null`.
-  Future<void> _fetchTo(String url, File target, void Function(double?) onProgress) async {
-    final tmp = File('${target.path}.part');
-    try {
-      final response = await (_dio ?? AppHttp.dio).get<ResponseBody>(url,
-          options: Options(responseType: ResponseType.stream, validateStatus: (_) => true));
-      final status = response.statusCode ?? 0;
-      if (status < 200 || status >= 300) {
-        throw HttpException('HTTP $status', uri: Uri.parse(url));
-      }
-      final total = int.tryParse(response.headers.value(Headers.contentLengthHeader) ?? '');
-      var received = 0;
-      var lastNotified = 0.0;
-      final sink = tmp.openWrite();
-      try {
-        await for (final chunk in response.data!.stream) {
-          sink.add(chunk);
-          received += chunk.length;
-          if (total != null && total > 0) {
-            final p = received / total;
-            if (p - lastNotified >= 0.02 || p >= 1) {
-              lastNotified = p;
-              onProgress(p);
-            }
-          } else {
-            onProgress(null);
-          }
-        }
-      } finally {
-        await sink.close();
-      }
-      await tmp.rename(target.path);
-    } catch (_) {
-      if (await tmp.exists()) await tmp.delete();
-      rethrow;
-    }
+  static const _noSpace = 'No queda espacio en el navegador';
+
+  /// Pide una sola vez que el navegador conserve las descargas. No se espera:
+  /// algunos preguntan a la persona y la descarga no depende de la respuesta.
+  void _askPersistence() {
+    final prefs = StorageManager.sharedPreferences;
+    if (prefs.getBool(kOfflinePersistAsked) ?? false) return;
+    prefs.setBool(kOfflinePersistAsked, true);
+    OfflineBridge.instance.requestPersistence().catchError((Object e) {
+      debugPrint('DownloadModel: sin almacenamiento persistente: $e');
+      return false;
+    });
   }
 
   /// Descarga en orden las que falten; los fallos individuales no detienen
@@ -310,18 +305,25 @@ class DownloadModel with ChangeNotifier {
     if (pending.isEmpty) return DownloadBatchResult(skipped: skipped);
     if (!await canDownloadNow()) return DownloadBatchResult(skipped: skipped, blocked: true);
     var done = 0, failed = 0;
+    String? reason;
     for (final s in pending) {
       try {
         await downloadFile(s);
         if (isDownload(s)) done++;
-      } on DownloadBlocked {
+      } on DownloadBlocked catch (e) {
+        if (AppPlatform.isWeb) {
+          failed++;
+          reason = e.message;
+          if (reason == _noSpace) break;
+          continue;
+        }
         // Se perdió el wifi a medias: se detiene el lote.
         return DownloadBatchResult(done: done, failed: failed, skipped: skipped, blocked: true);
       } catch (_) {
         failed++;
       }
     }
-    return DownloadBatchResult(done: done, failed: failed, skipped: skipped);
+    return DownloadBatchResult(done: done, failed: failed, skipped: skipped, reason: reason);
   }
 
   /// Cuántas de [songs] faltan por descargar.
@@ -332,13 +334,10 @@ class DownloadModel with ChangeNotifier {
   Future<void> removeMany(Iterable<Song> songs) async {
     final ids = songs.map((s) => '${s.songid}').toSet();
     for (final s in songs) {
-      final file = File(_fileFor(s));
-      if (await file.exists()) await file.delete();
+      await _store.remove(s);
       await _lyrics?.cache.remove('${s.songid}');
     }
-    _downloadSong.removeWhere((d) => ids.contains('${d.songid}'));
-    _rebuildIds();
-    await saveData();
+    await _updateIndex((list) => list.removeWhere((d) => ids.contains('${d.songid}')));
     notifyListeners();
   }
 
@@ -350,50 +349,62 @@ class DownloadModel with ChangeNotifier {
     StorageManager.sharedPreferences.setString(kDirectoryPath, _directoryPath);
   }
 
-  String _fileFor(Song s) =>
-      '${StorageManager.documentsDirectory.path}/${s.songid}${_withExtension ? extensionOf(s) : ''}';
-
-  static const _knownExtensions = {'.mp3', '.m4a', '.aac', '.wav', '.ogg', '.flac'};
-
-  /// Extensión del archivo según la URL del canto; `.mp3` si no se reconoce.
-  static String extensionOf(Song s) {
-    final path = Uri.tryParse(s.url ?? '')?.path ?? '';
-    final dot = path.lastIndexOf('.');
-    final ext = dot < 0 ? '' : path.substring(dot).toLowerCase();
-    return _knownExtensions.contains(ext) ? ext : '.mp3';
-  }
-
-  /// Descargas hechas antes de guardar con extensión: se renombran para que
-  /// el reproductor las abra. Solo cuando el nombre con extensión no existe.
-  void _migrateLegacyNames() {
-    for (final s in _downloadSong) {
-      final legacy = File('${StorageManager.documentsDirectory.path}/${s.songid}');
-      final target = File(_fileFor(s));
-      try {
-        if (legacy.existsSync() && !target.existsSync()) legacy.renameSync(target.path);
-      } on FileSystemException catch (e) {
-        debugPrint('DownloadModel: no se pudo renombrar ${s.songid}: $e');
-      }
-    }
-  }
+  /// Ver [FileDownloadStore.extensionOf].
+  static String extensionOf(Song s) => FileDownloadStore.extensionOf(s);
 
   /// Ruta local si la canción está descargada. No consulta el disco: la
-  /// existencia se verifica en [load], al descargar y en [refreshSizes].
-  String? localPathFor(Song s) => isDownload(s) ? _fileFor(s) : null;
+  /// existencia se verifica en [load], al descargar y en [refreshSizes]. En web
+  /// siempre es `null`: suena por su URL, que responde el service worker.
+  String? localPathFor(Song s) => isDownload(s) ? _store.localPath(s) : null;
 
   Future<void> removeFile(Song s) async {
-    final file = File(_fileFor(s));
-    if (await file.exists()) await file.delete();
+    await _store.remove(s);
     await _lyrics?.cache.remove('${s.songid}');
-    _downloadSong.removeWhere((d) => '${d.songid}' == '${s.songid}');
-    _ids.remove('${s.songid}');
-    _bytes.remove('${s.songid}');
-    await saveData();
+    await _updateIndex((list) => list.removeWhere((d) => '${d.songid}' == '${s.songid}'));
     notifyListeners();
   }
 
-  Future<void> saveData() =>
-      StorageManager.writeList(kDownloadList, _downloadSong.map((s) => s.toJson()).toList());
+  /// Último cambio del índice en web: van de uno en uno.
+  Future<void>? _indexUpdate;
+
+  /// Aplica [change] a la lista y la guarda. En web otra pestaña pudo cambiar
+  /// el índice: se parte de lo guardado y no de la copia de esta.
+  Future<void> _updateIndex(void Function(List<Song> list) change) {
+    if (!AppPlatform.isWeb) return _applyToIndex(change);
+    final previous = _indexUpdate;
+    Future<void> run() async {
+      await previous;
+      // Las preferencias también tienen su copia en memoria por pestaña.
+      await StorageManager.sharedPreferences.reload();
+      final saved = await StorageManager.readList(kDownloadList);
+      _downloadSong = saved.map(Song.fromJsonMap).toList();
+      final fromOtherTab = _downloadSong.where((s) => !isDownload(s)).toList();
+      await _applyToIndex(change);
+      if (fromOtherTab.isNotEmpty) await _measure(fromOtherTab);
+    }
+
+    final update = run();
+    _indexUpdate = update.catchError((_) {}); // El error lo recibe quien llamó.
+    return update;
+  }
+
+  /// Apunta el tamaño de [songs]; si no se puede, el total queda corto.
+  Future<void> _measure(List<Song> songs) async {
+    try {
+      final sizes = await _store.sizes(songs);
+      for (final MapEntry(:key, :value) in sizes.entries) {
+        if (value != null && _ids.contains(key)) _bytes[key] = value;
+      }
+    } catch (e) {
+      debugPrint('DownloadModel: no se pudieron medir las descargas: $e');
+    }
+  }
+
+  Future<void> _applyToIndex(void Function(List<Song> list) change) {
+    change(_downloadSong);
+    _rebuildIds();
+    return StorageManager.writeList(kDownloadList, _downloadSong.map((s) => s.toJson()).toList());
+  }
 
   bool isDownload(Song newSong) => _ids.contains('${newSong.songid}');
 }
