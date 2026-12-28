@@ -1,6 +1,14 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [Sin publicar]
+Acaplayer también se abre en el navegador, en acaplayer.info/app.
+
+### Web
+* Versión web con el catálogo, el reproductor, las letras, favoritas, listas, historial y el devocional. Se adapta al ancho: barra inferior en teléfono, riel en ventanas medianas y barra lateral en pantallas grandes.
+* En la web no hay modo ensayo, widget, ecualizador ni compartir como estado; el recorrido de novedades solo menciona lo que sí está disponible.
+* Aviso fijo «Disponible en Android · Google Play» y acceso al himnario EnUnisono.
+
 ## [4.8.2] - 28 de diciembre de 2026
 Los controles de la notificación, de los auriculares y de Android Auto ya no dejan de responder.
 
