@@ -1,4 +1,5 @@
 import 'package:church_of_christ/model/daily_message_model.dart';
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -18,6 +19,7 @@ class LocalDailyNotifier implements DailyNotifier {
 
   @override
   Future<void> init(void Function(String? payload) onTap) async {
+    if (!AppFeatures.dailyNotification) return;
     tzdata.initializeTimeZones();
     try {
       final info = await FlutterTimezone.getLocalTimezone();
@@ -39,6 +41,7 @@ class LocalDailyNotifier implements DailyNotifier {
 
   @override
   Future<String?> launchPayload() async {
+    if (!_ready) return null;
     final d = await _plugin.getNotificationAppLaunchDetails();
     if (d == null || !d.didNotificationLaunchApp) return null;
     return d.notificationResponse?.payload;

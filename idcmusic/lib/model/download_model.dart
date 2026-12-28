@@ -77,7 +77,7 @@ class DownloadModel with ChangeNotifier {
         _dio = dio,
         _withExtension = withExtension ?? AppPlatform.isIOS {
     _directoryPath = StorageManager.sharedPreferences.getString(kDirectoryPath) ??
-        StorageManager.documentsDirectory.path;
+        (AppPlatform.isWeb ? '' : StorageManager.documentsDirectory.path);
     _wifiOnly = StorageManager.sharedPreferences.getBool(kDownloadWifiOnly) ?? true;
   }
 

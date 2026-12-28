@@ -105,3 +105,23 @@ class PlayCoffeeStore implements CoffeeStore {
     _events.close();
   }
 }
+
+/// Tienda vacía para las plataformas sin Google Play (web).
+class NoopCoffeeStore implements CoffeeStore {
+  const NoopCoffeeStore();
+
+  @override
+  Future<bool> isAvailable() async => false;
+
+  @override
+  Future<List<CoffeeProduct>> load(Map<String, int> cupsById) async => const [];
+
+  @override
+  Future<void> buy(CoffeeProduct product) async {}
+
+  @override
+  Stream<CoffeeEvent> get events => const Stream.empty();
+
+  @override
+  void dispose() {}
+}

@@ -1,8 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/service/base_repository.dart';
+import 'package:church_of_christ/utils/text_store.dart';
 import 'package:flutter/foundation.dart';
 
 /// `true` si [annotations] es una respuesta de `getAnnotations` con letra:
@@ -16,8 +15,8 @@ bool hasLyrics(Map<dynamic, dynamic>? annotations) {
 }
 
 /// Letras (anotaciones) guardadas por `songid` en `lyrics_cache.json`, en los
-/// documentos de la app, para verlas sin conexión. Nunca lanza: si el archivo
-/// falta o está corrupto, [read] devuelve `null` y las escrituras se ignoran.
+/// documentos de la app (en web, en las preferencias), para verlas sin
+/// conexión. Nunca lanza: si falta o está corrupto, [read] devuelve `null` y las escrituras se ignoran.
 class LyricsCache {
   static const fileName = 'lyrics_cache.json';
 
@@ -25,19 +24,21 @@ class LyricsCache {
   /// `StorageManager.documentsDirectory/lyrics_cache.json`.
   final String? path;
 
-  LyricsCache({this.path});
+  final TextStore? _given;
+
+  LyricsCache({this.path, TextStore? store}) : _given = store;
 
   /// Las escrituras son leer-modificar-guardar sobre un solo archivo: se
   /// encadenan para que dos descargas seguidas no se pisen.
   static Future<void> _queue = Future.value();
 
-  File get _file => File(path ?? '${StorageManager.documentsDirectory.path}/$fileName');
+  TextStore get _store => _given ?? (path != null ? FileTextStore(path!) : defaultTextStore(fileName));
 
   Future<Map<String, dynamic>> _readAll() async {
     try {
-      final file = _file;
-      if (!await file.exists()) return {};
-      final decoded = jsonDecode(await file.readAsString());
+      final text = await _store.read();
+      if (text == null) return {};
+      final decoded = jsonDecode(text);
       if (decoded is! Map) return {};
       return decoded.map((k, v) => MapEntry('$k', v));
     } catch (e) {
@@ -46,12 +47,7 @@ class LyricsCache {
     }
   }
 
-  Future<void> _writeAll(Map<String, dynamic> all) async {
-    final file = _file;
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(all));
-    await tmp.rename(file.path);
-  }
+  Future<void> _writeAll(Map<String, dynamic> all) => _store.write(jsonEncode(all));
 
   Future<void> _serialized(Future<void> Function() task) {
     final next = _queue.then((_) => task()).catchError((Object e) {
@@ -95,10 +91,7 @@ class LyricsCache {
         await _writeAll(all);
       });
 
-  Future<void> clear() => _serialized(() async {
-        final file = _file;
-        if (await file.exists()) await file.delete();
-      });
+  Future<void> clear() => _serialized(() => _store.delete());
 }
 
 /// Pide las anotaciones al servidor y las guarda; sin red (o con respuesta

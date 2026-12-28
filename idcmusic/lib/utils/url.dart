@@ -5,6 +5,7 @@ import 'package:church_of_christ/config/net/app_http.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/off_main.dart';
 
 class Url {
@@ -43,7 +44,23 @@ class Url {
   }
 
   static String getURL() {
-    if (_override.isNotEmpty) return _override;
+    final isWeb = AppPlatform.isWeb;
+    return resolveBase(isWeb: isWeb, origin: isWeb ? _pageOrigin : '', override: _override);
+  }
+
+  /// `Uri.origin` lanza si la página no viene de un servidor (tests, `file:`).
+  static String get _pageOrigin {
+    final page = Uri.base;
+    return page.isScheme('https') || page.isScheme('http') ? page.origin : release;
+  }
+
+  /// Servidor de la API y de los archivos. En web es el mismo [origin] que
+  /// sirve la página, porque el servidor no envía cabeceras CORS (y así vale
+  /// con y sin `www`).
+  @visibleForTesting
+  static String resolveBase({required bool isWeb, required String origin, required String override}) {
+    if (override.isNotEmpty) return override;
+    if (isWeb) return origin;
     return Url.isDebug ? Url.debug : Url.release;
   }
 
