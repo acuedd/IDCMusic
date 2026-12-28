@@ -1,4 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/model/name_cleaner.dart';
 import 'package:church_of_christ/model/performance_model.dart';
@@ -42,6 +44,12 @@ class Utils {
           .round()
           .clamp(1, max ?? context.read<PerformanceModel?>()?.profile.coverMaxPx ?? 1440);
 
+  /// Proveedor de una portada remota. En web se descarga y se identifica por
+  /// su contenido: el servidor entrega JPEG con tipo `image/png` y el motor
+  /// web, que se fía de esa cabecera, no los decodifica desde la URL.
+  static CachedNetworkImageProvider coverProvider(String url) =>
+      CachedNetworkImageProvider(url, imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet);
+
   /// Con [cacheWidth] (px físicos) la imagen remota se decodifica a ese tamaño
   /// en vez de a resolución completa, sin deformarla si no es cuadrada.
   static image(String? src, {height, width, fit, justprovide, int? cacheWidth, int? cacheHeight}) {
@@ -49,10 +57,10 @@ class Utils {
       if(src != null && src != '') {
         if (src.startsWith('http')) {
           if(justprovide == true){
-            return CachedNetworkImageProvider(src);
+            return coverProvider(src);
           }
           else{
-            final ImageProvider provider = CachedNetworkImageProvider(src);
+            final ImageProvider provider = coverProvider(src);
             return Image(
               image: cacheWidth == null
                   ? provider
