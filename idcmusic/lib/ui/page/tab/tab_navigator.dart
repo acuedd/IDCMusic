@@ -26,6 +26,8 @@ import 'package:church_of_christ/ui/page/tab/settings_page.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/platforms_notice.dart';
 import 'package:church_of_christ/ui/widgets/tab_switcher.dart';
+import 'package:church_of_christ/ui/widgets/update_banner.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
@@ -305,6 +307,7 @@ class _TabNavigatorState extends State<Tabnavigator> {
                       child: _tabs(pages, besideRail: !compact, abovePlayer: playerHere),
                     ),
                   ),
+                  if (AppPlatform.isWeb) const UpdateBanner(),
                   if (playerHere) BottomAppBar(child: PlayerWidget(context.read<SongModel>())),
                 ],
               ),

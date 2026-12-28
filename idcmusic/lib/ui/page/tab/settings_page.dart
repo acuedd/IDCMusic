@@ -15,12 +15,14 @@ import 'package:church_of_christ/ui/page/settings/home_settings_page.dart';
 import 'package:church_of_christ/ui/page/settings/playback_settings_page.dart';
 import 'package:church_of_christ/ui/page/settings/rehearsal_settings_page.dart';
 import 'package:church_of_christ/ui/page/settings/storage_settings_page.dart';
+import 'package:church_of_christ/ui/widgets/install_tile.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/ui/widgets/support_card.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/app_features.dart';
+import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -81,14 +83,15 @@ class _SettingsPageState extends State<SettingsPage>
               _Entry('home', HomeSettingsPage.title, Icons.wb_twilight_outlined,
                   const Color(0xFFE08A3C), _home, const HomeSettingsPage()),
               if (kDownloadsEnabled)
-                const _Entry('storage', 'Descargas y archivos',
+                _Entry('storage', StorageSettingsPage.title,
                   Icons.cloud_done_outlined, AppPalette.success, _storage,
-                  StorageSettingsPage()),
+                  const StorageSettingsPage()),
               _Entry('data', DataSettingsPage.title, Icons.history,
                   const Color(0xFF7E57C2), _data, const DataSettingsPage()),
             ]),
             // Sin página intermedia: cada fila ya abre otra pantalla.
             SettingsGroup(title: 'Acerca de', children: [
+              if (AppPlatform.isWeb) const InstallTile(),
               ListTile(
                 leading: const LeadIcon(Icons.info_outline, Color(0xFF42A5F5)),
                 title: const Text('Información de la app'),
