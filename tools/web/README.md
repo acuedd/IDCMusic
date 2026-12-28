@@ -102,6 +102,9 @@ rsync -av idcmusic/build/web/sw.js idcmusic/build/web/precache-manifest.json "$D
   minificado, «optimización» ni reescritura por parte del servidor o de un CDN
   (en Cloudflare: Auto Minify y Rocket Loader apagados para `/app/`). La
   compresión gzip o brotli en tránsito no afecta.
+- La excepción es `index.html`: hay alojamientos (GoDaddy con cPanel, por
+  ejemplo) que le añaden un script propio, así que la app lo guarda tal como
+  llega y no le exige huella. El comprobador lo avisa sin darlo por error.
 - Quien entre a media subida no guarda nada mezclado: sigue con la versión que
   tenía y lo reintenta en otra visita.
 
