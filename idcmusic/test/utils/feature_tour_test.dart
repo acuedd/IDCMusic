@@ -18,4 +18,13 @@ void main() {
       ]);
     }
   });
+
+  test('los números con decimales de la guía llevan coma', () {
+    final texts = [
+      for (final web in [false, true])
+        for (final stop in tourStopsFor(kFeatureTour, web: web)) ...[stop.title, stop.body, ...stop.steps],
+    ];
+    expect(texts.where((t) => RegExp(r'\d\.\d+×').hasMatch(t)), isEmpty);
+    expect(texts.where((t) => t.contains('de 0,5× a 2×')), isNotEmpty);
+  });
 }

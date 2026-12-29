@@ -148,7 +148,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(downloads.downloadSong, isEmpty);
     expect(find.text('Ninguna todavía'), findsOneWidget);
-    expect(find.text('20 MB de 1.5 GB'), findsOneWidget);
+    expect(find.text('20 MB de 1,5 GB'), findsOneWidget);
     await unmount(tester);
   });
 

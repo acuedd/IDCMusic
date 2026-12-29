@@ -135,6 +135,13 @@ class RehearsalPlansPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = context.watch<RehearsalPlansModel>().plans;
     final (:upcoming, :finished) = splitPlans(list, isFinished: _isFinished, dateOf: (p) => p.date);
+    // Encabezados y planes en una sola lista, que se construye al desplazarse.
+    final rows = <Object>[
+      if (upcoming.isNotEmpty) 'Próximos',
+      ...upcoming,
+      if (finished.isNotEmpty) 'Terminados',
+      ...finished,
+    ];
     return AmbientPage(
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _create(context),
@@ -154,12 +161,13 @@ class RehearsalPlansPage extends StatelessWidget {
                 )
               // El margen se mide dentro de la página, y suma el botón flotante.
               : Builder(
-                  builder: (context) => ListView(
+                  builder: (context) => ListView.builder(
                     padding: EdgeInsets.only(bottom: AmbientPage.bottomPadding(context) + 72),
-                    children: [
-                      ..._group(context, 'Próximos', upcoming),
-                      ..._group(context, 'Terminados', finished),
-                    ],
+                    itemCount: rows.length,
+                    itemBuilder: (_, i) => switch (rows[i]) {
+                      final RehearsalPlan p => _row(context, p),
+                      final title => SettingsGroupTitle('$title'),
+                    },
                   ),
                 ),
         ),
@@ -167,20 +175,16 @@ class RehearsalPlansPage extends StatelessWidget {
     );
   }
 
-  List<Widget> _group(BuildContext context, String title, List<RehearsalPlan> plans) => [
-        if (plans.isNotEmpty) SettingsGroupTitle(title),
-        for (final p in plans)
-          Padding(
-            key: ValueKey(p.id),
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
-            child: _PlanCard(
-              plan: p,
-              onTap: () => RehearsalPlanPage.open(context, p.id),
-              onEdit: () => _edit(context, p),
-              onDelete: () => _delete(context, p),
-            ),
-          ),
-      ];
+  Widget _row(BuildContext context, RehearsalPlan p) => Padding(
+        key: ValueKey(p.id),
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+        child: _PlanCard(
+          plan: p,
+          onTap: () => RehearsalPlanPage.open(context, p.id),
+          onEdit: () => _edit(context, p),
+          onDelete: () => _delete(context, p),
+        ),
+      );
 }
 
 class _PlanCard extends StatelessWidget {

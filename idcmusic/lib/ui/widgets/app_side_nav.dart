@@ -1,5 +1,3 @@
-import 'package:church_of_christ/model/history_model.dart';
-import 'package:church_of_christ/model/listening_stats.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/app_bottom_bar.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
@@ -8,7 +6,6 @@ import 'package:church_of_christ/ui/widgets/streak_pill.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 /// Navegación de tableta: riel de iconos o, con [extended], barra lateral con
 /// textos; la racha va al pie. Con Vidrio flota con margen.
@@ -21,13 +18,17 @@ class AppSideNav extends StatelessWidget {
   /// Sin él no se muestra «Buscar».
   final VoidCallback? onSearch;
 
+  /// Reloj inyectable para los tests.
+  final DateTime Function() now;
+
   const AppSideNav(
       {super.key,
       required this.destinations,
       required this.selectedIndex,
       required this.onSelected,
       required this.extended,
-      this.onSearch});
+      this.onSearch,
+      this.now = DateTime.now});
 
   static const double _sidebarWidth = 240;
 
@@ -37,14 +38,19 @@ class AppSideNav extends StatelessWidget {
       children: [
         Expanded(child: _rail(context)),
         if (extended)
-          const SizedBox(
+          SizedBox(
             width: _sidebarWidth,
-            child: Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 16), child: StreakPill()),
+            child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: StreakPill(now: now)),
           )
         // En el riel solo si hay racha: un «0» suelto no se entiende.
-        else if (context.select<HistoryModel?, bool>(
-            (m) => m != null && ListeningStats.streak(m.entries, DateTime.now()).current > 0))
-          const Padding(padding: EdgeInsets.fromLTRB(8, 8, 8, 16), child: StreakPill(compact: true)),
+        else
+          StreakBuilder(
+            now: now,
+            builder: (_, days) => days == 0
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 16), child: StreakPill(compact: true, now: now)),
+          ),
       ],
     );
     if (isGlass(context)) {

@@ -234,7 +234,7 @@ const List<TourStop> kFeatureTour = [
     web: false,
     body: 'Baja la velocidad sin cambiar el tono, une las canciones con un fundido suave y ajusta el sonido a tu gusto.',
     steps: [
-      'En el reproductor toca ⋮ › «Velocidad» para ir de 0.5× a 2×; ahí mismo puedes subir o bajar el tono.',
+      'En el reproductor toca ⋮ › «Velocidad» para ir de 0,5× a 2×; ahí mismo puedes subir o bajar el tono.',
       'En ⋮ › «Repetir tramo A–B» marcas el pasaje que quieres repetir.',
       'En ⋮ › «Ecualizador» actívalo y elige Plano, Voces, Graves, Agudos o Coro.',
       'En la pestaña General: Ajustes › Reproducción › «Fundido entre canciones».',

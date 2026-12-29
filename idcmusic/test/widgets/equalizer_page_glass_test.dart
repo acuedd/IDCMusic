@@ -128,6 +128,17 @@ void main() {
     expect(find.byType(BackdropFilter), findsNothing, reason: 'nada se mueve detrás de los paneles');
   });
 
+  testWidgets('las ganancias con decimales llevan coma, también para el lector de pantalla', (tester) async {
+    final model = await show(tester);
+    await model.setBandGain(0, 2.5);
+    await model.setBandGain(1, -3.5);
+    await tester.pump();
+    expect(find.text('+2,5'), findsOneWidget);
+    expect(find.text('−3,5'), findsOneWidget);
+    expect(tester.widget<Slider>(find.byType(Slider).first).semanticFormatterCallback!(2.5), '60 Hz: +2,5 dB');
+    expect(model.gains.take(2), [2.5, -3.5], reason: 'el valor no cambia');
+  });
+
   testWidgets('sin reproductor activo pide poner una canción', (tester) async {
     await show(tester, ready: false);
     expect(find.byType(Slider), findsNothing);
