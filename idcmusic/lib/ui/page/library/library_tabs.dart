@@ -8,13 +8,17 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/album_page.dart';
 import 'package:church_of_christ/ui/page/artist_detail_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/empty_state.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/play_shuffle_row.dart';
+import 'package:church_of_christ/ui/widgets/result_section.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/ui/widgets/tab_switcher.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
-import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -23,39 +27,55 @@ export 'package:church_of_christ/ui/page/library/local_tab.dart';
 part 'downloads_tab.dart';
 
 Widget _chips<T>(List<(T, String)> options, T value, ValueChanged<T> onChanged) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Wrap(spacing: 8, children: [
-        for (final o in options)
-          ChoiceChip(label: Text(o.$2), selected: o.$1 == value, onSelected: (_) => onChanged(o.$1)),
-      ]),
-    );
-
-Widget _search(String hint, ValueChanged<String> onChanged) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: TextField(
-        onChanged: onChanged,
-        // Al tocar fuera el campo suelta el foco: si lo retuviera, cualquier
-        // diálogo que se cierre después se lo devolvería y reabriría el teclado.
-        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-        decoration: InputDecoration(
-          hintText: hint,
-          prefixIcon: const Icon(Icons.search),
-          isDense: true,
-          filled: true,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: GlassSurface(
+          blur: false,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Wrap(spacing: 8, children: [
+            for (final o in options)
+              ChoiceChip(label: Text(o.$2), selected: o.$1 == value, onSelected: (_) => onChanged(o.$1)),
+          ]),
         ),
       ),
     );
 
-Widget _header(BuildContext context, String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Row(children: [
-        Text(text.toUpperCase(),
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppPalette.mutedOf(context))),
-        const SizedBox(width: 12),
-        const Expanded(child: Divider(height: 1)),
-      ]),
+Widget _search(String hint, ValueChanged<String> onChanged) => Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: GlassSurface(
+        layer: GlassLayer.raised,
+        blur: false,
+        borderRadius: BorderRadius.circular(24),
+        child: TextField(
+          onChanged: onChanged,
+          // Al tocar fuera el campo suelta el foco: si lo retuviera, cualquier
+          // diálogo que se cierre después se lo devolvería y reabriría el teclado.
+          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: const Icon(Icons.search),
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+          ),
+        ),
+      ),
+    );
+
+/// Encabezado de un grupo. [color] es el del texto cuando va directamente
+/// sobre el fondo y no en un panel.
+Widget _header(BuildContext context, String text, {Color? color}) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      child: Text(
+        text.toUpperCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+            fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: color ?? AppPalette.mutedOf(context)),
+      ),
     );
 
 String _plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
@@ -117,7 +137,8 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
     Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumsPage(c)));
   }
 
-  Widget _card(BuildContext context, Collection c, double w, {bool empty = false}) {
+  /// [muted]: el texto secundario va directamente sobre el fondo.
+  Widget _card(BuildContext context, Collection c, double w, Color muted, {bool empty = false}) {
     final cat = widget.catalog;
     final songs = cat.songsOfCollection(c);
     final dur = Catalog.durationOf(songs);
@@ -125,7 +146,7 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
       _plural(songs.length, 'canción', 'canciones'),
       if (dur != null) Catalog.formatDuration(dur),
     ].join(' · ');
-    final muted = AppPalette.mutedOf(context);
+    final secondary = GetTextStyle.S(context).copyWith(color: muted);
     final accent = AppPalette.accentOnOf(context);
     // Por id: al refrescar el catálogo los álbumes son objetos nuevos.
     final selected = widget.selected != null && widget.selected!.id == c.id;
@@ -160,10 +181,11 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
           ]),
           const SizedBox(height: 6),
           Text(c.name_collection ?? '',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.M(context).copyWith(color: selected ? accent : (empty ? muted : null))),
-          Text(c.fullname ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.S(context)),
-          Text(empty ? 'SIN CANCIONES' : info,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.S(context)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GetTextStyle.M(context).copyWith(color: selected ? accent : (empty ? muted : null))),
+          Text(c.fullname ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: secondary),
+          Text(empty ? 'SIN CANCIONES' : info, maxLines: 1, overflow: TextOverflow.ellipsis, style: secondary),
         ]),
       ),
     );
@@ -174,6 +196,7 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
   Widget build(BuildContext context) {
     super.build(context);
     final cat = widget.catalog;
+    final muted = mutedOnAmbient(context);
     final sorted = cat.collectionsSorted(_sort);
     final full = sorted.where((c) => cat.songsOfCollection(c).isNotEmpty).toList();
     final empty = sorted.where((c) => cat.songsOfCollection(c).isEmpty).toList();
@@ -218,7 +241,7 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
           ),
         ),
         for (final s in sections) ...[
-          if (s.$1 != null) SliverToBoxAdapter(child: _header(context, s.$1!)),
+          if (s.$1 != null) SliverToBoxAdapter(child: _header(context, s.$1!, color: muted)),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: pad, vertical: 4),
             sliver: SliverGrid(
@@ -231,13 +254,13 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
                 childAspectRatio: w / (h + 4).ceilToDouble(),
               ),
               delegate: SliverChildBuilderDelegate(
-                (context, i) => _card(context, s.$2[i], w, empty: cat.songsOfCollection(s.$2[i]).isEmpty),
+                (context, i) => _card(context, s.$2[i], w, muted, empty: cat.songsOfCollection(s.$2[i]).isEmpty),
                 childCount: s.$2.length,
               ),
             ),
           ),
         ],
-        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        SliverToBoxAdapter(child: SizedBox(height: AmbientPage.bottomPadding(context))),
       ]);
     });
   }
@@ -289,13 +312,15 @@ class _ArtistsTabState extends State<ArtistsTab> with AutomaticKeepAliveClientMi
       _chips<ArtistSort>(const [(ArtistSort.alpha, 'A–Z'), (ArtistSort.mostSongs, 'Más canciones')], _sort,
           (v) => setState(() => _sort = v)),
       Expanded(
-        child: ListView.builder(
-          padding: const EdgeInsets.only(bottom: 24),
-          itemCount: rows.length,
-          itemBuilder: (context, i) => switch (rows[i]) {
-            _Header(:final text) => _header(context, text),
-            _Item(:final value) => _artistTile(context, value),
-          },
+        child: ListPanel(
+          child: ListView.builder(
+            padding: EdgeInsets.only(bottom: AmbientPage.bottomPadding(context)),
+            itemCount: rows.length,
+            itemBuilder: (context, i) => switch (rows[i]) {
+              _Header(:final text) => _header(context, text),
+              _Item(:final value) => _artistTile(context, value),
+            },
+          ),
         ),
       ),
     ]);
@@ -344,33 +369,20 @@ class _SongsTabState extends State<SongsTab> with AutomaticKeepAliveClientMixin 
     return Column(children: [
       _search('Buscar canciones', (v) => setState(() => _query = v)),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(children: [
-          Expanded(
-            child: LabeledActionButton(
-              onPressed: songs.isEmpty ? null : () => SongListPage.play(context, songs),
-              icon: Icons.play_arrow,
-              label: 'Reproducir',
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: LabeledActionButton(
-              onPressed: songs.isEmpty ? null : () => SongListPage.play(context, songs, shuffle: true),
-              icon: Icons.shuffle,
-              label: 'Aleatorio',
-            ),
-          ),
-          if (kDownloadsEnabled) ...[
-            const SizedBox(width: 12),
-            DownloadAllButton(songs: () async => songs, outlined: true),
-          ],
-        ]),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: PlayShuffleRow(
+          onPlay: songs.isEmpty ? null : () => SongListPage.play(context, songs),
+          onShuffle: songs.length > 1 ? () => SongListPage.play(context, songs, shuffle: true) : null,
+          icons: [if (kDownloadsEnabled) DownloadAllButton(songs: () async => songs)],
+        ),
       ),
       Expanded(
-        child: ListView.builder(
-          itemCount: songs.length,
-          itemBuilder: (context, i) => SongItem(song: songs[i], songs: songs, index: i),
+        child: ListPanel(
+          child: ListView.builder(
+            padding: EdgeInsets.only(bottom: AmbientPage.bottomPadding(context)),
+            itemCount: songs.length,
+            itemBuilder: (context, i) => SongItem(song: songs[i], songs: songs, index: i),
+          ),
         ),
       ),
     ]);

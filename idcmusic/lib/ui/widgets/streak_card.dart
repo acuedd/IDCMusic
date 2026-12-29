@@ -21,8 +21,7 @@ class StreakCard extends StatefulWidget {
 }
 
 /// La pantalla puede seguir abierta de un día para otro: el aviso de hoy se
-/// recalcula a
-/// medianoche y al volver a la app.
+/// recalcula a medianoche y al volver a la app.
 class _StreakCardState extends State<StreakCard> with WidgetsBindingObserver {
   Timer? _midnight;
 
