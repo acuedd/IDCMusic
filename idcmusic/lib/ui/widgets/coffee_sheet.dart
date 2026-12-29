@@ -1,6 +1,7 @@
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/service/coffee_store.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -12,12 +13,8 @@ class CoffeeSheet extends StatefulWidget {
   static Future<void> show(BuildContext context) {
     final support = context.read<SupportModel>();
     if (support.status == SupportStatus.unavailable) support.load();
-    return showModalBottomSheet<void>(
-      context: context,
-      // Ya dibuja su propio tirador.
-      showDragHandle: false,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    return showGlassSheet<void>(
+      context,
       builder: (_) => ChangeNotifierProvider.value(value: support, child: const CoffeeSheet()),
     );
   }
@@ -70,14 +67,11 @@ class _CoffeeSheetState extends State<CoffeeSheet> {
     final onAccent = isDark ? AppPalette.bg : Colors.white;
     final items = support.items;
     final chosen = support.byId(_selected) ?? (items.isEmpty ? null : items[items.length ~/ 2]);
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
 
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 10, 20, 12 + bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: AppPalette.faint, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(height: 18),
           Container(
             width: 72,
             height: 72,

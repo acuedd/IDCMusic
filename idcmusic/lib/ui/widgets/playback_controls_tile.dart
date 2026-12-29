@@ -1,4 +1,5 @@
 import 'package:church_of_christ/service/playback_controls_service.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -89,10 +90,8 @@ class PlaybackControlsHelpSheet extends StatelessWidget {
   const PlaybackControlsHelpSheet({super.key, required this.service, required this.status});
 
   static Future<void> show(BuildContext context, PlaybackControlsService service, PlaybackControlsStatus status) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
+    return showGlassSheet<void>(
+      context,
       builder: (_) => PlaybackControlsHelpSheet(service: service, status: status),
     );
   }
@@ -132,8 +131,8 @@ class PlaybackControlsHelpSheet extends StatelessWidget {
     ];
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Controles de reproducción', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 6),

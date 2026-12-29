@@ -2,6 +2,7 @@ import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/base_repository.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -15,11 +16,8 @@ class SongPickerSheet extends StatefulWidget {
 
   static Future<void> show(BuildContext context, Playlist playlist) {
     final model = context.read<PlaylistsModel>();
-    return showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useSafeArea: true,
+    return showGlassSheet<void>(
+      context,
       builder: (_) => ChangeNotifierProvider<PlaylistsModel>.value(
         value: model,
         child: SongPickerSheet(playlist: playlist),
@@ -92,7 +90,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
         return Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
               child: Row(
                 children: [
                   Expanded(
