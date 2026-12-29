@@ -2,7 +2,8 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
-import 'package:church_of_christ/ui/widgets/marquee_widget.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -53,6 +54,7 @@ class PlayerWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glass = isGlass(context);
     return ListenableBuilder(
       listenable: _songData,
       builder: (context, _) {
@@ -60,17 +62,14 @@ class PlayerWidget extends StatelessWidget {
         if (song == null) return const SizedBox.shrink();
         final accent = AppPalette.accentOnOf(context);
         final muted = AppPalette.mutedOf(context);
-        final disabled = AppPalette.isDark(context)
-            ? AppPalette.faint
-            : Colors.grey.shade400;
         final failed = _songData.currentFailed;
 
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           onVerticalDragEnd: (d) => _onVerticalEnd(context, d),
           onHorizontalDragEnd: _onHorizontalEnd,
-          child: SizedBox(
-            height: 66,
+          child: _surface(
+            glass: glass,
             child: Column(
               children: [
                 // Progreso sin controlador: sigue los snapshots del motor.
@@ -136,17 +135,16 @@ class PlayerWidget extends StatelessWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        MarqueeWidget(
-                                          direction: Axis.horizontal,
-                                          child: Text(
-                                            song.title ?? '',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w700,
-                                              color: failed
-                                                  ? Colors.redAccent
-                                                  : null,
-                                            ),
+                                        Text(
+                                          song.title ?? '',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: failed
+                                                ? Colors.redAccent
+                                                : null,
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -168,49 +166,12 @@ class PlayerWidget extends StatelessWidget {
                           ),
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Anterior',
-                        onPressed:
-                            _songData.canGoPrevious ? _songData.previous : null,
-                        icon: Icon(Icons.skip_previous,
-                            size: 26,
-                            color: _songData.canGoPrevious ? accent : disabled),
-                      ),
-                      SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: _songData.isBuffering && !failed
-                            ? Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2.5, color: accent),
-                              )
-                            : IconButton(
-                                tooltip: failed
-                                    ? 'Reintentar'
-                                    : (_songData.isPlaying
-                                        ? 'Pausa'
-                                        : 'Reproducir'),
-                                onPressed: _songData.playOrPause,
-                                icon: Icon(
-                                  failed
-                                      ? Icons.refresh
-                                      : _songData.isPlaying
-                                          ? Icons.pause
-                                          : Icons.play_arrow,
-                                  size: 30,
-                                  color: accent,
-                                ),
-                              ),
-                      ),
-                      IconButton(
-                        tooltip: 'Siguiente',
-                        onPressed: _songData.canGoNext ? _songData.next : null,
-                        icon: Icon(Icons.skip_next,
-                            size: 26,
-                            color: _songData.canGoNext ? accent : disabled),
-                      ),
-                      const SizedBox(width: 2),
+                      _skip(context, 'Anterior', Icons.skip_previous,
+                          _songData.canGoPrevious ? _songData.previous : null),
+                      _play(context, glass: glass, failed: failed),
+                      _skip(context, 'Siguiente', Icons.skip_next,
+                          _songData.canGoNext ? _songData.next : null),
+                      SizedBox(width: glass ? 8 : 2),
                     ],
                   ),
                 ),
@@ -219,6 +180,61 @@ class PlayerWidget extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  /// Con Vidrio flota con margen; con Clásico va a sangre, opaco.
+  Widget _surface({required bool glass, required Widget child}) => Padding(
+        padding: glass ? const EdgeInsets.fromLTRB(16, 4, 16, 8) : EdgeInsets.zero,
+        child: GlassSurface(
+          layer: GlassLayer.floating,
+          borderRadius: glass ? BorderRadius.circular(26) : BorderRadius.zero,
+          child: SizedBox(height: 66, child: child),
+        ),
+      );
+
+  Widget _skip(BuildContext context, String label, IconData icon, VoidCallback? onPressed) {
+    final disabled = AppPalette.isDark(context) ? AppPalette.faint : Colors.grey.shade400;
+    return SizedBox.square(
+      dimension: 44,
+      child: IconButton(
+        tooltip: label,
+        padding: EdgeInsets.zero,
+        onPressed: onPressed,
+        icon: Icon(icon, size: 26, color: onPressed != null ? AppPalette.accentOnOf(context) : disabled),
+      ),
+    );
+  }
+
+  /// Reproducir / pausar; con Vidrio, sobre un círculo que contrasta.
+  Widget _play(BuildContext context, {required bool glass, required bool failed}) {
+    final accent = AppPalette.accentOnOf(context);
+    final scheme = Theme.of(context).colorScheme;
+    final loading = _songData.isBuffering && !failed;
+    final button = loading
+        ? Padding(
+            padding: const EdgeInsets.all(12),
+            child: CircularProgressIndicator(strokeWidth: 2.5, color: accent),
+          )
+        : IconButton(
+            tooltip: failed ? 'Reintentar' : (_songData.isPlaying ? 'Pausar' : 'Reproducir'),
+            padding: EdgeInsets.zero,
+            onPressed: _songData.playOrPause,
+            icon: Icon(
+              failed
+                  ? Icons.refresh
+                  : _songData.isPlaying
+                      ? Icons.pause
+                      : Icons.play_arrow,
+              size: glass ? 26 : 30,
+              color: glass ? scheme.surface : accent,
+            ),
+          );
+    return SizedBox.square(
+      dimension: 44,
+      child: glass && !loading
+          ? Material(color: scheme.onSurface, shape: const CircleBorder(), clipBehavior: Clip.antiAlias, child: button)
+          : button,
     );
   }
 }
