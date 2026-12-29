@@ -87,6 +87,10 @@ class _QueueListState extends State<QueueList> {
     final shuffled = songModel.isShuffle;
     final muted = AppPalette.mutedOf(context);
     final accent = AppPalette.accentOnOf(context);
+    // El relleno sin desenfoque de la capa flotante, casi opaco.
+    final draggedFill = isGlass(context)
+        ? GlassTokens.of(GlassLayer.floating, dark: AppPalette.isDark(context), quality: GlassQuality.flat).fill
+        : Colors.transparent;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
@@ -119,11 +123,13 @@ class _QueueListState extends State<QueueList> {
                       Haptics.select();
                       songModel.moveInQueue(from, to);
                     },
-                    // Flotante: pasa por encima de las otras filas.
+                    // Flotante: pasa por encima de las otras filas. La hoja ya
+                    // desenfoca; aquí las tapa un relleno más opaco.
                     proxyDecorator: (child, _, __) => GlassSurface(
                       layer: GlassLayer.floating,
+                      blur: false,
                       borderRadius: BorderRadius.circular(18),
-                      child: child,
+                      child: ColoredBox(color: draggedFill, child: child),
                     ),
                     itemBuilder: (context, position) {
                       // `position` es el lugar en el orden de reproducción;
