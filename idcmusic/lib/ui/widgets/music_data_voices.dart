@@ -1,8 +1,10 @@
 import 'package:church_of_christ/model/song_music_data.dart';
 import 'package:church_of_christ/player/tone/tone_player.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:church_of_christ/utils/music_theory.dart';
 import 'package:church_of_christ/utils/palette.dart';
+import 'package:church_of_christ/utils/text_scale.dart';
 import 'package:flutter/material.dart';
 
 /// Un dato musical con su valor original debajo cuando está transpuesto.
@@ -51,8 +53,17 @@ class MusicDataVoices extends StatelessWidget {
   final SongMusicData data;
   final int semitones;
   final ValueChanged<int> onListen;
+
+  /// «Verificar mi afinación» de una voz, con su nota ya transpuesta. Donde no
+  /// hay monitor vocal el botón no aparece.
+  final void Function(String voice, int note) onVerify;
   const MusicDataVoices(
-      {super.key, required this.voices, required this.data, this.semitones = 0, required this.onListen});
+      {super.key,
+      required this.voices,
+      required this.data,
+      this.semitones = 0,
+      required this.onListen,
+      required this.onVerify});
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +81,7 @@ class MusicDataVoices extends StatelessWidget {
             original: semitones == 0 ? null : data.voiceNotes[voice],
             originalKey: data.key,
             onListen: onListen,
+            onVerify: (note) => onVerify(voice, note),
           ),
       ]),
     );
@@ -83,6 +95,7 @@ class MusicDataVoiceRow extends StatelessWidget {
   final int? original;
   final MusicalKey? originalKey;
   final ValueChanged<int> onListen;
+  final ValueChanged<int> onVerify;
   const MusicDataVoiceRow(
       {super.key,
       required this.voice,
@@ -90,17 +103,22 @@ class MusicDataVoiceRow extends StatelessWidget {
       this.noteKey,
       this.original,
       this.originalKey,
-      required this.onListen});
+      required this.onListen,
+      required this.onVerify});
 
   @override
   Widget build(BuildContext context) {
     final note = this.note, original = this.original;
+    // Con dos botones y la letra agrandada, «Contralto» no cabe en media fila;
+    // la nota sí se puede partir, por la octava.
+    final large = isLargeText(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 52),
       child: Row(children: [
-        Expanded(child: Text(voice, style: const TextStyle(fontWeight: FontWeight.w600))),
+        Expanded(flex: large ? 3 : 1, child: Text(voice, style: const TextStyle(fontWeight: FontWeight.w600))),
         const SizedBox(width: 8),
         Flexible(
+          flex: large ? 2 : 1,
           child: MusicDataValue(
             value: note == null ? null : noteName(note, key: noteKey),
             original: original == null ? null : noteName(original, key: originalKey),
@@ -108,6 +126,15 @@ class MusicDataVoiceRow extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         ListenNoteButton(label: voice, note: note, onListen: onListen),
+        if (AppFeatures.pitchMonitor)
+          note == null
+              // El hueco mantiene en columna los botones de escuchar.
+              ? const SizedBox(width: 48)
+              : IconButton(
+                  tooltip: 'Verificar mi afinación',
+                  icon: const Icon(Icons.mic_none_rounded),
+                  onPressed: () => onVerify(note),
+                ),
       ]),
     );
   }
