@@ -20,9 +20,36 @@ class SettingsGroup extends StatelessWidget {
         SettingsGroupTitle(title),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: GlassSurface(child: Column(children: children)),
+        child: GlassSurface(
+          borderRadius: BorderRadius.circular(26),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: _RowTheme(child: Column(children: children)),
+        ),
       ),
     ]);
+  }
+}
+
+/// Filas densas: 52 de alto mínimo, y más si el texto lo pide.
+class _RowTheme extends StatelessWidget {
+  final Widget child;
+  const _RowTheme({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    // Sin `dense`: fija el título en 13, por debajo del lienzo.
+    return ListTileTheme.merge(
+      minTileHeight: 52,
+      // Con subtítulo el alto sale del texto más este margen, no del mínimo.
+      minVerticalPadding: 10,
+      minLeadingWidth: 34,
+      horizontalTitleGap: 12,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+      titleTextStyle: text.titleMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+      subtitleTextStyle: text.bodyMedium?.copyWith(fontSize: 12.5, color: AppPalette.mutedOf(context)),
+      child: child,
+    );
   }
 }
 
@@ -40,7 +67,7 @@ class SettingsGroupTitle extends StatelessWidget {
       );
 }
 
-/// Icono de fila con su propio color sobre un círculo tenue del mismo tono.
+/// Icono de fila: oscuro, sobre un cuadro redondeado del color de la fila.
 class LeadIcon extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -48,11 +75,15 @@ class LeadIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(color: color.withAlpha(AppPalette.isDark(context) ? 46 : 32), shape: BoxShape.circle),
-      child: Icon(icon, size: 20, color: color),
+    // Aclarado para que el icono oscuro se distinga; más en tema oscuro, donde
+    // los tonos pastel resaltan sobre el panel.
+    final fill = Color.lerp(color.withAlpha(255), Colors.white, AppPalette.isDark(context) ? 0.35 : 0.15);
+    return SizedBox.square(
+      dimension: 34,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(11)),
+        child: Icon(icon, size: 20, color: AppPalette.bg),
+      ),
     );
   }
 }

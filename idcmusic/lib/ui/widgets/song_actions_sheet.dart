@@ -38,6 +38,8 @@ class SongActionsSheet extends StatelessWidget {
     Haptics.select();
     return showModalBottomSheet<void>(
       context: context,
+      // Ya dibuja su propio tirador.
+      showDragHandle: false,
       backgroundColor: AppPalette.isDark(context) ? AppPalette.surface : AppPalette.surfaceLight,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => SongActionsSheet(song: song, songs: songs ?? [song], index: index),

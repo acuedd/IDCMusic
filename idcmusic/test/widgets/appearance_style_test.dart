@@ -25,7 +25,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     StorageManager.sharedPreferences = await SharedPreferences.getInstance();
-    theme = ThemeModel();
+    theme = ThemeModel()..setVisualStyle(VisualStyle.classic);
     performance = PerformanceModel()..setMode(PerformanceMode.full);
   });
 
@@ -109,7 +109,7 @@ void main() {
     expect(find.byType(AmbientBackground), findsOneWidget);
     expect(find.byType(BackdropFilter), findsNothing);
     final classic = tester.widget<Material>(find.descendant(of: group.first, matching: find.byType(Material)).first);
-    expect((classic.color, classic.borderRadius), (AppPalette.surface2, BorderRadius.circular(16)));
+    expect((classic.color, classic.borderRadius), (AppPalette.surface2, BorderRadius.circular(26)));
 
     theme.setVisualStyle(VisualStyle.glass);
     await tester.pumpAndSettle();

@@ -10,6 +10,7 @@ import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/devotional_day_strip.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:church_of_christ/utils/daily_messages.dart';
@@ -20,7 +21,6 @@ import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/app_features.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 const _months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
@@ -28,6 +28,14 @@ const _months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 
 /// Texto sobre el degradado de Clásico, igual en tema claro y oscuro (el fondo
 /// ahí siempre es oscuro). En Vidrio no hay degradado: se usa el del tema.
 const _onHero = Color(0xFFFFF8F0);
+
+/// Tema de lo que va sobre ese degradado: oscuro, con [_onHero] como texto.
+ThemeData _heroTheme(BuildContext context) {
+  final theme = Theme.of(context);
+  return theme.copyWith(
+      brightness: Brightness.dark,
+      colorScheme: theme.colorScheme.copyWith(brightness: Brightness.dark, onSurface: _onHero));
+}
 
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -144,13 +152,16 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
     final ready = model != null && model.isLoaded;
     final dark = AppPalette.isDark(context);
     final glass = isGlass(context);
-    final onHero = glass ? Theme.of(context).colorScheme.onSurface : _onHero;
     final background = dark ? AppPalette.bg : AppPalette.bgLight;
     if (!ready) {
       return Scaffold(
         backgroundColor: background,
-        appBar: AppBar(title: const Text('Devocional')),
-        body: const AmbientBackground(child: Center(child: CircularProgressIndicator())),
+        body: const AmbientBackground(
+          child: Column(children: [
+            GlassTitleBar(title: 'Devocional'),
+            Expanded(child: Center(child: CircularProgressIndicator())),
+          ]),
+        ),
       );
     }
 
@@ -164,31 +175,22 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
     final bottom = Color.lerp(colors.last, Colors.black, 0.15)!;
     final devotional = message.devotional;
 
+    final bar = GlassTitleBar(title: 'Devocional', actions: [
+      IconButton(
+        tooltip: 'Mis devocionales',
+        icon: const Icon(Icons.bookmarks_outlined),
+        onPressed: () => SavedMessagesPage.open(context),
+      ),
+    ]);
+
     return Scaffold(
       backgroundColor: background,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        systemOverlayStyle: glass && !dark ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
-        iconTheme: IconThemeData(color: onHero),
-        actionsIconTheme: IconThemeData(color: onHero),
-        title: Text('Devocional', style: TextStyle(color: onHero)),
-        actions: [
-          IconButton(
-            tooltip: 'Mis devocionales',
-            icon: const Icon(Icons.bookmarks_outlined),
-            onPressed: () => SavedMessagesPage.open(context),
-          ),
-        ],
-      ),
       body: AmbientBackground(child: Builder(
         builder: (context) => Column(
           children: [
-            // Fondo de la barra: el texto que se desliza no pasa por debajo.
-            Container(height: MediaQuery.paddingOf(context).top, color: glass ? null : top),
+            // El texto que se desliza no pasa por debajo de la barra. En
+            // Clásico va sobre el degradado, oscuro también en tema claro.
+            if (glass) bar else ColoredBox(color: top, child: Theme(data: _heroTheme(context), child: bar)),
             Expanded(
               child: SingleChildScrollView(
                 padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24),

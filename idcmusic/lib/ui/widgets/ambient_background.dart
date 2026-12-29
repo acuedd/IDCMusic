@@ -94,12 +94,26 @@ class _Lights extends StatelessWidget {
     return ColoredBox(
       color: dark ? glassBgDark : glassBgLight,
       child: Stack(fit: StackFit.expand, children: [
-        // Tenues y desde los bordes: el texto va encima.
-        _light(main, dark ? 0.22 : 0.18, const Alignment(-1, -1), 1.1),
-        _light(second, dark ? 0.16 : 0.12, const Alignment(1.2, -0.1), 0.9),
-        _light(AppPalette.accentOn, dark ? 0.10 : 0.16, const Alignment(-0.6, 1.2), 1),
+        // El centro queda fuera de la pantalla: el texto va sobre la caída.
+        _light(main, _readable(main, dark ? 0.45 : 0.32, dark), const Alignment(0.3, -1.25), 1.2),
+        _light(second, _readable(second, dark ? 0.32 : 0.22, dark), const Alignment(-1.4, 0.1), 1),
+        _light(AppPalette.accentOn, dark ? 0.22 : 0.24, const Alignment(0.8, 1.3), 1),
       ]),
     );
+  }
+
+  /// Luminancia máxima de una luz sobre el fondo oscuro: la del naranja de marca.
+  static const _maxLuminance = 0.066;
+
+  /// [alpha], rebajado si [color] es tan claro (amarillo, lima, una portada
+  /// blanca) que el texto secundario no se leería encima.
+  static double _readable(Color color, double alpha, bool dark) {
+    if (!dark) return alpha;
+    while (alpha > 0.02 &&
+        Color.alphaBlend(color.withValues(alpha: alpha), glassBgDark).computeLuminance() > _maxLuminance) {
+      alpha -= 0.02;
+    }
+    return alpha;
   }
 
   static Widget _light(Color color, double alpha, Alignment center, double radius) => DecoratedBox(

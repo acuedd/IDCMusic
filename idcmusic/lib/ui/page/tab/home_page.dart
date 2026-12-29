@@ -177,6 +177,8 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
     final muted = mutedOnAmbientOf(context);
     // La barra lateral ya muestra el nombre de la app, «Buscar» y la racha.
     final besideSidebar = windowClassFor(context) == WindowClass.expanded;
+    // En el riel la racha también va al pie.
+    final besideNav = windowClassFor(context) != WindowClass.compact;
     const titleStyle = TextStyle(fontSize: 24, fontWeight: FontWeight.w900);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 6, 10, 4),
@@ -195,7 +197,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
                         ],
                       ),
               ),
-              if (!besideSidebar) const StreakPill(compact: true),
+              if (!besideNav) const StreakPill(compact: true),
               IconButton(
                 tooltip: 'Acerca de la app',
                 icon: const Icon(Icons.help_outline),

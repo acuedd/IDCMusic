@@ -100,6 +100,8 @@ class StoryShareSheet extends StatefulWidget {
     final fraction = math.min(screen * 0.88, 680.0) / screen;
     return showModalBottomSheet<void>(
       context: context,
+      // Ya dibuja su propio tirador.
+      showDragHandle: false,
       isScrollControlled: true,
       backgroundColor: AppPalette.isDark(context) ? AppPalette.surface : AppPalette.surfaceLight,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),

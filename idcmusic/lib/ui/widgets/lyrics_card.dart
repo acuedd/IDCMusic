@@ -259,6 +259,8 @@ class LyricsSheet extends StatelessWidget {
     Haptics.light();
     return showModalBottomSheet<void>(
       context: context,
+      // Ya dibuja su propio tirador.
+      showDragHandle: false,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,

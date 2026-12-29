@@ -13,6 +13,8 @@ class SongListCarousel extends StatelessWidget {
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
       context: context,
+      // Ya dibuja su propio tirador.
+      showDragHandle: false,
       isScrollControlled: true,
       backgroundColor: AppPalette.isDark(context) ? AppPalette.surface : AppPalette.surfaceLight,
       shape: const RoundedRectangleBorder(
