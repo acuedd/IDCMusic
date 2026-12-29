@@ -15,6 +15,8 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../model/song_model_test.dart' show FakeEngine;
+
 class _LoadedHome extends HomeModel {
   _LoadedHome(this.catalog);
   @override
@@ -61,6 +63,7 @@ void main() {
           ChangeNotifierProvider<RepertoiresModel>.value(value: reps),
           ChangeNotifierProvider<HomeModel>(create: (_) => _LoadedHome(catalog)),
           ChangeNotifierProvider<DownloadModel>.value(value: dl),
+          ChangeNotifierProvider<SongModel>(create: (_) => SongModel(engine: FakeEngine())),
         ],
         child: MaterialApp(home: RepertoirePage(repertoireId: r.id, sharer: sharer)),
       );
@@ -70,7 +73,7 @@ void main() {
     await tester.pumpWidget(page(sharer: (p) async => shared.add(p)));
     expect(find.text('Un día iré'), findsOneWidget);
     expect(find.text('Abres caminos'), findsOneWidget);
-    await tester.tap(find.text('Compartir'));
+    await tester.tap(find.byTooltip('Compartir'));
     await tester.pump();
     final link = DeepLinks.repertoireShareUri(reps.byId(r.id)!, reps.byId(r.id)!.songsIn(ChoralSongs.group(catalog.choralSongs)))!;
     expect(shared.single.text, contains(link.toString()));
@@ -82,7 +85,7 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Bajo'));
     await tester.pump();
     expect(reps.byId(r.id)!.voice, 'Bajo');
-    await tester.tap(find.text('Descargar todas las voces'));
+    await tester.tap(find.text('Descargar voces'));
     await tester.pump();
     expect(dl.requested.single, [20, 21, 22, 23, 11, 12, 13]);
   });
