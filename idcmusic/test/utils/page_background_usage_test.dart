@@ -35,7 +35,11 @@ List<String> findUnmigrated(Map<String, String> sources, {Set<String> exceptions
     ];
 
 bool _isUnmigrated(String code) =>
-    (_scaffold.hasMatch(code) && !_background.hasMatch(code)) || _materialBar.hasMatch(code);
+    (_scaffold.hasMatch(code) && !_usesBackground(code)) || _materialBar.hasMatch(code);
+
+/// El constructor de un fondo declarado en el propio archivo no cuenta como uso.
+bool _usesBackground(String code) =>
+    _background.allMatches(code).any((m) => !RegExp('\\bclass ${m[1]}\\b').hasMatch(code));
 
 void main() {
   group('TC-005: findUnmigrated', () {
@@ -54,6 +58,15 @@ void main() {
 
     test('nombrar el fondo en un comentario no basta', () {
       expect(check('// Pendiente: AmbientPage(child: …)\nreturn Scaffold(body: ListView());'), ['nueva_page.dart']);
+    });
+
+    test('declarar un fondo no es usarlo: el marco de Ajustes responde por el suyo', () {
+      const name = 'settings/settings_scaffold.dart';
+      final source = File('$_root$name').readAsStringSync();
+      expect(findUnmigrated({name: source}), isEmpty);
+      final without = source.replaceAll('AmbientBackground(', 'SizedBox(');
+      expect(without, isNot(source));
+      expect(findUnmigrated({name: without}), [name]);
     });
 
     test('la barra de Material es infractora aunque haya fondo', () {
