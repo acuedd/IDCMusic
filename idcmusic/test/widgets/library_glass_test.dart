@@ -155,4 +155,26 @@ void main() {
       await tabs.close(tester);
     });
   }
+
+  testWidgets('el velo de un álbum sin canciones es del color de fondo del estilo', (tester) async {
+    tabs.catalog = Catalog(
+      collections: [Collection(id: 9, name_collection: 'Vacío', fullname: 'Coro', release_date: '2024-01-01')],
+    );
+    Future<Color> veil(VisualStyle style) async {
+      tabs.theme.setVisualStyle(style);
+      await tabs.pump(tester, library);
+      final cover = find.ancestor(of: find.byType(CoverArt), matching: find.byType(Stack)).first;
+      final boxes = tester.widgetList<DecoratedBox>(
+          find.descendant(of: find.descendant(of: cover, matching: find.byType(Positioned)), matching: find.byType(DecoratedBox)));
+      final color = (boxes.first.decoration as BoxDecoration).color!;
+      return color;
+    }
+
+    final glass = await veil(VisualStyle.glass);
+    expect(glass, glassBgDark.withValues(alpha: 0.55));
+    await tabs.close(tester);
+    final classic = await veil(VisualStyle.classic);
+    expect(classic, tabs.theme.themeData().scaffoldBackgroundColor.withValues(alpha: 0.55));
+    await tabs.close(tester);
+  });
 }

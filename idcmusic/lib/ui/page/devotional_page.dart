@@ -150,13 +150,10 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
     context.watch<HomeModel?>();
     final model = context.watch<DailyMessageModel?>();
     final ready = model != null && model.isLoaded;
-    final dark = AppPalette.isDark(context);
     final glass = isGlass(context);
-    final background = dark ? AppPalette.bg : AppPalette.bgLight;
     if (!ready) {
-      return Scaffold(
-        backgroundColor: background,
-        body: const AmbientBackground(
+      return const Scaffold(
+        body: AmbientBackground(
           child: Column(children: [
             GlassTitleBar(title: 'Devocional'),
             Expanded(child: Center(child: CircularProgressIndicator())),
@@ -184,7 +181,6 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
     ]);
 
     return Scaffold(
-      backgroundColor: background,
       body: AmbientBackground(child: Builder(
         builder: (context) => Column(
           children: [
@@ -244,7 +240,9 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
                         height: 48,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                              colors: [bottom, background], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                              colors: [bottom, Theme.of(context).scaffoldBackgroundColor],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter),
                         ),
                       ),
                     ReadableWidth(child: _Reflection(devotional: devotional)),

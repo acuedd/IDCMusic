@@ -137,8 +137,10 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
     Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumsPage(c)));
   }
 
-  /// [muted]: el texto secundario va directamente sobre el fondo.
-  Widget _card(BuildContext context, Collection c, double w, Color muted, {bool empty = false}) {
+  /// [muted]: el texto secundario va directamente sobre el fondo. [background]:
+  /// el color de fondo del estilo, para el velo de los álbumes vacíos.
+  Widget _card(BuildContext context, Collection c, double w,
+      {required Color muted, required Color background, bool empty = false}) {
     final cat = widget.catalog;
     final songs = cat.songsOfCollection(c);
     final dur = Catalog.durationOf(songs);
@@ -164,7 +166,7 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
               Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.55),
+                    color: background.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
@@ -197,6 +199,9 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
     super.build(context);
     final cat = widget.catalog;
     final muted = mutedOnAmbientOf(context);
+    final background = isGlass(context)
+        ? (AppPalette.isDark(context) ? glassBgDark : glassBgLight)
+        : Theme.of(context).scaffoldBackgroundColor;
     final sorted = cat.collectionsSorted(_sort);
     final full = sorted.where((c) => cat.songsOfCollection(c).isNotEmpty).toList();
     final empty = sorted.where((c) => cat.songsOfCollection(c).isEmpty).toList();
@@ -254,7 +259,8 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
                 childAspectRatio: w / (h + 4).ceilToDouble(),
               ),
               delegate: SliverChildBuilderDelegate(
-                (context, i) => _card(context, s.$2[i], w, muted, empty: cat.songsOfCollection(s.$2[i]).isEmpty),
+                (context, i) => _card(context, s.$2[i], w,
+                    muted: muted, background: background, empty: cat.songsOfCollection(s.$2[i]).isEmpty),
                 childCount: s.$2.length,
               ),
             ),

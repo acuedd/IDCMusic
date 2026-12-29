@@ -13,6 +13,7 @@ import 'package:church_of_christ/ui/widgets/play_shuffle_row.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -124,17 +125,7 @@ class _Hero extends StatelessWidget {
       height: 250,
       child: Stack(fit: StackFit.expand, children: [
         _FadedCovers(artist: artist),
-        if (showBack)
-          Positioned(
-            top: MediaQuery.paddingOf(context).top + 4,
-            left: 8,
-            child: IconButton(
-              tooltip: 'Atrás',
-              style: IconButton.styleFrom(backgroundColor: Colors.black38, foregroundColor: Colors.white),
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () => Navigator.pop(context),
-            ),
-          ),
+        if (showBack) const _BackButton(),
         Positioned(
           left: 16,
           right: 16,
@@ -146,6 +137,50 @@ class _Hero extends StatelessWidget {
           ]),
         ),
       ]),
+    );
+  }
+}
+
+/// «Atrás» sobre el mosaico: con Vidrio, a la altura y con el tamaño del de
+/// `GlassTitleBar`.
+class _BackButton extends StatelessWidget {
+  const _BackButton();
+
+  static const double _size = 44;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    if (!isGlass(context)) {
+      return Positioned(
+        top: top + 4,
+        left: 8,
+        child: IconButton(
+          tooltip: 'Atrás',
+          style: IconButton.styleFrom(backgroundColor: Colors.black38, foregroundColor: Colors.white),
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
+      );
+    }
+    return Positioned(
+      top: top + 8,
+      left: 16,
+      // La capa flotante es la única que se lee sobre cualquier portada.
+      child: GlassSurface(
+        layer: GlassLayer.floating,
+        borderRadius: BorderRadius.circular(_size / 2),
+        child: SizedBox.square(
+          dimension: _size,
+          child: IconButton(
+            tooltip: 'Atrás',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: _size, height: _size),
+            icon: Icon(Icons.arrow_back_rounded, size: 22, color: Theme.of(context).colorScheme.onSurface),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -355,6 +390,7 @@ class _SongsSectionState extends State<_SongsSection> {
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: GlassSurface(
+          blur: false,
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(children: [
             for (final s in visible.take(5)) SongItem(song: s, songs: all, index: all.indexOf(s)),
