@@ -1,5 +1,6 @@
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
@@ -25,7 +26,9 @@ import 'package:church_of_christ/ui/page/tab/repertoire_import.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
 import 'package:church_of_christ/ui/widgets/app_bottom_bar.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
-import 'package:church_of_christ/ui/widgets/platforms_notice.dart';
+import 'package:church_of_christ/ui/widgets/app_side_nav.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/ui/widgets/tab_switcher.dart';
 import 'package:church_of_christ/ui/widgets/update_banner.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
@@ -276,6 +279,8 @@ class _TabNavigatorState extends State<Tabnavigator> {
     final destinations = _destinations(mode);
     final wc = windowClassFor(context);
     final compact = wc == WindowClass.compact;
+    final glass = isGlass(context);
+    final theme = Theme.of(context);
     final playerHere = !compact && context.select<SongModel, bool>((m) => m.hasSongs);
 
     // «Atrás» en una pestaña distinta de Inicio vuelve a Inicio; desde
@@ -289,28 +294,47 @@ class _TabNavigatorState extends State<Tabnavigator> {
       child: Scaffold(
         // El PageView ocupa el mismo lugar del árbol en los tres anchos: al
         // girar o entrar en Split View conserva la pestaña y su estado.
-        body: Row(
-          children: [
-            if (!compact) ...[
-              _rail(context, wc, destinations),
-              VerticalDivider(width: 1, thickness: 1, color: _dividerColor(context)),
-            ],
-            Expanded(
-              key: const ValueKey('tabs'),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: ShellScope(
-                      hostsMiniPlayer: !compact,
-                      child: _tabs(pages, besideRail: !compact, abovePlayer: playerHere),
-                    ),
+        // El contenido pasa por detrás de la barra flotante. En la web no: el
+        // aviso de versión nueva va justo encima de ella.
+        extendBody: glass && !AppPlatform.isWeb,
+        backgroundColor: glass ? (AppPalette.isDark(context) ? glassBgDark : glassBgLight) : null,
+        body: Theme(
+          // El mini reproductor pone su propio vidrio: sin otra barra detrás.
+          data: glass
+              ? theme.copyWith(
+                  bottomAppBarTheme: theme.bottomAppBarTheme.copyWith(color: Colors.transparent, elevation: 0))
+              : theme,
+          child: _BarInset(
+            child: Row(
+              children: [
+                if (!compact) ...[
+                  AppSideNav(
+                    destinations: destinations,
+                    selectedIndex: _selectedIndex,
+                    onSelected: _pageController.jumpToPage,
+                    extended: wc == WindowClass.expanded,
+                    onSearch: _openSearch,
                   ),
-                  if (AppPlatform.isWeb) const UpdateBanner(),
-                  if (playerHere) BottomAppBar(child: PlayerWidget(context.read<SongModel>())),
+                  if (!glass) VerticalDivider(width: 1, thickness: 1, color: theme.dividerColor),
                 ],
-              ),
+                Expanded(
+                  key: const ValueKey('tabs'),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: ShellScope(
+                          hostsMiniPlayer: !compact,
+                          child: _tabs(pages, besideRail: !compact, abovePlayer: playerHere),
+                        ),
+                      ),
+                      if (AppPlatform.isWeb) const UpdateBanner(),
+                      if (playerHere) BottomAppBar(child: PlayerWidget(context.read<SongModel>())),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         bottomNavigationBar: compact
             ? AppBottomBar(
@@ -354,92 +378,20 @@ class _TabNavigatorState extends State<Tabnavigator> {
             );
           });
 
-  static Color _dividerColor(BuildContext context) =>
-      AppPalette.isDark(context) ? AppPalette.divider : AppPalette.dividerLight;
-
-  static Color _selectedColor(BuildContext context) =>
-      AppPalette.isDark(context) ? AppPalette.text : Theme.of(context).colorScheme.secondary;
-
-  /// Tableta: riel de iconos ([WindowClass.medium]) o barra lateral con
-  /// textos ([WindowClass.expanded]).
-  Widget _rail(BuildContext context, WindowClass wc, List<NavDestination> destinations) {
-    final extended = wc == WindowClass.expanded;
-    final muted = AppPalette.mutedOf(context);
-    // Parte del tema: el riel no hereda la fuente de la app por sí solo.
-    final label = Theme.of(context)
-        .textTheme
-        .bodyMedium!
-        .copyWith(fontSize: extended ? 15 : 12, fontWeight: FontWeight.w600);
-    return NavigationRail(
-      selectedIndex: _selectedIndex,
-      onDestinationSelected: _pageController.jumpToPage,
-      extended: extended,
-      minWidth: extended ? 72 : 88,
-      minExtendedWidth: _sidebarWidth,
-      labelType: extended ? NavigationRailLabelType.none : NavigationRailLabelType.all,
-      // En ventanas bajas o con letra grande, los destinos se desplazan.
-      scrollable: true,
-      backgroundColor: navColorOf(context),
-      // El destino activo lleva la misma píldora que la barra inferior.
-      useIndicator: false,
-      unselectedIconTheme: IconThemeData(color: muted, opacity: 1, size: 25),
-      selectedLabelTextStyle: label.copyWith(color: _selectedColor(context)),
-      unselectedLabelTextStyle: label.copyWith(color: muted),
-      leading: extended ? _sidebarHeader(context) : _railSearch(context),
-      // Solo pinta algo en la web: en qué plataformas hay app.
-      trailing: PlatformsNotice(
-        style: extended ? PlatformsNoticeStyle.sidebar : PlatformsNoticeStyle.rail,
-        width: _sidebarWidth,
-      ),
-      destinations: [
-        for (final d in destinations)
-          NavigationRailDestination(icon: Icon(d.icon), selectedIcon: NavCapsule(icon: d.selectedIcon ?? d.icon, active: true), label: Text(d.label)),
-      ],
-    );
-  }
-
-  static const double _sidebarWidth = 240;
-
   void _openSearch() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage()));
+}
 
-  Widget _railSearch(BuildContext context) => IconButton(
-        tooltip: 'Buscar',
-        icon: const Icon(Icons.search),
-        iconSize: 26,
-        color: AppPalette.mutedOf(context),
-        onPressed: _openSearch,
-      );
+/// Con la barra flotante, `Scaffold` da su alto a las páginas solo en `padding`;
+/// los botones flotantes se colocan según `viewPadding`.
+class _BarInset extends StatelessWidget {
+  final Widget child;
+  const _BarInset({required this.child});
 
-  Widget _sidebarHeader(BuildContext context) => SizedBox(
-        width: _sidebarWidth,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text('Acaplayer', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-              ),
-              const SizedBox(height: 12),
-              TextButton.icon(
-                onPressed: _openSearch,
-                style: TextButton.styleFrom(
-                  alignment: AlignmentDirectional.centerStart,
-                  minimumSize: const Size.fromHeight(46),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: const StadiumBorder(),
-                  foregroundColor: AppPalette.mutedOf(context),
-                  backgroundColor:
-                      Theme.of(context).colorScheme.secondary.withAlpha(AppPalette.isDark(context) ? 56 : 50),
-                  textStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14),
-                ),
-                icon: const Icon(Icons.search, size: 22),
-                label: const Text('Buscar'),
-              ),
-            ],
-          ),
-        ),
-      );
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final bottom = math.max(media.viewPadding.bottom, media.padding.bottom);
+    return MediaQuery(
+        data: media.copyWith(viewPadding: media.viewPadding.copyWith(bottom: bottom)), child: child);
+  }
 }
