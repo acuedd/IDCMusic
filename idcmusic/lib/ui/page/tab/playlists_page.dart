@@ -216,7 +216,12 @@ class _SmartRow extends StatelessWidget {
       trailing: Icon(Icons.auto_awesome, size: 16, color: AppPalette.mutedOf(context)),
       onTap: () => list.id == SmartLists.choralId && ChoralPrefs.groupByCanto
           ? ChoralSongsPage.open(context, title: list.title, subtitle: list.subtitle, songs: List.of(list.songs))
-          : SongListPage.open(context, title: list.title, subtitle: list.subtitle, songs: List.of(list.songs)),
+          : SongListPage.open(context,
+              title: list.title,
+              subtitle: list.subtitle,
+              songs: List.of(list.songs),
+              smart: true,
+              plays: SongListPage.playsOf(context.read<HistoryModel>())),
     );
   }
 }
