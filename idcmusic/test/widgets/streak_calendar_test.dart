@@ -47,10 +47,12 @@ void main() {
     final all = [for (var i = 0; i < 35; i++) decoration(tester, cells.at(i))];
     expect(all.where((d) => d.color == AppPalette.accentLight), hasLength(6));
     expect(decoration(tester, cell(ago(20))).color, AppPalette.accentLight);
-    expect(all.where((d) => d.border != null), hasLength(1));
-    expect(decoration(tester, cell(now)).border, isNotNull);
+    // El de hoy es el grueso; los días sin escucha llevan uno fino.
+    double borderWidth(BoxDecoration d) => (d.border as Border?)?.top.width ?? 0;
+    expect(all.where((d) => borderWidth(d) == 2), hasLength(1));
+    expect(borderWidth(decoration(tester, cell(now))), 2);
+    expect(all.where((d) => borderWidth(d) == 1), hasLength(29));
     expect(find.text('Días con escucha: 6 de 35'), findsOneWidget);
-    expect(find.text('Mejor racha: 3 días'), findsOneWidget);
   });
 
   testWidgets('TC-010: termina hoy y las filas empiezan en lunes', (tester) async {

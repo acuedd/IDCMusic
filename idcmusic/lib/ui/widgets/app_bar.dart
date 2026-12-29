@@ -44,11 +44,17 @@ class AppBarCarrousel extends StatelessWidget{
               }              
             },
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 0),
-            child: Text(this.title,
-              textAlign: TextAlign.left,
-              style: (screenAspectRatio)?GetTextStyle.XL(context):GetTextStyle.L(context),
+          // Encoge si no cabe: con letra grande el título desbordaba.
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 0),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(title,
+                  textAlign: TextAlign.left,
+                  style: (screenAspectRatio)?GetTextStyle.XL(context):GetTextStyle.L(context),
+                ),
+              ),
             ),
           ),
           // Sin acciones no hay botón: un icono sin función solo confunde a

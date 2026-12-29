@@ -1,3 +1,4 @@
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -16,18 +17,27 @@ class SettingsGroup extends StatelessWidget {
       if (title == null)
         const SizedBox(height: 16)
       else
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
-          child: Text(title.toUpperCase(),
-              style: TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppPalette.mutedOf(context))),
-        ),
+        SettingsGroupTitle(title),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: GlassSurface(child: Column(children: children)),
       ),
     ]);
   }
+}
+
+/// Etiqueta en mayúsculas de un grupo; va directamente sobre el fondo.
+class SettingsGroupTitle extends StatelessWidget {
+  final String text;
+  const SettingsGroupTitle(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
+        child: Text(text.toUpperCase(),
+            style: TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: mutedOnAmbientOf(context))),
+      );
 }
 
 /// Icono de fila con su propio color sobre un círculo tenue del mismo tono.

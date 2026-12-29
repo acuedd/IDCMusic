@@ -167,7 +167,7 @@ void main() {
     testWidgets('la guía de novedades salta lo que no existe', (tester) async {
       onWeb();
       await show(tester, const FeatureTourPage());
-      expect(find.textContaining('· 1 DE 7'), findsOneWidget);
+      expect(find.textContaining('· 1 DE 8'), findsOneWidget);
       await unmount(tester);
     });
 

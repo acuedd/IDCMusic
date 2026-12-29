@@ -1,8 +1,10 @@
 import 'package:church_of_christ/utils/adaptive.dart';
 
 import 'package:church_of_christ/model/support_model.dart';
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/coffee_sheet.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
@@ -47,7 +49,7 @@ class _AboutScreenState extends State<AboutScreen> {
     // Puede faltar en tests; en iOS y en web no hay Play Billing.
     final support = AppFeatures.support ? context.watch<SupportModel?>() : null;
     return Scaffold(
-      body: ReadableWidth(child: SafeArea(
+      body: AmbientBackground(child: ReadableWidth(child: SafeArea(
         child: Column(
           children: <Widget>[
             const AppBarCarrousel(title: "Información"),
@@ -148,14 +150,14 @@ class _AboutScreenState extends State<AboutScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
                     child: Text('Hecho con ♥ por Ed Acu 👽',
-                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: muted)),
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: mutedOnAmbientOf(context))),
                   ),
                 ],
               ),
             ),
           ],
         ),
-      )),
+      ))),
     );
   }
 }
@@ -179,13 +181,11 @@ class _Hero extends StatelessWidget {
         const SizedBox(height: 14),
         const Text('Acaplayer', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        Text('Voces que adoran', style: TextStyle(fontSize: 14, color: muted)),
+        Text('Voces que adoran', style: TextStyle(fontSize: 14, color: mutedOnAmbientOf(context))),
         const SizedBox(height: 12),
-        Material(
-          color: AppPalette.surface2Of(context),
+        GlassSurface(
           borderRadius: BorderRadius.circular(20),
           child: InkWell(
-            borderRadius: BorderRadius.circular(20),
             onTap: () => Navigator.of(context).pushNamed('/changelog'),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
