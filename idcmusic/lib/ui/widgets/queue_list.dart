@@ -17,7 +17,9 @@ import 'package:provider/provider.dart';
 /// Con aleatorio activo muestra el orden barajado del motor y no se puede
 /// arrastrar: el motor no sabe mover una pista dentro de ese orden.
 class QueueList extends StatefulWidget {
-  final String title;
+  /// `null` donde ya se lee fuera (la pestaña del panel lateral): queda solo
+  /// el recuento.
+  final String? title;
   const QueueList({super.key, this.title = 'Cola'});
 
   @override
@@ -87,6 +89,10 @@ class _QueueListState extends State<QueueList> {
     final shuffled = songModel.isShuffle;
     final muted = AppPalette.mutedOf(context);
     final accent = AppPalette.accentOnOf(context);
+    // El relleno sin desenfoque de la capa flotante, casi opaco.
+    final draggedFill = isGlass(context)
+        ? GlassTokens.of(GlassLayer.floating, dark: AppPalette.isDark(context), quality: GlassQuality.flat).fill
+        : Colors.transparent;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
@@ -94,8 +100,10 @@ class _QueueListState extends State<QueueList> {
         // En columna: en una fila, la fuente agrandada partía el título
         // letra a letra.
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
+          if (widget.title case final title?) ...[
+            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+          ],
           Text(_summary(songs, shuffled: shuffled), style: TextStyle(fontSize: 13, color: muted)),
         ]),
       ),
@@ -119,11 +127,13 @@ class _QueueListState extends State<QueueList> {
                       Haptics.select();
                       songModel.moveInQueue(from, to);
                     },
-                    // Flotante: pasa por encima de las otras filas.
+                    // Flotante: pasa por encima de las otras filas. La hoja ya
+                    // desenfoca; aquí las tapa un relleno más opaco.
                     proxyDecorator: (child, _, __) => GlassSurface(
                       layer: GlassLayer.floating,
+                      blur: false,
                       borderRadius: BorderRadius.circular(18),
-                      child: child,
+                      child: ColoredBox(color: draggedFill, child: child),
                     ),
                     itemBuilder: (context, position) {
                       // `position` es el lugar en el orden de reproducción;

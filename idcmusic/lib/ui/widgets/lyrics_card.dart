@@ -1,4 +1,5 @@
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/haptics.dart';
@@ -257,15 +258,7 @@ class LyricsSheet extends StatelessWidget {
 
   static Future<void> show(BuildContext context, {required Song song, required List<LyricBlock> blocks}) {
     Haptics.light();
-    return showModalBottomSheet<void>(
-      context: context,
-      // Ya dibuja su propio tirador.
-      showDragHandle: false,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => LyricsSheet(song: song, blocks: blocks),
-    );
+    return showGlassSheet<void>(context, builder: (_) => LyricsSheet(song: song, blocks: blocks));
   }
 
   @override
@@ -276,45 +269,23 @@ class LyricsSheet extends StatelessWidget {
       minChildSize: 0.5,
       maxChildSize: 0.97,
       expand: false,
-      builder: (context, controller) {
-        return Container(
-          decoration: BoxDecoration(
-            color: AppPalette.isDark(context) ? AppPalette.surface : AppPalette.surfaceLight,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(color: muted.withAlpha(120), borderRadius: BorderRadius.circular(2)),
-              ),
-              Expanded(
-                child: LyricsReader(
-                  blocks: blocks,
-                  controller: controller,
-                  onClose: () => Navigator.of(context).maybePop(),
-                  title: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(song.title ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 2),
-                      Text(song.author ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13, color: muted)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (context, controller) => LyricsReader(
+        blocks: blocks,
+        controller: controller,
+        onClose: () => Navigator.of(context).maybePop(),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(song.title ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text(song.author ?? '',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: muted)),
+          ],
+        ),
+      ),
     );
   }
 }

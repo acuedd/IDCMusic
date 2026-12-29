@@ -35,12 +35,14 @@ void main() {
   tearDown(() => songs.dispose());
 
   Future<void> open(WidgetTester tester, void Function(BuildContext context) show,
-      {VisualStyle style = VisualStyle.glass, Size size = const Size(411, 891), double textScale = 1}) async {
+      {VisualStyle style = VisualStyle.glass, Size size = const Size(411, 891), double textScale = 1, bool dark = true}) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = size;
     addTearDown(tester.view.reset);
-    final theme = ThemeModel()..setVisualStyle(style);
+    final theme = ThemeModel()
+      ..switchTheme(useDarkMode: dark)
+      ..setVisualStyle(style);
     await tester.pumpWidget(MultiProvider(
       key: UniqueKey(),
       providers: [
@@ -158,6 +160,29 @@ void main() {
       expect([for (final s in songs.songs) s.songid], [2, 1, 3]);
       await tester.pump(const Duration(seconds: 5));
     });
+
+    for (final dark in [true, false]) {
+      testWidgets('la pista arrastrada tapa las de debajo sin otro desenfoque (${dark ? 'oscuro' : 'claro'})',
+          (tester) async {
+        songs.setQueue([other(1), other(2), other(3)]);
+        await open(tester, SongListCarousel.show, dark: dark);
+        final drag = await tester.startGesture(tester.getCenter(find.byIcon(Icons.drag_handle).first));
+        await tester.pump(const Duration(milliseconds: 200));
+        await drag.moveBy(const Offset(0, 40));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Mientras se arrastra, la fila está en su propia superficie.
+        final dragged = find.ancestor(of: find.text('Canto 1'), matching: find.byType(GlassSurface));
+        expect(tester.widget<GlassSurface>(dragged).layer, GlassLayer.floating);
+        expect(find.byType(BackdropFilter), findsOneWidget);
+        final fills = tester.widgetList<ColoredBox>(find.descendant(of: dragged, matching: find.byType(ColoredBox)));
+        expect(fills.map((box) => box.color.a), contains(greaterThan(0.9)));
+
+        await drag.up();
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
 
     testWidgets('no desborda en horizontal con la letra al doble', (tester) async {
       songs.setQueue([for (var i = 1; i <= 7; i++) other(i, length: '3:20')]);

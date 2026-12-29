@@ -1,5 +1,6 @@
 import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/rehearsal_progress_model.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -15,9 +16,9 @@ class ChoralSectionChips extends StatelessWidget {
   Future<void> _menu(BuildContext context, Section s, RehearsalProgressModel? progress, bool mastered) async {
     Haptics.medium();
     final m = model;
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
+    final action = await showGlassSheet<String>(
+      context,
+      builder: (ctx) => SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (progress != null)
             ListTile(

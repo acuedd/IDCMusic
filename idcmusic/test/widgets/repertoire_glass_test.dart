@@ -9,6 +9,8 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/page/rehearsal/repertoire_page.dart';
 import 'package:church_of_christ/ui/widgets/bottom_action_bar.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter/material.dart';
@@ -89,7 +91,11 @@ void main() {
         theme: theme.themeData(),
         builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
-        home: RepertoirePage(repertoireId: r.id, sharer: sharer),
+        initialRoute: '/repertorio',
+        routes: {
+          '/': (_) => const Scaffold(body: Text('inicio')),
+          '/repertorio': (_) => RepertoirePage(repertoireId: r.id, sharer: sharer),
+        },
       ),
     ));
     await tester.pump();
@@ -152,6 +158,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Renombrar'), findsOneWidget);
     expect(find.text('Eliminar'), findsOneWidget);
+  });
+
+  testWidgets('«Agregar canto» se elige en una hoja de vidrio, con un solo tirador', (tester) async {
+    await pump(tester, keys: const ['un dia ire']);
+    await tester.tap(find.text('Agregar canto'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    Finder inSheet(Type type) => find.descendant(of: sheet, matching: find.byType(type));
+    expect(tester.widget<GlassSurface>(inSheet(GlassSurface)).layer, GlassLayer.floating);
+    expect(inSheet(GlassSheetHandle), findsOneWidget);
+    expect(inSheet(BackdropFilter), findsOneWidget);
+    expect(find.byType(BackdropFilter).evaluate().length, lessThanOrEqualTo(3));
+    expect(tester.widget<BottomSheet>(sheet).showDragHandle, isFalse);
+
+    await tester.tap(find.text('Abres caminos'));
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    expect(reps.repertoires.single.songKeys, ['un dia ire', 'abres caminos']);
+  });
+
+  testWidgets('eliminar pide confirmación: cancelar lo conserva y confirmar lo borra y sale', (tester) async {
+    await pump(tester);
+    Future<void> askDelete() async {
+      await tester.tap(find.byTooltip('Opciones'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Eliminar el repertorio?'), findsOneWidget);
+      expect(find.textContaining('«Culto de Año Nuevo»'), findsOneWidget);
+      expect(reps.repertoires, hasLength(1));
+    }
+
+    await askDelete();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(reps.repertoires, hasLength(1));
+    expect(find.byType(RepertoirePage), findsOneWidget);
+
+    // Tocar fuera del diálogo tampoco borra.
+    await askDelete();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(reps.repertoires, hasLength(1));
+
+    await askDelete();
+    await tester.tap(find.widgetWithText(TextButton, 'Eliminar'));
+    await tester.pumpAndSettle();
+    expect(reps.repertoires, isEmpty);
+    expect(find.byType(RepertoirePage), findsNothing);
+    expect(find.text('inicio'), findsOneWidget);
   });
 
   testWidgets('cabe a 320 con la letra al doble y el pie no tapa el último canto', (tester) async {

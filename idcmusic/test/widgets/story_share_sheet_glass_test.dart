@@ -11,6 +11,7 @@ import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
@@ -67,8 +68,10 @@ void main() {
       {VisualStyle style = VisualStyle.glass,
       bool dark = true,
       bool video = false,
-      PerformanceTier tier = PerformanceTier.high}) async {
-    tester.view.physicalSize = const Size(411, 891);
+      PerformanceTier tier = PerformanceTier.high,
+      Size size = const Size(411, 891),
+      double textScale = 1}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
@@ -85,6 +88,8 @@ void main() {
       ],
       child: MaterialApp(
         theme: theme.themeData(),
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
@@ -113,10 +118,40 @@ void main() {
     await open(tester);
     expect(surfaces(tester).map((s) => s.layer), [GlassLayer.floating]);
     expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(find.byType(GlassSheetHandle), findsOneWidget);
     expect(find.text('Imagen para Instagram, Facebook o WhatsApp'), findsOneWidget);
     expect(button, findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, 'Oscuro'), findsOneWidget);
+  });
+
+  testWidgets('la hoja mide lo mismo de siempre y no pierde sitio con las barras del sistema', (tester) async {
+    tester.view
+      ..padding = const FakeViewPadding(top: 40, bottom: 24)
+      ..viewPadding = const FakeViewPadding(top: 40, bottom: 24);
+    // Alto total: el 88 % de la pantalla, 680 como mucho.
+    for (final (size, height) in [(const Size(411, 891), 680.0), (const Size(320, 568), 568 * 0.88)]) {
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, size: size);
+      final sheet = find.ancestor(of: find.byType(StoryShareSheet), matching: find.byType(GlassSurface));
+      expect(tester.getSize(sheet).height, closeTo(height, 0.5));
+      expect(tester.getRect(sheet).bottom, size.height);
+      expect(tester.getRect(button).bottom, closeTo(size.height - 24 - 16, 0.5));
+      // El título queda donde estaba con el asa propia: a 24 del borde.
+      expect(tester.getRect(find.text('Compartir como estado')).top - tester.getRect(sheet).top, closeTo(24, 0.5));
+    }
+  });
+
+  testWidgets('cabe a 320×568 con la letra a 1,3, y tirar del asa la cierra', (tester) async {
+    for (final video in [false, true]) {
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, size: const Size(320, 568), textScale: 1.3, video: video);
+      expect(tester.takeException(), isNull);
+      expect(button.hitTestable(), findsOneWidget);
+    }
+    await tester.fling(find.byType(GlassSheetHandle), const Offset(0, 300), 1500);
+    await tester.pumpAndSettle();
+    expect(find.byType(StoryShareSheet), findsNothing);
   });
 
   testWidgets('en gama baja y en Clásico la hoja no desenfoca', (tester) async {

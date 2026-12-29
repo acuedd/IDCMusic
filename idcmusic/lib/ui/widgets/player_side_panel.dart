@@ -96,7 +96,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
           _PanelTab.lyrics => _hasLyrics == null
               ? const Center(child: CircularProgressIndicator())
               : LyricsCard(song: widget.song, future: widget.lyrics, flat: true),
-          _PanelTab.queue => const QueueList(),
+          _PanelTab.queue => const QueueList(title: null),
           _PanelTab.notes => SingleChildScrollView(
               padding: const EdgeInsets.only(bottom: 16),
               child: SongNotesCard(song: widget.song),

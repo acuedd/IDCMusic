@@ -9,6 +9,7 @@ import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/bottom_action_bar.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/download_feedback.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
 import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
@@ -165,9 +166,25 @@ class RepertoirePage extends StatelessWidget {
         final name = await PlaylistDialogs.askName(context, title: 'Renombrar repertorio', initial: r.name);
         if (name != null) await model.rename(r.id, name);
       case 'delete':
+        if (!await _confirmDelete(context, r)) return;
         await model.delete(r.id);
         if (nav.canPop()) nav.pop();
     }
+  }
+
+  Future<bool> _confirmDelete(BuildContext context, Repertoire r) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Eliminar el repertorio?'),
+        content: Text('Se borra «${r.name}» con su lista de cantos.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Eliminar')),
+        ],
+      ),
+    );
+    return ok == true;
   }
 }
 
@@ -324,23 +341,20 @@ class _Actions extends StatelessWidget {
   Future<void> _pick(BuildContext context) async {
     final model = context.read<RepertoiresModel>();
     final options = all.where((c) => !repertoire.songKeys.contains(c.key)).toList();
-    final picked = await showModalBottomSheet<ChoralSong>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.of(ctx).size.height * 0.6,
-          child: options.isEmpty
-              ? const Center(child: Text('Ya están todos los cantos corales'))
-              : ListView(children: [
-                  for (final c in options)
-                    ListTile(
-                      title: Text(c.title),
-                      subtitle: Text('${c.tracks.length} voces'),
-                      onTap: () => Navigator.pop(ctx, c),
-                    ),
-                ]),
-        ),
+    final picked = await showGlassSheet<ChoralSong>(
+      context,
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.sizeOf(ctx).height * 0.6,
+        child: options.isEmpty
+            ? const Center(child: Text('Ya están todos los cantos corales'))
+            : ListView(children: [
+                for (final c in options)
+                  ListTile(
+                    title: Text(c.title),
+                    subtitle: Text('${c.tracks.length} voces'),
+                    onTap: () => Navigator.pop(ctx, c),
+                  ),
+              ]),
       ),
     );
     if (picked != null) await model.addSong(repertoire.id, picked);

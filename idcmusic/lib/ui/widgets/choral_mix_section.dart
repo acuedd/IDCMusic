@@ -1,4 +1,5 @@
 import 'package:church_of_christ/model/choral_practice_model.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -147,33 +148,31 @@ class _VoiceRow extends StatelessWidget {
     );
   }
 
-  Future<void> _offsetSheet(BuildContext context) => showModalBottomSheet<void>(
-        context: context,
+  Future<void> _offsetSheet(BuildContext context) => showGlassSheet<void>(
+        context,
         builder: (ctx) {
           var value = level.offset.inMilliseconds.toDouble();
           return StatefulBuilder(
-            builder: (ctx, setState) => SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Desfase de ${level.track.voice}', style: Theme.of(ctx).textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text('Adelanta o atrasa esta voz si no suena alineada',
-                      style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(ctx))),
-                  Slider(
-                    min: -200,
-                    max: 200,
-                    divisions: 40,
-                    value: value,
-                    label: '${value.round()} ms',
-                    onChanged: (v) {
-                      setState(() => value = v);
-                      model.setOffset(level.track, Duration(milliseconds: v.round()));
-                    },
-                  ),
-                  Text('${value.round() > 0 ? '+' : ''}${value.round()} ms'),
-                ]),
-              ),
+            builder: (ctx, setState) => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('Desfase de ${level.track.voice}', style: Theme.of(ctx).textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Text('Adelanta o atrasa esta voz si no suena alineada',
+                    style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(ctx))),
+                Slider(
+                  min: -200,
+                  max: 200,
+                  divisions: 40,
+                  value: value,
+                  label: '${value.round()} ms',
+                  onChanged: (v) {
+                    setState(() => value = v);
+                    model.setOffset(level.track, Duration(milliseconds: v.round()));
+                  },
+                ),
+                Text('${value.round() > 0 ? '+' : ''}${value.round()} ms'),
+              ]),
             ),
           );
         },
