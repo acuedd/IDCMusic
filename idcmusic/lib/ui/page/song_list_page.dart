@@ -149,17 +149,25 @@ class _SongListPageState extends State<SongListPage> {
     final item = SongItem(song: visible[i], songs: visible, index: i);
     final count = widget.plays?[SongListPage._idOf(visible[i])] ?? 0;
     if (count == 0) return item;
-    return Row(children: [
-      Expanded(child: item),
-      Padding(
-        padding: const EdgeInsets.only(right: 16),
-        child: Text('$count×',
-            semanticsLabel: '$count ${count == 1 ? 'escucha' : 'escuchas'}',
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppPalette.mutedOf(context),
-                fontFeatures: const [FontFeature.tabularFigures()])),
+    // Las escuchas ocupan el margen derecho de la fila: en una columna propia
+    // dejarían el título en unas pocas letras.
+    return Stack(children: [
+      Padding(padding: const EdgeInsets.only(right: 24), child: item),
+      Positioned(
+        right: 12,
+        top: 0,
+        bottom: 0,
+        child: IgnorePointer(
+          child: Center(
+            child: Text('$count×',
+                semanticsLabel: '$count ${count == 1 ? 'escucha' : 'escuchas'}',
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppPalette.mutedOf(context),
+                    fontFeatures: const [FontFeature.tabularFigures()])),
+          ),
+        ),
       ),
     ]);
   }
