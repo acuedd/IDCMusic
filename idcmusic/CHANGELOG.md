@@ -1,8 +1,8 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## [Sin publicar]
-Acaplayer también se abre en el navegador, en acaplayer.info/app.
+## [4.9.0] - 29 de diciembre de 2026
+Nuevo estilo «Vidrio», con superficies translúcidas y luz según la portada; y Acaplayer también se abre en el navegador, en acaplayer.info/app.
 
 ### Web
 * Versión web con el catálogo, el reproductor, las letras, favoritas, listas, historial y el devocional. Se adapta al ancho: barra inferior en teléfono, riel en ventanas medianas y barra lateral en pantallas grandes.
