@@ -202,8 +202,12 @@ class ThemeModel with ChangeNotifier {
         indicatorColor: accentOn,
         dividerColor: isDark ? AppPalette.divider : AppPalette.dividerLight,
       ),
+      // La barra solo lleva el mini reproductor, que con Vidrio pone su
+      // propia superficie: sin otra opaca detrás.
       bottomAppBarTheme: themeData.bottomAppBarTheme.copyWith(
-        color: isDark ? AppPalette.mini : AppPalette.surfaceLight,
+        color: _visualStyle == VisualStyle.glass
+            ? Colors.transparent
+            : (isDark ? AppPalette.mini : AppPalette.surfaceLight),
         elevation: 0,
       ),
       filledButtonTheme: FilledButtonThemeData(
