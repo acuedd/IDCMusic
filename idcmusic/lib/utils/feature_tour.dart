@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 
 /// Versión que describe la guía. Al cambiarla, la guía vuelve a mostrarse
 /// una vez a quien actualice.
-const kFeatureTourVersion = '4.9.0';
+const kFeatureTourVersion = '4.10.0';
 
 /// Clave de preferencias: última versión cuya guía se dio por vista.
 const kFeatureTourSeen = 'featureTourSeen';
@@ -87,6 +87,21 @@ const _copper = Color(0xFFE08A3C);
 
 // Las rutas empiezan en la pestaña General, que es donde está Ajustes.
 const List<TourStop> kFeatureTour = [
+  TourStop(
+    icon: Icons.graphic_eq,
+    color: _violet,
+    title: 'Herramientas de ensayo',
+    web: false,
+    body: 'Metrónomo, nota de referencia y monitor vocal, a un toque desde «Ensayo» y desde «Práctica coral».',
+    steps: [
+      'En «Ensayo» o en «Práctica coral», busca la fila «Herramientas».',
+      '«Metrónomo» marca el pulso de 40 a 208 BPM; «Nota de referencia» te da el tono.',
+      '«Monitor vocal» muestra la nota que cantas y cuánto te desvías. Tu voz no se graba ni se envía.',
+      'En «Datos musicales» de un canto anotas tonalidad, compás, tempo y la nota de cada voz.',
+      'Para volver al modo normal, toca «Salir» en «Ensayo».',
+    ],
+    action: TourAction.rehearsalSettings,
+  ),
   TourStop(
     icon: Icons.blur_on,
     color: AppPalette.accent,
