@@ -263,7 +263,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
+        ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel(performance: widget.performance)),
         ChangeNotifierProvider<PerformanceModel>.value(value: widget.performance),
         ChangeNotifierProvider<FavoriteModel>(create: (_) => FavoriteModel()),
         Provider<LyricsRepository>.value(value: _lyrics),

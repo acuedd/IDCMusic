@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/performance_model.dart';
+import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/ui/helper/theme_helper.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -29,25 +31,64 @@ class ThemeModel with ChangeNotifier {
   MaterialColor _themeColor;
   int _fontIndex;
   bool _animations;
-  VisualStyle _visualStyle;
+  /// Estilo que eligió el usuario; `null` mientras no elija ninguno.
+  VisualStyle? _chosenStyle;
+
+  /// De aquí sale el estilo por defecto; sin él, siempre Vidrio.
+  final PerformanceModel? _performance;
+  late VisualStyle _defaultStyle;
   CoverStyle _coverStyle;
 
-  ThemeModel()
-      : _animations = StorageManager.sharedPreferences.getBool(kAnimations) ?? true,
-        _visualStyle = _saved(kVisualStyle, VisualStyle.values, VisualStyle.glass),
+  ThemeModel({PerformanceModel? performance})
+      : _performance = performance,
+        _animations = StorageManager.sharedPreferences.getBool(kAnimations) ?? true,
+        _chosenStyle = _savedOrNull(kVisualStyle, VisualStyle.values),
         _coverStyle = _saved(kPlayerCover, CoverStyle.values, CoverStyle.immersive),
         _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? true,
         _themeColor = _colorFromIndex(StorageManager.sharedPreferences.getInt(kThemeColorIndex) ?? -1),
-        _fontIndex = _fontIndexFrom(StorageManager.sharedPreferences.getInt(kFontIndex));
+        _fontIndex = _fontIndexFrom(StorageManager.sharedPreferences.getInt(kFontIndex)) {
+    _defaultStyle = _styleForDevice();
+    _performance?.addListener(_onPerformanceChanged);
+  }
+
+  @override
+  void dispose() {
+    _performance?.removeListener(_onPerformanceChanged);
+    super.dispose();
+  }
+
+  /// Clásico en un teléfono de gama baja o con el modo ligero elegido: ahí
+  /// el vidrio, aun sin desenfoque, encarece cada fotograma. Las rebajas
+  /// pasajeras (batería, temperatura, memoria) no cuentan: el estilo no debe
+  /// cambiar solo a mitad de una sesión.
+  VisualStyle _styleForDevice() {
+    final performance = _performance;
+    if (performance == null) return VisualStyle.glass;
+    final lowEnd = switch (performance.mode) {
+      PerformanceMode.light => true,
+      PerformanceMode.full => false,
+      PerformanceMode.auto => performance.detected == PerformanceTier.low,
+    };
+    return lowEnd ? VisualStyle.classic : VisualStyle.glass;
+  }
+
+  void _onPerformanceChanged() {
+    final style = _styleForDevice();
+    if (style == _defaultStyle) return;
+    _defaultStyle = style;
+    if (_chosenStyle == null) notifyListeners();
+  }
 
   /// Un índice guardado que ya no existe en [fontValueList] vuelve a Lato.
   static int _fontIndexFrom(int? saved) =>
       saved == null || saved < 0 || saved >= fontValueList.length ? 1 : saved;
 
   /// Un índice ausente o que ya no existe en [values] vuelve a [fallback].
-  static T _saved<T extends Enum>(String key, List<T> values, T fallback) {
+  static T _saved<T extends Enum>(String key, List<T> values, T fallback) => _savedOrNull(key, values) ?? fallback;
+
+  static T? _savedOrNull<T extends Enum>(String key, List<T> values) {
     final index = StorageManager.sharedPreferences.getInt(key);
-    return index == null || index < 0 || index >= values.length ? fallback : values[index];
+    return index == null || index < 0 || index >= values.length ? null : values[index];
   }
 
   static MaterialColor _colorFromIndex(int index) =>
@@ -73,13 +114,17 @@ class ThemeModel with ChangeNotifier {
     StorageManager.sharedPreferences.setBool(kAnimations, value);
   }
 
-  /// Vidrio (por defecto) o Clásico; no toca modo oscuro, acento ni tipografía.
-  VisualStyle get visualStyle => _visualStyle;
+  /// El estilo elegido; si no se eligió ninguno, Vidrio, o Clásico en gama
+  /// baja. No toca modo oscuro, acento ni tipografía.
+  VisualStyle get visualStyle => _chosenStyle ?? _defaultStyle;
 
+  /// Deja [value] como elección del usuario: desde aquí ya no sigue al nivel
+  /// del teléfono.
   void setVisualStyle(VisualStyle value) {
-    if (value == _visualStyle) return;
-    _visualStyle = value;
-    notifyListeners();
+    final changed = value != visualStyle;
+    if (!changed && _chosenStyle != null) return;
+    _chosenStyle = value;
+    if (changed) notifyListeners();
     StorageManager.sharedPreferences.setInt(kVisualStyle, value.index);
   }
 
@@ -149,7 +194,7 @@ class ThemeModel with ChangeNotifier {
         : (brand ? AppPalette.accentLight : themeColor);
     final scaffoldBackgroundColor = isDark ? AppPalette.bg : AppPalette.bgLight;
     final onBackground = isDark ? AppPalette.text : AppPalette.textLight;
-    final glass = _visualStyle == VisualStyle.glass;
+    final glass = visualStyle == VisualStyle.glass;
     final muted = isDark
         ? (glass ? AppPalette.mutedGlass : AppPalette.muted)
         : (glass ? AppPalette.mutedGlassLight : AppPalette.mutedLight);
