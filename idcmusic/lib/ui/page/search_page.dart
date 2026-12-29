@@ -1,5 +1,5 @@
-import 'package:church_of_christ/utils/adaptive.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/collections_model.dart';
@@ -11,26 +11,21 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/album_page.dart';
 import 'package:church_of_christ/ui/page/artist_detail_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
-import 'package:church_of_christ/ui/widgets/player_widget.dart';
+import 'package:church_of_christ/ui/widgets/result_section.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Fila de resultados: el modelo ligero que `ListView.builder` materializa
-/// solo para lo visible.
+/// Fila de resultados: el modelo ligero del que sale cada widget.
 sealed class _Row {
   const _Row();
-}
-
-/// Encabezado de sección; [seeAll] añade «Ver las N» a las canciones.
-class _Header extends _Row {
-  final String text;
-  final bool seeAll;
-  const _Header(this.text, {this.seeAll = false});
 }
 
 class _Song extends _Row {
@@ -52,6 +47,27 @@ class _Artist extends _Row {
 class _Album extends _Row {
   final Collection album;
   const _Album(this.album);
+}
+
+/// Tramo de una sección, la unidad que `ListView.builder` materializa solo
+/// para lo visible. Una sección larga (150 artistas) son varios tramos.
+class _Block {
+  static const _maxRows = 20;
+
+  final String title;
+  final List<_Row> rows;
+
+  /// Añade «Ver las N» a las canciones.
+  final bool seeAll;
+  final bool first;
+  final bool last;
+  const _Block(this.title, this.rows, {this.seeAll = false, required this.first, required this.last});
+
+  static List<_Block> split(String title, List<_Row> rows, {bool seeAll = false}) => [
+        for (var i = 0; i < rows.length; i += _maxRows)
+          _Block(title, rows.sublist(i, math.min(i + _maxRows, rows.length)),
+              seeAll: seeAll, first: i == 0, last: i + _maxRows >= rows.length),
+      ];
 }
 
 /// Búsqueda global sobre el catálogo ya cargado (sin red): canciones,
@@ -78,9 +94,9 @@ class SearchPage extends StatefulWidget {
 class _Results {
   final List<Song> songs;
   final Map<String, String> lyricLine;
-  final List<_Row> rows;
+  final List<_Block> blocks;
   final bool empty;
-  const _Results({required this.songs, required this.lyricLine, required this.rows, required this.empty});
+  const _Results({required this.songs, required this.lyricLine, required this.blocks, required this.empty});
 }
 
 class _SearchPageState extends State<SearchPage> {
@@ -213,208 +229,213 @@ class _SearchPageState extends State<SearchPage> {
             .toList();
     final themes = q.isEmpty ? <String>[] : catalog.themes(50).where((t) => textMatches(_query, t)).toList();
     final empty = q.isNotEmpty && songs.isEmpty && artists.isEmpty && albums.isEmpty && themes.isEmpty;
-    final rows = <_Row>[
-      if (songs.isNotEmpty) ...[
-        _Header('Canciones', seeAll: songs.length > _maxSongs),
-        for (var i = 0; i < songs.length && i < _maxSongs; i++) _Song(i),
-      ],
-      if (themes.isNotEmpty) ...[const _Header('Temas'), _Themes(themes)],
-      if (artists.isNotEmpty) ...[const _Header('Artistas'), for (final a in artists) _Artist(a)],
-      if (albums.isNotEmpty) ...[const _Header('Álbumes'), for (final c in albums) _Album(c)],
+    final blocks = [
+      ..._Block.split('Canciones', [for (var i = 0; i < songs.length && i < _maxSongs; i++) _Song(i)],
+          seeAll: songs.length > _maxSongs),
+      ..._Block.split('Temas', [if (themes.isNotEmpty) _Themes(themes)]),
+      ..._Block.split('Artistas', [for (final a in artists) _Artist(a)]),
+      ..._Block.split('Álbumes', [for (final c in albums) _Album(c)]),
     ];
-    return _Results(songs: songs, lyricLine: lyricLine, rows: rows, empty: empty);
+    return _Results(songs: songs, lyricLine: lyricLine, blocks: blocks, empty: empty);
   }
 
   @override
   Widget build(BuildContext context) {
     final catalog = context.watch<HomeModel>().catalog;
-    final songModel = context.watch<SongModel>();
-    final muted = AppPalette.mutedOf(context);
-    final q = normalize(_query);
-    final _Results(:songs, :lyricLine, :rows, :empty) = _results(catalog);
-
-    return Scaffold(
-      body: ReadableWidth(child: SafeArea(
+    return AmbientPage(
+      child: SafeArea(
+        bottom: false,
         child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
-            child: Row(children: [
-              IconButton(
-                tooltip: 'Atrás',
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => Navigator.pop(context),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  autofocus: widget.input.isEmpty,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) {
-                    FocusScope.of(context).unfocus();
-                    _remember();
-                  },
-                  onChanged: _onChanged,
-                  decoration: InputDecoration(
-                    hintText: 'Buscar canción, artista, álbum o tema',
-                    filled: true,
-                    isDense: true,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _query.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Borrar búsqueda',
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _controller.clear();
-                              _onChanged('');
-                            },
-                          ),
-                  ),
-                ),
-              ),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FilterChip(
-                avatar: const Icon(Icons.lyrics_outlined, size: 18),
-                label: const Text('Buscar en letras'),
-                tooltip: 'Incluye las letras guardadas en el teléfono',
-                selected: _inLyrics,
-                onSelected: _toggleLyrics,
-              ),
-            ),
-          ),
-          Expanded(
-            child: q.isEmpty
-                ? _hint(context, catalog, muted)
-                : empty
-                    ? Center(
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.search_off, size: 48, color: muted),
-                          const SizedBox(height: 12),
-                          Text('Sin resultados para "$_query"', style: TextStyle(color: muted)),
-                        ]),
-                      )
-                    : ListView.builder(
-                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: const EdgeInsets.only(bottom: 24),
-                        itemCount: rows.length,
-                        itemBuilder: (context, i) => _result(context, rows[i], catalog, songs, lyricLine, muted),
-                      ),
-          ),
+          _searchBar(context),
+          _lyricsChip(context),
+          // Con el contexto de dentro de la página, que conoce el margen del
+          // mini reproductor.
+          Expanded(child: Builder(builder: (context) => _body(context, catalog))),
         ]),
-      )),
-      bottomNavigationBar: songModel.currentSongOrNull == null
-          ? null
-          : BottomAppBar(padding: EdgeInsets.zero, child: PlayerWidget(songModel)),
+      ),
     );
   }
 
-  Widget _result(BuildContext context, _Row row, Catalog catalog, List<Song> songs, Map<String, String> lyricLine,
-          Color muted) =>
-      switch (row) {
-        _Header(:final text, :final seeAll) => _header(context, text, muted,
-            action: seeAll
-                ? TextButton(
-                    onPressed: () {
-                      _remember();
-                      SongListPage.open(context, title: 'Resultados', subtitle: '"$_query"', songs: songs);
-                    },
-                    child: Text('Ver las ${songs.length}'),
-                  )
-                : null),
-        _Song(:final index) => SongItem(
-            song: songs[index],
-            songs: songs,
-            index: index,
-            subtitle: lyricLine['${songs[index].songid}'] == null ? null : '«${lyricLine['${songs[index].songid}']}»'),
-        _Themes(:final themes) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(spacing: 8, children: [
-              for (final t in themes)
-                ActionChip(
-                  label: Text(t),
-                  onPressed: () =>
-                      SongListPage.open(context, title: t, subtitle: 'Tema', songs: catalog.songsWithTag(t)),
+  Widget _searchBar(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
+        child: Row(children: [
+          IconButton(
+            tooltip: 'Atrás',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.pop(context),
+          ),
+          Expanded(
+            child: GlassSurface(
+              layer: GlassLayer.raised,
+              borderRadius: BorderRadius.circular(24),
+              child: TextField(
+                controller: _controller,
+                autofocus: widget.input.isEmpty,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) {
+                  FocusScope.of(context).unfocus();
+                  _remember();
+                },
+                onChanged: _onChanged,
+                decoration: InputDecoration(
+                  hintText: 'Buscar canción, artista, álbum o tema',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Borrar búsqueda',
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _controller.clear();
+                            _onChanged('');
+                          },
+                        ),
                 ),
-            ]),
-          ),
-        _Artist(artist: final a) => ListTile(
-            leading: CoverArt(imageUrl: a.image, label: a.name, seed: a.id, size: 44, circle: true),
-            title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text('${a.songs.length} ${a.songs.length == 1 ? 'canción' : 'canciones'}',
-                style: TextStyle(fontSize: 12, color: muted)),
-            onTap: () => ArtistDetailPage.open(context, a.name),
-          ),
-        _Album(album: final c) => ListTile(
-            leading: CoverArt(imageUrl: c.path_image, label: c.name_collection ?? '', seed: c.id, size: 44, radius: 8),
-            title: Text(c.name_collection ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(c.fullname ?? '', style: TextStyle(fontSize: 12, color: muted)),
-            onTap: () => Navigator.push(context, SlideLeftRouteBuilder(AlbumsPage(c))),
-          ),
-      };
-
-  Widget _hint(BuildContext context, Catalog catalog, Color muted) {
-    final themes = catalog.themes(8);
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      if (_history.isNotEmpty) ...[
-        _header(context, 'Búsquedas recientes', muted,
-            padded: false,
-            action: TextButton(
-              onPressed: () async {
-                await SearchHistory.clear();
-                if (mounted) setState(() => _history = const []);
-              },
-              child: const Text('Borrar historial'),
-            )),
-        for (final h in _history)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            leading: Icon(Icons.history, color: muted),
-            title: Text(h),
-            onTap: () => _setQuery(h),
-            trailing: IconButton(
-              tooltip: 'Quitar del historial',
-              icon: const Icon(Icons.close, size: 18),
-              onPressed: () async {
-                final next = await SearchHistory.remove(h);
-                if (mounted) setState(() => _history = next);
-              },
+              ),
             ),
           ),
-        const SizedBox(height: 16),
-      ],
-      Text(
-          'Escribe para buscar en ${catalog.songs.length} canciones, '
-          '${catalog.artistsWithSongs.length} artistas y ${catalog.collections.length} álbumes.',
-          style: TextStyle(color: muted)),
-      if (themes.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        _header(context, 'Temas', muted, padded: false),
-        Wrap(spacing: 8, children: [
+        ]),
+      );
+
+  Widget _lyricsChip(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: FilterChip(
+            avatar: const Icon(Icons.lyrics_outlined, size: 18),
+            label: const Text('Buscar en letras'),
+            tooltip: 'Incluye las letras guardadas en el teléfono',
+            selected: _inLyrics,
+            side: _inLyrics ? BorderSide(color: Theme.of(context).colorScheme.secondary, width: 1.5) : null,
+            onSelected: _toggleLyrics,
+          ),
+        ),
+      );
+
+  Widget _body(BuildContext context, Catalog catalog) {
+    if (normalize(_query).isEmpty) return _hint(context, catalog);
+    final results = _results(catalog);
+    if (results.empty) {
+      final color = mutedOnAmbient(context);
+      return Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(24, 0, 24, AmbientPage.bottomPadding(context)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.search_off, size: 48, color: color),
+            const SizedBox(height: 12),
+            Text('Sin resultados para "$_query"', textAlign: TextAlign.center, style: TextStyle(color: color)),
+          ]),
+        ),
+      );
+    }
+    final muted = AppPalette.mutedOf(context);
+    return ListView.builder(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.only(bottom: AmbientPage.bottomPadding(context)),
+      itemCount: results.blocks.length,
+      itemBuilder: (context, i) {
+        final block = results.blocks[i];
+        final rows = [for (final row in block.rows) _row(context, row, catalog, results, muted)];
+        if (!block.first) return ResultPanel(first: false, last: block.last, children: rows);
+        return ResultSection(
+          title: block.title,
+          continues: !block.last,
+          trailing: block.seeAll
+              ? TextButton(
+                  onPressed: () {
+                    _remember();
+                    SongListPage.open(context, title: 'Resultados', subtitle: '"$_query"', songs: results.songs);
+                  },
+                  child: Text('Ver las ${results.songs.length}'),
+                )
+              : null,
+          children: rows,
+        );
+      },
+    );
+  }
+
+  Widget _row(BuildContext context, _Row row, Catalog catalog, _Results results, Color muted) {
+    switch (row) {
+      case _Song(:final index):
+        final song = results.songs[index];
+        final line = results.lyricLine['${song.songid}'];
+        return SongItem(song: song, songs: results.songs, index: index, subtitle: line == null ? null : '«$line»');
+      case _Themes(:final themes):
+        return _themeChips(context, catalog, themes);
+      case _Artist(artist: final a):
+        return ListTile(
+          leading: CoverArt(imageUrl: a.image, label: a.name, seed: a.id, size: 44, circle: true),
+          title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text('${a.songs.length} ${a.songs.length == 1 ? 'canción' : 'canciones'}',
+              style: TextStyle(fontSize: 12, color: muted)),
+          onTap: () => ArtistDetailPage.open(context, a.name),
+        );
+      case _Album(album: final c):
+        return ListTile(
+          leading: CoverArt(imageUrl: c.path_image, label: c.name_collection ?? '', seed: c.id, size: 44, radius: 8),
+          title: Text(c.name_collection ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(c.fullname ?? '', style: TextStyle(fontSize: 12, color: muted)),
+          onTap: () => Navigator.push(context, SlideLeftRouteBuilder(AlbumsPage(c))),
+        );
+    }
+  }
+
+  Widget _themeChips(BuildContext context, Catalog catalog, List<String> themes) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Wrap(spacing: 8, children: [
           for (final t in themes)
             ActionChip(
               label: Text(t),
               onPressed: () => SongListPage.open(context, title: t, subtitle: 'Tema', songs: catalog.songsWithTag(t)),
             ),
         ]),
-      ],
+      );
+
+  Widget _hint(BuildContext context, Catalog catalog) {
+    final muted = AppPalette.mutedOf(context);
+    final themes = catalog.themes(8);
+    return ListView(padding: EdgeInsets.only(bottom: AmbientPage.bottomPadding(context)), children: [
+      if (_history.isNotEmpty)
+        ResultSection(
+          title: 'Búsquedas recientes',
+          trailing: TextButton(
+            onPressed: () async {
+              await SearchHistory.clear();
+              if (mounted) setState(() => _history = const []);
+            },
+            child: const Text('Borrar historial'),
+          ),
+          children: [
+            for (final h in _history)
+              ListTile(
+                dense: true,
+                leading: Icon(Icons.history, color: muted),
+                title: Text(h),
+                onTap: () => _setQuery(h),
+                trailing: IconButton(
+                  tooltip: 'Quitar del historial',
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () async {
+                    final next = await SearchHistory.remove(h);
+                    if (mounted) setState(() => _history = next);
+                  },
+                ),
+              ),
+          ],
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Text(
+            'Escribe para buscar en ${catalog.songs.length} canciones, '
+            '${catalog.artistsWithSongs.length} artistas y ${catalog.collections.length} álbumes.',
+            style: TextStyle(color: mutedOnAmbient(context))),
+      ),
+      if (themes.isNotEmpty) ResultSection(title: 'Temas', children: [_themeChips(context, catalog, themes)]),
     ]);
   }
-
-  Widget _header(BuildContext context, String text, Color muted, {Widget? action, bool padded = true}) => Padding(
-        padding: padded ? const EdgeInsets.fromLTRB(16, 18, 8, 4) : const EdgeInsets.only(bottom: 6),
-        child: Row(children: [
-          Expanded(
-            child: Text(text.toUpperCase(),
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: muted)),
-          ),
-          if (action != null) action,
-        ]),
-      );
 }
