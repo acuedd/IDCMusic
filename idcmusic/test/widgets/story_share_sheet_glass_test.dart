@@ -142,6 +142,20 @@ void main() {
     }
   });
 
+  testWidgets('al girar con la hoja abierta el alto sigue a la pantalla', (tester) async {
+    await open(tester, video: true);
+    final sheet = find.ancestor(of: find.byType(StoryShareSheet), matching: find.byType(GlassSurface));
+    expect(tester.getSize(sheet).height, closeTo(680, 0.5));
+    for (final (size, height) in [(const Size(891, 411), 411 * 0.88), (const Size(411, 891), 680.0)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(sheet).height, closeTo(height, 0.5), reason: '$size');
+      expect(tester.getRect(sheet).bottom, size.height);
+      expect(button.hitTestable(), findsOneWidget);
+    }
+  });
+
   testWidgets('cabe a 320×568 con la letra a 1,3, y tirar del asa la cierra', (tester) async {
     for (final video in [false, true]) {
       await tester.pumpWidget(const SizedBox());

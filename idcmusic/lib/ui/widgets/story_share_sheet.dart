@@ -94,15 +94,16 @@ class StoryShareSheet extends StatefulWidget {
     final images = service ?? StoryShareService();
     final videoService = video ?? StoryVideoService(images: images, localAudio: storyLocalAudio(context));
     final withVideo = videoSupported ?? videoService.isSupported;
-    // Alto de la hoja entera, y el del contenido sin el tirador (20) ni la
-    // barra del sistema, que pone la pieza común.
-    final sheet = math.min(MediaQuery.sizeOf(context).height * 0.88, 680.0);
-    final content = sheet - 20 - MediaQueryData.fromView(View.of(context)).padding.bottom;
     return showGlassSheet<void>(
       context,
       // Hoja arrastrable: el contenido desplazable comparte el gesto con la
       // hoja, así tirar hacia abajo la cierra aunque la vista previa sea alta.
-      builder: (_) => LayoutBuilder(builder: (_, box) {
+      builder: (context) => LayoutBuilder(builder: (_, box) {
+        // Alto de la hoja entera, y el del contenido sin el tirador (20) ni la
+        // barra del sistema, que pone la pieza común. Se mide aquí para que
+        // siga a la pantalla al girarla con la hoja abierta.
+        final sheet = math.min(MediaQuery.sizeOf(context).height * 0.88, 680.0);
+        final content = sheet - 20 - MediaQueryData.fromView(View.of(context)).padding.bottom;
         final fraction = math.min(content / box.maxHeight, 1.0);
         return DraggableScrollableSheet(
           expand: false,
