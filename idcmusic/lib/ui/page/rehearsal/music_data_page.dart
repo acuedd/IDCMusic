@@ -5,6 +5,7 @@ import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/song_music_data.dart';
 import 'package:church_of_christ/model/song_music_data_model.dart';
 import 'package:church_of_christ/player/tone/tone_player.dart';
+import 'package:church_of_christ/ui/page/rehearsal/metronome_page.dart';
 import 'package:church_of_christ/ui/page/rehearsal/music_data_editor.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/ambient_page.dart';
@@ -94,7 +95,11 @@ class _MusicDataPageState extends State<MusicDataPage> {
         icon: Icons.music_note_rounded,
         title: 'Aún no hay datos musicales',
         message: 'Anota la tonalidad, el tempo y la nota con la que empieza cada voz.',
-        action: FilledButton(onPressed: _edit, child: const Text('Agregar datos')),
+        action: Column(mainAxisSize: MainAxisSize.min, children: [
+          FilledButton(onPressed: _edit, child: const Text('Agregar datos')),
+          const SizedBox(height: 8),
+          const _MetronomeButton(),
+        ]),
       );
 
   Widget _sheet(BuildContext context, SongMusicData data) {
@@ -108,11 +113,15 @@ class _MusicDataPageState extends State<MusicDataPage> {
     ];
     return ActionBarBody(
       bar: BottomActionBar(
-        primary: FilledButton.icon(
-          onPressed: chord.isEmpty ? null : () => _listen(chord),
-          icon: const Icon(Icons.graphic_eq_rounded),
-          label: const Text('Escuchar el acorde inicial', textAlign: TextAlign.center),
-        ),
+        primary: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          FilledButton.icon(
+            onPressed: chord.isEmpty ? null : () => _listen(chord),
+            icon: const Icon(Icons.graphic_eq_rounded),
+            label: const Text('Escuchar el acorde inicial', textAlign: TextAlign.center),
+          ),
+          const SizedBox(height: 4),
+          _MetronomeButton(bpm: data.bpm, meter: data.meter),
+        ]),
       ),
       child: Builder(
         builder: (context) => ListView(
@@ -125,6 +134,38 @@ class _MusicDataPageState extends State<MusicDataPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Abre el metrónomo con el tempo y el compás del canto, y los nombra.
+class _MetronomeButton extends StatelessWidget {
+  final int? bpm;
+  final TimeSignature? meter;
+  const _MetronomeButton({this.bpm, this.meter});
+
+  void _open(BuildContext context) {
+    final Widget page = MetronomePage(initialBpm: bpm, initialMeter: meter);
+    // Sobre la práctica, el mini reproductor sonaría encima de la mezcla. Con
+    // ShellScope la página no lo muestra, pero tampoco pinta su fondo.
+    final practicing = context.read<ChoralPracticeModel?>() != null;
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) =>
+          practicing ? AmbientBackground(child: ShellScope(hostsMiniPlayer: true, child: page)) : page,
+    )));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tempo = [bpm == null ? null : '$bpm BPM', meter?.label].nonNulls.join(' en ');
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+      ),
+      onPressed: () => _open(context),
+      icon: const Icon(Icons.timer_outlined),
+      label: Text(tempo.isEmpty ? 'Abrir metrónomo' : 'Abrir metrónomo · $tempo', textAlign: TextAlign.center),
     );
   }
 }
