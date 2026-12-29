@@ -118,6 +118,26 @@ void main() {
     expect(find.text(_hint), findsNothing);
   });
 
+  testWidgets('si la hoja ya ocupa el ancho, un doble toque tras pellizcar vuelve al inicio', (tester) async {
+    await pump(tester, await sheetFile(tester, 600, 800));
+    final before = tester.getRect(find.byType(RawImage));
+    expect(before.width, closeTo(390, 0.5));
+    final center = tester.getCenter(find.byType(InteractiveViewer));
+    final a = await tester.startGesture(center - const Offset(30, 0));
+    final b = await tester.startGesture(center + const Offset(30, 0));
+    await a.moveBy(const Offset(-60, 0));
+    await b.moveBy(const Offset(60, 0));
+    await tester.pump();
+    await a.up();
+    await b.up();
+    await tester.pumpAndSettle();
+    expect(zoom(tester).getMaxScaleOnAxis(), greaterThan(1.2));
+
+    await doubleTap(tester);
+    expect(zoom(tester), Matrix4.identity());
+    expect(tester.getRect(find.byType(RawImage)), before);
+  });
+
   testWidgets('TC-009 si la imagen no abre lo dice y no hay pista', (tester) async {
     await pump(tester, '/no/existe.png');
     expect(find.text('No se pudo abrir la imagen'), findsOneWidget);

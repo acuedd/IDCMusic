@@ -71,7 +71,9 @@ class _SheetMusicPageState extends State<SheetMusicPage> {
     final shown = applyBoxFit(BoxFit.contain, image, area.size).destination;
     final scale = math.min(area.width / shown.width, _maxScale);
     final atWidth = (_zoom.value.getMaxScaleOnAxis() - scale).abs() < 0.01;
-    if (atWidth) {
+    // Si la hoja ya ocupa el ancho sin ampliar, no hay otro tamaño al que ir.
+    final fitsAtStart = (scale - 1).abs() < 0.01;
+    if (atWidth || fitsAtStart) {
       _zoom.value = Matrix4.identity();
       return;
     }
