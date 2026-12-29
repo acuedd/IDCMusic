@@ -18,6 +18,7 @@ import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/haptics.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -41,6 +42,9 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
   /// La portada nunca se encoge por debajo de esto: en pantallas bajas el
   /// bloque de controles necesita sitio.
   static const double _minHero = 560;
+
+  /// Alcance del desenfoque del panel de mandos.
+  static const double _bleed = 84;
 
   final _scroll = ScrollController();
   Future<Map<dynamic, dynamic>>? _annotations;
@@ -186,7 +190,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
     // En pantallas anchas y apaisadas la letra, la cola y las notas van al lado.
     final panel = windowClassFor(context) == WindowClass.expanded && landscape;
     final wide = !panel && isTablet(size) && landscape;
-    final heroHeight = math.max(_minHero, panel ? size.height : size.height - _peek);
+    final heroHeight = math.max(_minHero, panel ? size.height : size.height - _peek - media.padding.bottom);
     final isFav = favouriteModel.isCollect(song);
     final framed = context.select<ThemeModel?, CoverStyle?>((m) => m?.coverStyle) == CoverStyle.framed;
 
@@ -217,13 +221,16 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
               children: <Widget>[
                 cover,
                 // Lo que asoma bajo la portada: letra (si la hay) y notas.
-                Padding(
-                  padding: EdgeInsets.only(top: 8, bottom: media.padding.bottom + 16),
-                  child: ReadableWidth(
-                    child: Column(children: [
-                      LyricsCard(song: song, future: _annotationsOf(song)),
-                      SongNotesCard(song: song),
-                    ]),
+                ColoredBox(
+                  color: framed ? Colors.transparent : Theme.of(context).scaffoldBackgroundColor,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 8, bottom: media.padding.bottom + 16),
+                    child: ReadableWidth(
+                      child: Column(children: [
+                        LyricsCard(song: song, future: _annotationsOf(song)),
+                        SongNotesCard(song: song),
+                      ]),
+                    ),
                   ),
                 ),
               ],
@@ -238,6 +245,10 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
 
   /// La portada a sangre, con los mandos encima (o al lado, si es [wide]). El
   /// fundido es oscuro en los dos temas: lo que va sobre él usa el oscuro.
+  ///
+  /// En teléfono el oscuro sigue [_bleed] por debajo, tapado después por el
+  /// fondo de las tarjetas: así el desenfoque del panel no recoge ese fondo,
+  /// que en tema claro le quitaría contraste a los iconos.
   Widget _immersive(SongModel songs, FavoriteModel favorites, Song song, bool isFav,
       {required bool panel, required bool wide}) {
     final padding = MediaQuery.paddingOf(context);
@@ -258,7 +269,15 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                 )
               : ReadableWidth(maxWidth: 640, child: controls),
     );
-    return Theme(data: _overlayTheme(context), child: wide ? _twoColumns(hero, controls) : hero);
+    if (wide) return _twoColumns(hero, controls);
+    return Theme(
+      data: _overlayTheme(context),
+      child: Stack(clipBehavior: Clip.none, children: [
+        if (!panel)
+          const Positioned(left: 0, right: 0, bottom: -_bleed, height: _bleed, child: ColoredBox(color: AppPalette.bg)),
+        Positioned.fill(child: hero),
+      ]),
+    );
   }
 
   /// La portada en un cuadro sobre la luz ambiental, con los colores del tema.

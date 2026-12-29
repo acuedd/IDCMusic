@@ -27,7 +27,10 @@ class PlayerHarness {
   late final DownloadModel downloads = DownloadModel();
   late final ThemeModel theme = ThemeModel();
 
-  PlayerHarness([List<Song>? queue]) {
+  /// Si los cantos traen letra.
+  final bool withLyrics;
+
+  PlayerHarness([List<Song>? queue, this.withLyrics = false]) {
     songs = SongModel(engine: engine)
       ..setQueue(queue ??
           [for (var i = 1; i <= 3; i++) Song(songid: i, title: 'Canto $i', author: 'Coro', url: 'https://x/$i.mp3')]);
@@ -47,7 +50,7 @@ class PlayerHarness {
     addTearDown(tester.view.reset);
     addTearDown(songs.dispose);
     final lyrics = LyricsRepository(
-      fetcher: (_) async => {'valido': 0},
+      fetcher: (_) async => withLyrics ? {'valido': 1, 'first_annotation': '# Letra\nPrimer verso\nSegundo verso'} : {'valido': 0},
       cache: LyricsCache(path: '${Directory.systemTemp.path}/player_${DateTime.now().microsecondsSinceEpoch}.json'),
     );
     await tester.runAsync(() async {

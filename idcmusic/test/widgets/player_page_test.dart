@@ -44,7 +44,7 @@ void main() {
   /// Letra solo para la canción 1; la 2 no tiene.
   final lyrics = LyricsRepository(
     fetcher: (id) async => id == '1'
-        ? {'valido': 1, 'first_annotation': '# Letra\nGrande es tu fidelidad\nOh Dios mi Padre'}
+        ? {'valido': 1, 'first_annotation': '# Letra\nOh Dios mi Padre\nNo cambias'}
         : {'valido': 0},
     cache: LyricsCache(path: '${Directory.systemTemp.path}/lyrics_test_${DateTime.now().microsecondsSinceEpoch}.json'),
   );
@@ -94,7 +94,7 @@ void main() {
 
       // El borde superior de la primera tarjeta (la letra) queda dentro de la
       // pantalla sin desplazar: es la pista de que hay más abajo.
-      expect(find.text('Letra'), findsOneWidget);
+      expect(find.text('LETRA'), findsOneWidget);
       final card = tester.getTopLeft(find.byType(LyricsCard));
       expect(card.dy, lessThan(size.height), reason: 'la tarjeta debe asomar');
       expect(card.dy, greaterThan(size.height * 0.6));
@@ -176,16 +176,16 @@ void main() {
     expect(find.byType(SongNotesCard), findsNothing);
     // La portada con los mandos dentro, a la izquierda del panel.
     final left = tester.getTopLeft(panel).dx;
-    expect(left, closeTo(1180 * 0.52, 1));
+    expect(left, closeTo(1180 * 0.52 + 12, 1));
     expect(tester.getTopRight(find.byTooltip('Compartir')).dx, lessThan(left));
-    expect(tester.getSize(panel).height, 820);
+    expect(tester.getSize(panel).height, 820 - 2 * 12);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('TC-006 en una pantalla muy ancha la portada no pasa de 640', (tester) async {
     useSize(tester, const Size(1366, 1024));
     await show(tester);
-    expect(tester.getTopLeft(find.byType(PlayerSidePanel)).dx, 640);
+    expect(tester.getTopLeft(find.byType(PlayerSidePanel)).dx, 640 + 12);
     expect(tester.takeException(), isNull);
   });
 

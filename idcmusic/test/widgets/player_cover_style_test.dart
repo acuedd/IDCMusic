@@ -2,7 +2,6 @@ import 'package:church_of_christ/model/ambient_color.dart';
 import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
-import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/player_controls_panel.dart';
 import 'package:church_of_christ/ui/widgets/player_framed_cover.dart';
 import 'package:church_of_christ/ui/widgets/player_hero.dart';
@@ -90,7 +89,7 @@ void main() {
     final player = PlayerHarness();
     player.theme.switchTheme(useDarkMode: false);
     await player.show(tester);
-    expect(Theme.of(tester.element(find.byType(GlassSurface).first)).brightness, Brightness.dark);
+    expect(Theme.of(tester.element(find.byType(PlayerControlsPanel))).brightness, Brightness.dark);
     final color = iconColor(tester, Icons.share)!;
     expect(color, AppPalette.muted);
     // El fundido acaba en AppPalette.bg; el panel va encima, algo más claro.
@@ -100,6 +99,36 @@ void main() {
           : AppPalette.surface2;
       expect(contrastRatio(color, fill), greaterThanOrEqualTo(4.5), reason: '$style');
     }
+  });
+
+  testWidgets('TC-012 en Vidrio claro, el desenfoque del panel no recoge el fondo claro de abajo', (tester) async {
+    final player = PlayerHarness();
+    player.theme
+      ..setVisualStyle(VisualStyle.glass)
+      ..switchTheme(useDarkMode: false);
+    await player.show(tester);
+    final panel = find.byType(PlayerControlsPanel);
+    final share = tester.getRect(find.descendant(of: panel, matching: find.byIcon(Icons.share)));
+    // Un punto del panel a la altura del borde inferior de los iconos, entre dos.
+    final x = tester.getCenter(find.descendant(of: panel, matching: find.byIcon(Icons.playlist_add))).dx - 36;
+    final pixel = await tester.runAsync(() async {
+      final image = await captureImage(tester.element(find.byType(MaterialApp)));
+      final bytes = (await image.toByteData())!;
+      final at = (share.bottom.round() * image.width + x.round()) * 4;
+      image.dispose();
+      return Color.fromARGB(255, bytes.getUint8(at), bytes.getUint8(at + 1), bytes.getUint8(at + 2));
+    });
+    expect(contrastRatio(AppPalette.muted, pixel!), greaterThanOrEqualTo(4.5), reason: '$pixel');
+  });
+
+  testWidgets('en dos columnas y tema claro, los mandos van fuera de la portada con los colores del tema',
+      (tester) async {
+    final player = PlayerHarness()..theme.switchTheme(useDarkMode: false);
+    await player.show(tester, size: const Size(960, 600));
+    expect(find.byType(PlayerHero), findsOneWidget);
+    expect(iconColor(tester, Icons.share), AppPalette.mutedLight);
+    final title = tester.widget<Text>(find.descendant(of: find.byType(PlayerOverlay), matching: find.text('Canto 1')));
+    expect(contrastRatio(title.style!.color!, AppPalette.bgLight), greaterThanOrEqualTo(4.5));
   });
 
   testWidgets('TC-012 en tema claro y en cuadro, los textos e iconos son oscuros', (tester) async {
