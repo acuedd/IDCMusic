@@ -33,4 +33,7 @@ class AppFeatures {
 
   /// Monitor vocal: necesita el micrófono y un isolate para analizarlo.
   static bool get pitchMonitor => _native;
+
+  /// Vibración como aviso: un navegador no la ofrece.
+  static bool get haptics => _native;
 }
