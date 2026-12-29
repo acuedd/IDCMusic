@@ -42,6 +42,7 @@ const _sheets = [
   'song_notes_sheet.dart',
   'sleep_timer_sheet.dart',
   'speed_sheet.dart',
+  'story_share_sheet.dart',
   'widget_mascot_sheet.dart',
 ];
 

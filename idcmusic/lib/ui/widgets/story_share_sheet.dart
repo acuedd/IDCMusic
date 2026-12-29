@@ -9,7 +9,7 @@ import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/story_preview_player.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
-import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_scroll_fill.dart';
 import 'package:church_of_christ/ui/widgets/story_share_deps.dart';
@@ -17,7 +17,6 @@ import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
 import 'package:church_of_christ/ui/widgets/story_lyric_blocks.dart';
 import 'package:church_of_christ/ui/widgets/story_share_options.dart';
 import 'package:church_of_christ/ui/widgets/story_video_options.dart';
-import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,28 +94,22 @@ class StoryShareSheet extends StatefulWidget {
     final images = service ?? StoryShareService();
     final videoService = video ?? StoryVideoService(images: images, localAudio: storyLocalAudio(context));
     final withVideo = videoSupported ?? videoService.isSupported;
-    final screen = MediaQuery.sizeOf(context).height;
-    final fraction = math.min(screen * 0.88, 680.0) / screen;
-    return showModalBottomSheet<void>(
-      context: context,
-      // Ya dibuja su propio tirador.
-      showDragHandle: false,
-      isScrollControlled: true,
-      // El fondo y el borde los pone la superficie de vidrio.
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      shape: const RoundedRectangleBorder(),
+    // Alto de la hoja entera, y el del contenido sin el tirador (20) ni la
+    // barra del sistema, que pone la pieza común.
+    final sheet = math.min(MediaQuery.sizeOf(context).height * 0.88, 680.0);
+    final content = sheet - 20 - MediaQueryData.fromView(View.of(context)).padding.bottom;
+    return showGlassSheet<void>(
+      context,
       // Hoja arrastrable: el contenido desplazable comparte el gesto con la
       // hoja, así tirar hacia abajo la cierra aunque la vista previa sea alta.
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: fraction,
-        maxChildSize: fraction,
-        minChildSize: fraction * 0.6,
-        builder: (_, controller) => GlassSurface(
-          layer: GlassLayer.floating,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          child: StoryShareSheet(
+      builder: (_) => LayoutBuilder(builder: (_, box) {
+        final fraction = math.min(content / box.maxHeight, 1.0);
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: fraction,
+          maxChildSize: fraction,
+          minChildSize: fraction * 0.6,
+          builder: (_, controller) => StoryShareSheet(
             song: song,
             service: images,
             lyricsCache: cache,
@@ -128,8 +121,8 @@ class StoryShareSheet extends StatefulWidget {
             devotional: devotional,
             scrollController: controller,
           ),
-        ),
-      ),
+        );
+      }),
     );
   }
 
@@ -433,7 +426,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: Column(children: [
               const StorySheetHeader(),
               const SizedBox(height: 12),

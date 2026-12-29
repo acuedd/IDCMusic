@@ -8,7 +8,7 @@ import 'package:church_of_christ/ui/widgets/story_video_options.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 
-/// Asa, título y para qué sirve la hoja «Compartir como estado».
+/// Título y para qué sirve la hoja «Compartir como estado».
 class StorySheetHeader extends StatelessWidget {
   const StorySheetHeader({super.key});
 
@@ -16,9 +16,6 @@ class StorySheetHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = AppPalette.mutedOf(context);
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      Container(
-          width: 36, height: 4, decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
-      const SizedBox(height: 10),
       const Text('Compartir como estado', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 2),
       Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(fontSize: 13, color: muted)),
