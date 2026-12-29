@@ -163,6 +163,24 @@ void main() {
           last: find.text('Himnos antiguos y nuevos para la reunión').last, scrollable: find.byType(ListView));
     });
 
+    testWidgets('búsqueda larga: la última fila queda sobre el mini reproductor', (tester) async {
+      final many = Catalog(songs: [for (var i = 0; i < 30; i++) song(i, 'Canto $i', 'Coro ${100 + i}')]);
+      pages.songModel.setQueue([many.songs.first]);
+      await pages.pump(tester, const SearchPage(input: 'coro'),
+          catalog: many, size: const Size(320, 568), textScale: 1.3);
+      await pages.settle(tester);
+      for (var i = 0; i < 30; i++) {
+        await tester.drag(find.byType(ListView), const Offset(0, -300), warnIfMissed: false);
+        await tester.pump();
+      }
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.state<ScrollableState>(_results).position.pixels, greaterThan(0), reason: 'la lista se desplaza');
+      expect(tester.getBottomLeft(find.text('Coro 129')).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byType(PlayerWidget)).dy));
+      expect(tester.takeException(), isNull);
+      await pages.close(tester);
+    });
+
     testWidgets('búsqueda sin resultados', (tester) async {
       await check(tester, const SearchPage(input: 'zzzzzz zzzzzz zzzzzz zzzzzz'),
           last: find.textContaining('Sin resultados para'));
