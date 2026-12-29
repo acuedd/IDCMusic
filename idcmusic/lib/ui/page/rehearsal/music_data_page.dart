@@ -5,6 +5,7 @@ import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/song_music_data.dart';
 import 'package:church_of_christ/model/song_music_data_model.dart';
 import 'package:church_of_christ/player/tone/tone_player.dart';
+import 'package:church_of_christ/ui/page/rehearsal/music_data_editor.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/bottom_action_bar.dart';
@@ -65,9 +66,21 @@ class _MusicDataPageState extends State<MusicDataPage> {
   @override
   Widget build(BuildContext context) {
     final data = context.watch<SongMusicDataModel>().dataFor(widget.song.key);
+    final empty = data == null || data.isEmpty;
+    // Sobre el fondo claro de Vidrio el acento no se lee bien.
+    final onLightGlass = isGlass(context) && !AppPalette.isDark(context);
     final content = Column(children: [
-      GlassTitleBar(title: 'Datos musicales', subtitle: widget.song.title),
-      Expanded(child: data == null || data.isEmpty ? _empty() : _sheet(context, data)),
+      GlassTitleBar(title: 'Datos musicales', subtitle: widget.song.title, actions: [
+        if (!empty)
+          TextButton(
+            style: onLightGlass
+                ? TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface)
+                : null,
+            onPressed: _edit,
+            child: const Text('Editar'),
+          ),
+      ]),
+      Expanded(child: empty ? _empty() : _sheet(context, data)),
     ]);
     // Sobre la práctica, el mini reproductor sonaría encima de la mezcla.
     return context.read<ChoralPracticeModel?>() == null
@@ -75,11 +88,13 @@ class _MusicDataPageState extends State<MusicDataPage> {
         : Scaffold(body: AmbientBackground(child: ReadableWidth(child: content)));
   }
 
-  Widget _empty() => const EmptyState(
+  void _edit() => unawaited(MusicDataEditor.show(context, song: widget.song));
+
+  Widget _empty() => EmptyState(
         icon: Icons.music_note_rounded,
         title: 'Aún no hay datos musicales',
         message: 'Anota la tonalidad, el tempo y la nota con la que empieza cada voz.',
-        action: FilledButton(onPressed: null, child: Text('Agregar datos')),
+        action: FilledButton(onPressed: _edit, child: const Text('Agregar datos')),
       );
 
   Widget _sheet(BuildContext context, SongMusicData data) {
