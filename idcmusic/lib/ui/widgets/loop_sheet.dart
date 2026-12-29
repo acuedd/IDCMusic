@@ -1,4 +1,5 @@
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -13,9 +14,8 @@ class LoopSheet extends StatelessWidget {
 
   static Future<void> show(BuildContext context) {
     final songModel = context.read<SongModel>();
-    return showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    return showGlassSheet<void>(
+      context,
       builder: (_) => ChangeNotifierProvider.value(value: songModel, child: const LoopSheet()),
     );
   }
@@ -38,8 +38,8 @@ class LoopSheet extends StatelessWidget {
     }
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 6, 24, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

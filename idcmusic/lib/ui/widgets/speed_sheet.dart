@@ -1,15 +1,16 @@
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// "1×", "0.85×", "1.5×".
+/// "1×", "0,85×", "1,5×".
 String speedLabel(double speed) {
   var s = speed.toStringAsFixed(2);
   if (s.endsWith('0')) s = s.substring(0, s.length - 1);
   if (s.endsWith('.0')) s = s.substring(0, s.length - 2);
-  return '$s×';
+  return '${s.replaceFirst('.', ',')}×';
 }
 
 /// "Original", "+1 semitono", "−2 semitonos".
@@ -28,9 +29,8 @@ class SpeedSheet extends StatelessWidget {
 
   static Future<void> show(BuildContext context) {
     final songModel = context.read<SongModel>();
-    return showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    return showGlassSheet<void>(
+      context,
       builder: (_) => ChangeNotifierProvider.value(value: songModel, child: const SpeedSheet()),
     );
   }
@@ -54,8 +54,8 @@ class SpeedSheet extends StatelessWidget {
     }
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 6, 24, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
