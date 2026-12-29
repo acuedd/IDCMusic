@@ -19,7 +19,7 @@ import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/sheet_music_actions.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
-import 'package:church_of_christ/ui/widgets/speed_sheet.dart';
+import 'package:church_of_christ/ui/widgets/speed_pitch_controls.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -393,51 +393,18 @@ class _SpeedPitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = model;
     final songSpeed = context.watch<SongModel>().speed;
-    final speed = m.mixing ? m.speed : songSpeed;
-    final muted = AppPalette.mutedOf(context);
-    final st = m.semitones;
     return _Panel(title: 'Velocidad y tono', children: [
-      Row(children: [
-        const Icon(Icons.speed, size: 20),
-        const SizedBox(width: 8),
-        const Expanded(child: Text('Velocidad')),
-        IconButton(
-          tooltip: 'Más lento',
-          onPressed: speed <= ChoralPracticeModel.minSpeed ? null : () => m.setSpeed(speed - SongModel.speedStep),
-          icon: const Icon(Icons.remove_circle_outline),
-        ),
-        SizedBox(width: 56, child: Text(speedLabel(speed), textAlign: TextAlign.center)),
-        IconButton(
-          tooltip: 'Más rápido',
-          onPressed: speed >= ChoralPracticeModel.maxSpeed ? null : () => m.setSpeed(speed + SongModel.speedStep),
-          icon: const Icon(Icons.add_circle_outline),
-        ),
-      ]),
-      Row(children: [
-        Icon(Icons.music_note, size: 20, color: m.pitchAvailable ? null : muted),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Tono', style: TextStyle(color: m.pitchAvailable ? null : muted)),
-            if (!m.pitchAvailable)
-              Text('No disponible en este dispositivo', style: TextStyle(fontSize: 12, color: muted)),
-          ]),
-        ),
-        IconButton(
-          tooltip: 'Bajar un semitono',
-          onPressed: !m.pitchAvailable || st <= ChoralPracticeModel.minSemitones ? null : () => m.setSemitones(st - 1),
-          icon: const Icon(Icons.remove_circle_outline),
-        ),
-        SizedBox(
-            width: 56,
-            child: Text(st == 0 ? 'Original' : (st > 0 ? '+$st' : '$st'),
-                textAlign: TextAlign.center, style: TextStyle(color: m.pitchAvailable ? null : muted))),
-        IconButton(
-          tooltip: 'Subir un semitono',
-          onPressed: !m.pitchAvailable || st >= ChoralPracticeModel.maxSemitones ? null : () => m.setSemitones(st + 1),
-          icon: const Icon(Icons.add_circle_outline),
-        ),
-      ]),
+      SpeedPitchControls(
+        speed: m.mixing ? m.speed : songSpeed,
+        minSpeed: ChoralPracticeModel.minSpeed,
+        maxSpeed: ChoralPracticeModel.maxSpeed,
+        onSpeed: m.setSpeed,
+        semitones: m.semitones,
+        minSemitones: ChoralPracticeModel.minSemitones,
+        maxSemitones: ChoralPracticeModel.maxSemitones,
+        onPitch: m.setSemitones,
+        pitchAvailable: m.pitchAvailable,
+      ),
     ]);
   }
 }
