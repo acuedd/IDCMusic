@@ -166,9 +166,25 @@ class RepertoirePage extends StatelessWidget {
         final name = await PlaylistDialogs.askName(context, title: 'Renombrar repertorio', initial: r.name);
         if (name != null) await model.rename(r.id, name);
       case 'delete':
+        if (!await _confirmDelete(context, r)) return;
         await model.delete(r.id);
         if (nav.canPop()) nav.pop();
     }
+  }
+
+  Future<bool> _confirmDelete(BuildContext context, Repertoire r) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Eliminar el repertorio?'),
+        content: Text('Se borra «${r.name}» con su lista de cantos.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Eliminar')),
+        ],
+      ),
+    );
+    return ok == true;
   }
 }
 
