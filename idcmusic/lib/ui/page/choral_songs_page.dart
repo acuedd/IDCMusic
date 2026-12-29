@@ -5,6 +5,7 @@ import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
+import 'package:church_of_christ/ui/widgets/rehearsal_mode_invite.dart';
 import 'package:church_of_christ/ui/widgets/result_section.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -46,9 +47,12 @@ class ChoralSongsPage extends StatelessWidget {
             child: Builder(
               builder: (context) => ListView.separated(
                 padding: EdgeInsets.only(top: 6, bottom: AmbientPage.bottomPadding(context)),
-                itemCount: groups.length,
-                separatorBuilder: (_, __) => const Divider(height: 1, indent: 20, endIndent: 20),
-                itemBuilder: (context, i) => _ChoralRow(song: groups[i]),
+                // La invitación al modo ensayo va delante de los cantos.
+                itemCount: groups.length + 1,
+                separatorBuilder: (_, i) =>
+                    i == 0 ? const SizedBox.shrink() : const Divider(height: 1, indent: 20, endIndent: 20),
+                itemBuilder: (context, i) =>
+                    i == 0 ? const RehearsalModeInvite() : _ChoralRow(song: groups[i - 1]),
               ),
             ),
           ),

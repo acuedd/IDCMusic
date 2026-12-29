@@ -125,6 +125,58 @@ void main() {
       m.dispose();
     });
 
+    test('TC-011: start(autoplay: false) carga la voz inicial sin reproducir', () async {
+      final m = ChoralPracticeModel(songModel: songModel, song: quieroCantar(), prefs: prefs);
+      await m.start(autoplay: false);
+      await tick();
+      expect(engine.calls, contains('setQueue:785@0'));
+      expect(engine.calls, isNot(contains('play')));
+      expect(songModel.currentSong.songid, 785);
+      expect(songModel.isPlaying, isFalse);
+      expect(songModel.isBuffering, isFalse);
+      m.dispose();
+    });
+
+    test('TC-012: start() reproduce', () async {
+      final m = ChoralPracticeModel(songModel: songModel, song: quieroCantar(), prefs: prefs);
+      await m.start();
+      await tick();
+      expect(songModel.isPlaying, isTrue);
+      m.dispose();
+    });
+
+    test('sin reproducción automática, lo que sonaba se detiene antes de cargar el canto', () async {
+      // El reproductor real sigue sonando al recibir otra cola si no se pausa.
+      for (final before in [Song(songid: 99, title: 'Otra', url: 'u'), quieroCantar().tracks.first.song]) {
+        songModel.setQueue([before]);
+        await songModel.open(startIndex: 0);
+        await tick();
+        expect(songModel.isPlaying, isTrue);
+        engine.calls.clear();
+        final m = ChoralPracticeModel(songModel: songModel, song: quieroCantar(), prefs: prefs);
+        await m.start(autoplay: false);
+        await tick();
+        expect(engine.calls, containsAllInOrder(['pause', 'setQueue:785@0']));
+        expect(engine.calls, isNot(contains('play')));
+        expect(songModel.isPlaying, isFalse);
+        m.dispose();
+        await tick();
+      }
+    });
+
+    test('TC-016: abierta en pausa, elegir otra voz la cambia y sigue en pausa', () async {
+      final m = ChoralPracticeModel(songModel: songModel, song: quieroCantar(), prefs: prefs);
+      await m.start(autoplay: false);
+      await tick();
+      engine.calls.clear();
+      await m.selectVoice(m.song.tracks[1]);
+      await tick();
+      expect(songModel.currentSong.songid, 783);
+      expect(engine.calls, ['setQueue:783@0']);
+      expect(songModel.isPlaying, isFalse);
+      m.dispose();
+    });
+
     test('cambiar de voz mantiene la posición y sigue sonando', () async {
       final m = await started();
       engine.emit(isPlaying: true, at: const Duration(seconds: 42));

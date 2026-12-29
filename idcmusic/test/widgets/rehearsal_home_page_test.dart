@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
@@ -141,6 +142,93 @@ void main() {
     await tester.tap(find.byTooltip('Planes'));
     await tester.pumpAndSettle();
     expect(find.byType(RehearsalPlansPage), findsOneWidget);
+    songModel.dispose();
+  });
+
+  group('salir del modo ensayo', () {
+    late AppModeModel mode;
+
+    Future<void> pump(WidgetTester tester, {Size size = const Size(390, 844), double textScale = 1}) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      mode = AppModeModel(prefs: StorageManager.sharedPreferences);
+      await mode.setMode(AppMode.rehearsal);
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppModeModel>.value(value: mode),
+          ChangeNotifierProvider<HomeModel>(
+              create: (_) => _LoadedHomeModel(Catalog(songs: canto('Abres caminos', 10)))),
+          ChangeNotifierProvider<DownloadModel>.value(value: _Downloads({})),
+        ],
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: const RehearsalHomePage(),
+        ),
+      ));
+      await tester.pump();
+      songModel.dispose();
+    }
+
+    testWidgets('TC-001: la cabecera lleva «Planes» y «Salir», que se anuncia completo', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester);
+      expect(find.byTooltip('Planes'), findsOneWidget);
+      expect(find.text('Salir'), findsOneWidget);
+      expect(
+          tester.getSemantics(find.bySemanticsLabel('Salir del modo ensayo')),
+          isSemantics(label: 'Salir del modo ensayo', isButton: true, hasTapAction: true));
+      expect(tester.getSize(find.widgetWithText(TextButton, 'Salir')).height, greaterThanOrEqualTo(48));
+      semantics.dispose();
+    });
+
+    testWidgets('TC-002: «Salir» pasa a clásico y lo guarda', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Salir'));
+      await tester.pump();
+      expect(mode.mode, AppMode.classic);
+      expect(StorageManager.sharedPreferences.getString(AppModeModel.kAppMode), 'classic');
+    });
+
+    testWidgets('TC-003: el aviso ofrece «Deshacer», que devuelve al modo ensayo', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Salir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Modo ensayo desactivado'), findsOneWidget);
+      await tester.tap(find.text('Deshacer'));
+      await tester.pump();
+      expect(mode.mode, AppMode.rehearsal);
+    });
+
+    testWidgets('el aviso se va solo', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Salir'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Modo ensayo desactivado'), findsNothing);
+    });
+
+    testWidgets('TC-005: con 320 pt y texto ×1,3 la cabecera no desborda', (tester) async {
+      await pump(tester, size: const Size(320, 640), textScale: 1.3);
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.widgetWithText(TextButton, 'Salir')).right, lessThanOrEqualTo(320));
+    });
+  });
+
+  testWidgets('sin AppModeModel en el árbol no hay «Salir»', (tester) async {
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<HomeModel>(create: (_) => _LoadedHomeModel(Catalog.empty)),
+        ChangeNotifierProvider<DownloadModel>.value(value: _Downloads({})),
+      ],
+      child: const MaterialApp(home: RehearsalHomePage()),
+    ));
+    await tester.pump();
+    expect(find.text('Salir'), findsNothing);
     songModel.dispose();
   });
 }

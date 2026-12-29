@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
@@ -397,5 +398,77 @@ void main() {
     await tester.pump();
     expect(find.byIcon(Icons.library_music), findsNothing);
     await unmount(tester);
+  });
+
+  group('arranque según el modo de la app', () {
+    Future<FakeRehearsalEngine> openPractice(WidgetTester tester,
+        {AppMode? mode, bool mix = false, bool? autoplay}) async {
+      tester.view.physicalSize = const Size(411, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final mixer = FakeRehearsalEngine();
+      final appMode = AppModeModel(prefs: StorageManager.sharedPreferences);
+      if (mode != null) await appMode.setMode(mode);
+      await tester.runAsync(() async {
+        await tester.pumpWidget(MultiProvider(
+          providers: [
+            Provider<LyricsRepository>.value(value: lyrics),
+            ChangeNotifierProvider<SongModel>.value(value: songModel),
+            ChangeNotifierProvider<DownloadModel>.value(value: FakeDownloads(mix ? {11, 12, 13} : {})),
+            if (mode != null) ChangeNotifierProvider<AppModeModel>.value(value: appMode),
+          ],
+          child: MaterialApp(
+              home: ChoralPracticePage(song: trio, engineFactory: () => mixer, autoplay: autoplay)),
+        ));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+      return mixer;
+    }
+
+    Future<void> tapPlay(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Reproducir'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      songModel.dispose();
+    }
+
+    testWidgets('TC-014: en modo ensayo la voz espera a «Reproducir»', (tester) async {
+      await openPractice(tester, mode: AppMode.rehearsal);
+      expect(songModel.currentSong.songid, 11);
+      expect(engine.playing, isFalse);
+      await tapPlay(tester);
+      expect(engine.playing, isTrue);
+      expect(find.byTooltip('Pausar'), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('TC-014: en modo ensayo la mezcla espera a «Reproducir»', (tester) async {
+      final mixer = await openPractice(tester, mode: AppMode.rehearsal, mix: true);
+      expect(mixer.loaded, hasLength(3));
+      expect(mixer.current.playing, isFalse);
+      await tapPlay(tester);
+      expect(mixer.current.playing, isTrue);
+      await close(tester);
+    });
+
+    for (final mode in [AppMode.classic, null]) {
+      testWidgets('TC-015: ${mode == null ? 'sin AppModeModel' : 'en modo clásico'} suena al abrir', (tester) async {
+        await openPractice(tester, mode: mode);
+        expect(engine.playing, isTrue);
+        await close(tester);
+      });
+    }
+
+    testWidgets('«autoplay» explícito manda sobre el modo', (tester) async {
+      await openPractice(tester, mode: AppMode.rehearsal, autoplay: true);
+      expect(engine.playing, isTrue);
+      await close(tester);
+    });
   });
 }
