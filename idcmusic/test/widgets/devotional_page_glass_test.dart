@@ -67,9 +67,13 @@ void main() {
   testWidgets('TC-001 el marcador guarda y el día anterior muestra su mensaje, sobre vidrio', (tester) async {
     final model = await pump(tester);
     expect(find.byType(AmbientBackground), findsOneWidget);
-    expect(find.descendant(of: chip(today), matching: find.byType(GlassSurface)), findsOneWidget);
+    // Los siete días comparten una superficie.
+    Element panelOf(DateTime d) =>
+        find.ancestor(of: chip(d), matching: find.byType(GlassSurface)).evaluate().single;
+    expect(panelOf(today), same(panelOf(DateTime(2027, 6, 9))));
+    expect(layerAround(tester, chip(today)), GlassLayer.base);
     expect(layerAround(tester, find.text(messageFor(today).text)), GlassLayer.raised);
-    expect(layerAround(tester, find.text('Canción del día')), GlassLayer.base);
+    expect(layerAround(tester, find.text('Canción del día')), GlassLayer.raised);
     expect(layerAround(tester, find.text('PARA ORAR')), GlassLayer.base);
 
     final save = find.byTooltip('Guardar devocional');
@@ -90,6 +94,14 @@ void main() {
     final selected = tester.widget<Semantics>(
         find.descendant(of: chip(yesterday), matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.selected != null)));
     expect(selected.properties.selected, isTrue);
+  });
+
+  testWidgets('en gama alta el devocional completo desenfoca como máximo tres superficies', (tester) async {
+    await pump(tester);
+    expect(find.text('Escuchar ahora'), findsOneWidget);
+    expect(find.text('PARA ORAR'), findsOneWidget);
+    final blurs = find.byType(BackdropFilter, skipOffstage: false).evaluate().length;
+    expect(blurs, inInclusiveRange(1, 3));
   });
 
   testWidgets('TC-002 sin canto ni oración no hay sus acciones y sí la reflexión', (tester) async {

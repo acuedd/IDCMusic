@@ -1,6 +1,5 @@
 import 'package:church_of_christ/model/daily_message_model.dart' show dayKey;
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
-import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 
@@ -23,14 +22,16 @@ class DevotionalDayStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final days = Row(
+      children: [
+        for (var i = _stripDays - 1; i >= 0; i--)
+          Expanded(child: _chip(context, DateTime(today.year, today.month, today.day - i))),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: Row(
-        children: [
-          for (var i = _stripDays - 1; i >= 0; i--)
-            Expanded(child: _chip(context, DateTime(today.year, today.month, today.day - i))),
-        ],
-      ),
+      // Una sola superficie para los siete: cada una cuesta un desenfoque.
+      child: isGlass(context) ? GlassSurface(padding: const EdgeInsets.all(4), child: days) : days,
     );
   }
 
@@ -71,11 +72,7 @@ class DevotionalDayStrip extends StatelessWidget {
         button: true,
         selected: active,
         child: glass
-            ? GlassSurface(
-                layer: active ? GlassLayer.raised : GlassLayer.base,
-                borderRadius: radius,
-                child: active ? _accented(context, radius, content) : content,
-              )
+            ? (active ? _accented(context, radius, content) : content)
             : Material(
                 color: active ? onGradient : Colors.white.withValues(alpha: 0.12),
                 borderRadius: radius,

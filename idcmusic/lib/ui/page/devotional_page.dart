@@ -288,6 +288,7 @@ class _Hero extends StatelessWidget {
     final glass = isGlass(context);
     final color = glass ? Theme.of(context).colorScheme.onSurface : _onHero;
     final soft = color.withValues(alpha: 0.85);
+    final rowTokens = GlassTokens.of(GlassLayer.base, dark: AppPalette.isDark(context));
     final size = message.text.length < 80 ? 30.0 : (message.text.length < 130 ? 28.0 : 26.0);
     final song = this.song;
     final content = Padding(
@@ -307,7 +308,15 @@ class _Hero extends StatelessWidget {
           if (song != null) ...[
             const SizedBox(height: 28),
             if (glass)
-              GlassSurface(padding: const EdgeInsets.all(10), child: _songRow(song, color, soft))
+              // Solo el relleno: el panel que la contiene ya desenfoca.
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: rowTokens.fill,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: rowTokens.border),
+                ),
+                child: Padding(padding: const EdgeInsets.all(10), child: _songRow(song, color, soft)),
+              )
             else
               _songRow(song, color, soft),
             const SizedBox(height: 18),
