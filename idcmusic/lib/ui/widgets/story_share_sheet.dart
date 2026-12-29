@@ -13,6 +13,7 @@ import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_playback_pause.dart';
 import 'package:church_of_christ/ui/widgets/story_scroll_fill.dart';
+import 'package:church_of_christ/ui/widgets/story_share_button.dart';
 import 'package:church_of_christ/ui/widgets/story_share_deps.dart';
 import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
 import 'package:church_of_christ/ui/widgets/story_lyric_blocks.dart';
@@ -50,6 +51,7 @@ class StoryShareSheet extends StatefulWidget {
     this.mascot,
     this.devotional,
     this.scrollController,
+    this.outcome,
   });
 
   final Song song;
@@ -80,6 +82,9 @@ class StoryShareSheet extends StatefulWidget {
   /// Controlador de la hoja arrastrable que la contiene.
   final ScrollController? scrollController;
 
+  /// Resultado de la hoja del sistema, si los servicios lo anotan en él.
+  final StoryShareOutcome? outcome;
+
   static Future<void> show(BuildContext context, Song song,
       {StoryShareService? service,
       LyricsCache? lyricsCache,
@@ -92,8 +97,10 @@ class StoryShareSheet extends StatefulWidget {
       DevotionalText? devotional}) {
     final cache = lyricsCache ?? storyAppLyricsCache(context);
     final widgetMascot = mascot ?? storyWidgetMascot(context);
-    final images = service ?? StoryShareService();
-    final videoService = video ?? StoryVideoService(images: images, localAudio: storyLocalAudio(context));
+    final outcome = StoryShareOutcome();
+    final images = service ?? StoryShareService(sharer: outcome.send);
+    final videoService = video ??
+        StoryVideoService(images: images, localAudio: storyLocalAudio(context), sharer: outcome.send);
     final withVideo = videoSupported ?? videoService.isSupported;
     return showGlassSheet<void>(
       context,
@@ -123,6 +130,7 @@ class StoryShareSheet extends StatefulWidget {
             mascot: widgetMascot,
             devotional: devotional,
             scrollController: controller,
+            outcome: outcome,
           ),
         );
       }),
@@ -199,7 +207,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   @override
   void initState() {
     super.initState();
-    _playback = StoryPlaybackPause(context);
+    _playback = StoryPlaybackPause(context, isPreviewing: () => _previewing);
     _loadLyrics();
     _loadCover();
     if (widget.video != null) _loadPrefs();
@@ -253,7 +261,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     _positionSub?.cancel();
     _playingSub?.cancel();
     _preview?.dispose();
-    _playback.release(); // después de callar la preescucha
+    _playback.close(); // después de callar la preescucha
     _cover?.dispose();
     super.dispose();
   }
@@ -318,6 +326,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     final player = _player();
     _sawPlaying = false;
     setState(() => _previewing = true);
+    _playback.check();
     try {
       await player.play(source, _start);
     } catch (e) {
@@ -366,12 +375,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     _stopPreview();
     setState(() => _busy = true);
     try {
-      if (_asVideo) {
-        await _shareVideo();
-      } else {
-        await _shareImage();
-      }
-      _playback.keepPaused();
+      await _playback.share(_asVideo ? _shareVideo : _shareImage, widget.outcome);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       debugPrint('StoryShareSheet: $e');
@@ -476,17 +480,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48), shape: const StadiumBorder()),
-                  onPressed: _busy ? null : _share,
-                  icon: _busy
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.ios_share_rounded),
-                  label: Text(_busy && _asVideo ? 'Creando vídeo…' : 'Compartir estado'),
-                ),
-              ),
+              StoryShareButton(busy: _busy, asVideo: _asVideo, onPressed: _share),
             ]),
           ),
         ),

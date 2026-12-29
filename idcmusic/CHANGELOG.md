@@ -5,7 +5,7 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 Al compartir un estado, el canto que suena ya no se mezcla con el fragmento que eliges.
 
 ### Corregido
-* «Compartir como estado» pausa el canto que está sonando para que puedas escuchar y elegir el fragmento sin que se crucen. Si cierras sin compartir, el canto continúa.
+* «Compartir como estado» pausa el canto que está sonando para que puedas escuchar y elegir el fragmento sin que se crucen. Si cierras sin compartir, el canto continúa, salvo que haya vencido el temporizador de apagado.
 
 ## [4.9.0] - 29 de diciembre de 2026
 Nuevo estilo «Vidrio», con superficies translúcidas y luz según la portada; y Acaplayer también se abre en el navegador, en acaplayer.info/app.
