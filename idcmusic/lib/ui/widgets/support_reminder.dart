@@ -1,3 +1,4 @@
+import 'package:church_of_christ/model/home_notices_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/ui/widgets/coffee_sheet.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
@@ -19,6 +20,12 @@ class SupportReminder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final support = context.read<SupportModel>();
+    // Responder aquí también espacia los demás avisos de Inicio.
+    void answered() {
+      support.snoozeReminder();
+      context.read<HomeNoticesModel?>()?.markCoffeeAnswered();
+    }
+
     final muted = AppPalette.mutedOf(context);
     final accent = AppPalette.accentOnOf(context);
     return Padding(
@@ -41,7 +48,7 @@ class SupportReminder extends StatelessWidget {
             ),
             TextButton(
               onPressed: () {
-                support.snoozeReminder();
+                answered();
                 CoffeeSheet.show(context);
               },
               child: const Text('Colaborar'),
@@ -50,7 +57,7 @@ class SupportReminder extends StatelessWidget {
               tooltip: 'Ahora no',
               iconSize: 18,
               visualDensity: VisualDensity.compact,
-              onPressed: support.snoozeReminder,
+              onPressed: answered,
               icon: Icon(Icons.close, color: muted),
             ),
           ],
