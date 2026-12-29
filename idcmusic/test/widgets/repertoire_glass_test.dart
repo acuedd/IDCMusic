@@ -9,6 +9,8 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/page/rehearsal/repertoire_page.dart';
 import 'package:church_of_christ/ui/widgets/bottom_action_bar.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter/material.dart';
@@ -152,6 +154,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Renombrar'), findsOneWidget);
     expect(find.text('Eliminar'), findsOneWidget);
+  });
+
+  testWidgets('«Agregar canto» se elige en una hoja de vidrio, con un solo tirador', (tester) async {
+    await pump(tester, keys: const ['un dia ire']);
+    await tester.tap(find.text('Agregar canto'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    Finder inSheet(Type type) => find.descendant(of: sheet, matching: find.byType(type));
+    expect(tester.widget<GlassSurface>(inSheet(GlassSurface)).layer, GlassLayer.floating);
+    expect(inSheet(GlassSheetHandle), findsOneWidget);
+    expect(inSheet(BackdropFilter), findsOneWidget);
+    expect(find.byType(BackdropFilter).evaluate().length, lessThanOrEqualTo(3));
+    expect(tester.widget<BottomSheet>(sheet).showDragHandle, isFalse);
+
+    await tester.tap(find.text('Abres caminos'));
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    expect(reps.repertoires.single.songKeys, ['un dia ire', 'abres caminos']);
   });
 
   testWidgets('cabe a 320 con la letra al doble y el pie no tapa el último canto', (tester) async {

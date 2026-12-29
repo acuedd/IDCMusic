@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/rehearsal_plans_model.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:flutter/material.dart';
 
 /// Secciones guardadas de un canto (las de la práctica coral).
@@ -20,9 +21,8 @@ List<String> savedSectionNames(String songKey) {
 /// Elige un ítem del plan en tres pasos: canto → voz → secciones guardadas
 /// (opcional, solo si el canto tiene). Null si se cancela.
 Future<PlanItem?> pickPlanItem(BuildContext context, List<ChoralSong> songs) async {
-  final song = await showModalBottomSheet<ChoralSong>(
-    context: context,
-    isScrollControlled: true,
+  final song = await showGlassSheet<ChoralSong>(
+    context,
     builder: (ctx) => DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.7,

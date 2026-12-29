@@ -11,6 +11,7 @@ import 'package:church_of_christ/ui/widgets/crossfade_sheet.dart';
 import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/loop_sheet.dart';
+import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/playlists/song_picker_sheet.dart';
 import 'package:church_of_christ/ui/widgets/song_list_carrousel.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
@@ -25,9 +26,14 @@ import '../model/song_model_test.dart' show FakeEngine;
 
 /// Hojas que se abren con la pieza común.
 const _sheets = [
+  '../page/rehearsal/plan_song_picker.dart',
+  '../page/rehearsal/repertoire_page.dart',
+  'choral_mix_section.dart',
+  'choral_section_chips.dart',
   'coffee_sheet.dart',
   'crossfade_sheet.dart',
   'loop_sheet.dart',
+  'lyrics_card.dart',
   'playback_controls_tile.dart',
   'playlists/add_to_playlist_sheet.dart',
   'playlists/song_picker_sheet.dart',
@@ -171,6 +177,8 @@ void main() {
       CrossfadeSheet: CrossfadeSheet.show,
       SongNotesSheet: (context) => SongNotesSheet.show(context, song),
       LoopSheet: LoopSheet.show,
+      LyricsSheet: (context) => LyricsSheet.show(context,
+          song: song, blocks: [for (var i = 0; i < 30; i++) LyricBlock.stanza(['Verso $i', 'que sigue'])]),
       SongListCarousel: SongListCarousel.show,
     };
     cases.forEach((type, open) {
