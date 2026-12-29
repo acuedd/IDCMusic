@@ -5,13 +5,14 @@ import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/album_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
-import 'package:church_of_christ/ui/widgets/player_widget.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/play_shuffle_row.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
-import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -20,7 +21,7 @@ class ArtistDetailPage extends StatelessWidget {
   final String artistName;
 
   /// Dentro de otra pantalla (el panel de Biblioteca): sin «Atrás», sin mini
-  /// reproductor y sin `Scaffold` propios.
+  /// reproductor y sin `Scaffold` ni fondo propios.
   final bool embedded;
   const ArtistDetailPage({super.key, required this.artistName, this.embedded = false});
 
@@ -35,7 +36,6 @@ class ArtistDetailPage extends StatelessWidget {
 
     if (artist == null) {
       return _page(
-        context,
         SafeArea(
           child: Column(children: [
             if (embedded)
@@ -55,52 +55,52 @@ class ArtistDetailPage extends StatelessWidget {
       });
 
     return _page(
-      context,
-      ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          _Hero(artist: artist, showBack: !embedded),
-          _Actions(songs: sorted),
-          if (artist.albums.isNotEmpty)
-            _Shelf(
-              title: 'Álbumes',
-              count: artist.albums.length,
-              cardSize: 132,
-              albums: artist.albums,
-              subtitleOf: (c) {
-                final y = catalog.yearOf(c);
-                final n = catalog.songsOfCollection(c).length;
-                return '${y != null ? '$y · ' : ''}${_songs(n)}';
-              },
+      Builder(
+        builder: (context) => ListView(
+          padding: EdgeInsets.only(bottom: AmbientPage.bottomPadding(context)),
+          children: [
+            _Hero(artist: artist, showBack: !embedded),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: PlayShuffleRow(
+                onPlay: () => SongListPage.play(context, sorted),
+                onShuffle: sorted.length > 1 ? () => SongListPage.play(context, sorted, shuffle: true) : null,
+              ),
             ),
-          if (artist.appearsIn.isNotEmpty)
-            _Shelf(
-              title: 'Aparece en',
-              count: artist.appearsIn.length,
-              cardSize: 110,
-              albums: artist.appearsIn,
-              subtitleOf: (c) {
-                final k = Catalog.normalize(c.name_collection ?? '');
-                final n = artist.songs.where((s) => Catalog.normalize(s.name_collection ?? '') == k).length;
-                return '${c.fullname ?? ''} · $n';
-              },
-            ),
-          _SongsSection(artist: artist, sorted: sorted),
-          const SizedBox(height: 24),
-        ],
+            if (artist.albums.isNotEmpty)
+              _Shelf(
+                title: 'Álbumes',
+                count: artist.albums.length,
+                cardSize: 132,
+                albums: artist.albums,
+                subtitleOf: (c) {
+                  final y = catalog.yearOf(c);
+                  final n = catalog.songsOfCollection(c).length;
+                  return '${y != null ? '$y · ' : ''}${_songs(n)}';
+                },
+              ),
+            if (artist.appearsIn.isNotEmpty)
+              _Shelf(
+                title: 'Aparece en',
+                count: artist.appearsIn.length,
+                cardSize: 110,
+                albums: artist.appearsIn,
+                subtitleOf: (c) {
+                  final k = Catalog.normalize(c.name_collection ?? '');
+                  final n = artist.songs.where((s) => Catalog.normalize(s.name_collection ?? '') == k).length;
+                  return '${c.fullname ?? ''} · $n';
+                },
+              ),
+            _SongsSection(artist: artist, sorted: sorted),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _page(BuildContext context, Widget content) {
-    final body = ReadableWidth(child: content);
-    if (embedded) return Material(color: Theme.of(context).scaffoldBackgroundColor, child: body);
-    final songModel = context.watch<SongModel>();
-    return Scaffold(
-      bottomNavigationBar: songModel.hasSongs ? BottomAppBar(child: PlayerWidget(songModel)) : null,
-      body: body,
-    );
-  }
+  Widget _page(Widget content) => embedded
+      ? Material(type: MaterialType.transparency, child: ReadableWidth(child: content))
+      : AmbientPage(child: content);
 }
 
 String _songs(int n) => n == 1 ? '1 canción' : '$n canciones';
@@ -112,7 +112,6 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = Theme.of(context).scaffoldBackgroundColor;
     final dur = Catalog.durationOf(artist.songs);
     final nAlbums = artist.albums.length;
     final info = [
@@ -120,50 +119,11 @@ class _Hero extends StatelessWidget {
       '$nAlbums ${nAlbums == 1 ? 'álbum' : 'álbumes'}',
       if (dur != null) Catalog.formatDuration(dur),
     ].join(' · ');
-    final covers = artist.albums.take(4).toList();
 
     return SizedBox(
       height: 250,
       child: Stack(fit: StackFit.expand, children: [
-        LayoutBuilder(builder: (context, box) {
-          final w = box.maxWidth / 2, h = box.maxHeight / 2;
-          final s = w > h ? w : h;
-          Widget tile(int i) {
-            final c = covers.isEmpty ? null : covers[i % covers.length];
-            return SizedBox(
-              width: w,
-              height: h,
-              child: ClipRect(
-                child: OverflowBox(
-                  maxWidth: s,
-                  maxHeight: s,
-                  child: CoverArt(
-                    imageUrl: c?.path_image,
-                    label: c?.name_collection ?? artist.name,
-                    seed: c?.id ?? artist.id,
-                    size: s,
-                    radius: 0,
-                  ),
-                ),
-              ),
-            );
-          }
-
-          return Column(children: [
-            Row(children: [tile(0), tile(1)]),
-            Row(children: [tile(2), tile(3)]),
-          ]);
-        }),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.transparent, bg],
-              stops: const [0.2, 1.0],
-            ),
-          ),
-        ),
+        _FadedCovers(artist: artist),
         if (showBack)
           Positioned(
             top: MediaQuery.paddingOf(context).top + 4,
@@ -190,40 +150,67 @@ class _Hero extends StatelessWidget {
   }
 }
 
-class _Actions extends StatelessWidget {
-  final List<Song> songs;
-  const _Actions({required this.songs});
+/// Mosaico de portadas que se funde con el fondo del estilo activo.
+class _FadedCovers extends StatelessWidget {
+  final ArtistStats artist;
+  const _FadedCovers({required this.artist});
+
+  static LinearGradient _fade(Color from, Color to) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [from, to],
+        stops: const [0.2, 1.0],
+      );
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Row(children: [
-        Expanded(
-          child: LabeledActionButton(
-            filled: true,
-            onPressed: () => SongListPage.play(context, songs),
-            icon: Icons.play_arrow,
-            label: 'Reproducir',
-          ),
-        ),
-        if (songs.length > 1) ...[
-          const SizedBox(width: 12),
-          Expanded(
-            child: LabeledActionButton(
-              filled: true,
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-                foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
+    // El fondo de Vidrio no es de un solo color: se desvanece el propio
+    // mosaico para que no quede un borde contra las luces.
+    if (isGlass(context)) {
+      return ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: _fade(Colors.black, Colors.transparent).createShader,
+        child: _mosaic(),
+      );
+    }
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(gradient: _fade(Colors.transparent, Theme.of(context).scaffoldBackgroundColor)),
+      child: _mosaic(),
+    );
+  }
+
+  Widget _mosaic() {
+    final covers = artist.albums.take(4).toList();
+    return LayoutBuilder(builder: (context, box) {
+      final w = box.maxWidth / 2, h = box.maxHeight / 2;
+      final s = w > h ? w : h;
+      Widget tile(int i) {
+        final c = covers.isEmpty ? null : covers[i % covers.length];
+        return SizedBox(
+          width: w,
+          height: h,
+          child: ClipRect(
+            child: OverflowBox(
+              maxWidth: s,
+              maxHeight: s,
+              child: CoverArt(
+                imageUrl: c?.path_image,
+                label: c?.name_collection ?? artist.name,
+                seed: c?.id ?? artist.id,
+                size: s,
+                radius: 0,
               ),
-              onPressed: () => SongListPage.play(context, songs, shuffle: true),
-              icon: Icons.shuffle,
-              label: 'Aleatorio',
             ),
           ),
-        ],
-      ]),
-    );
+        );
+      }
+
+      return Column(children: [
+        Row(children: [tile(0), tile(1)]),
+        Row(children: [tile(2), tile(3)]),
+      ]);
+    });
   }
 }
 
@@ -243,6 +230,7 @@ class _Shelf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final muted = mutedOnAmbient(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _SectionTitle(title: title, trailing: '$count'),
       SizedBox(
@@ -269,7 +257,10 @@ class _Shelf extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(c.name_collection ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.M(context)),
-                  Text(subtitleOf(c), maxLines: 1, overflow: TextOverflow.ellipsis, style: GetTextStyle.S(context)),
+                  Text(subtitleOf(c),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GetTextStyle.S(context).copyWith(color: muted)),
                 ]),
               ),
             );
@@ -295,7 +286,7 @@ class _SectionTitle extends StatelessWidget {
         Expanded(child: Text(title, style: GetTextStyle.L(context))),
         if (trailing != null)
           onTap == null
-              ? Text(trailing!, style: GetTextStyle.S(context))
+              ? Text(trailing!, style: GetTextStyle.S(context).copyWith(color: mutedOnAmbient(context)))
               : TextButton(
                   onPressed: onTap,
                   child: Text(trailing!, style: TextStyle(color: accent)),
@@ -361,8 +352,15 @@ class _SongsSectionState extends State<_SongsSection> {
             ],
           ),
         ),
-      for (final s in visible.take(5))
-        SongItem(song: s, songs: all, index: all.indexOf(s)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: GlassSurface(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(children: [
+            for (final s in visible.take(5)) SongItem(song: s, songs: all, index: all.indexOf(s)),
+          ]),
+        ),
+      ),
       if (visible.length > 5)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

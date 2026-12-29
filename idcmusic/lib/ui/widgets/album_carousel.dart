@@ -1,84 +1,59 @@
-
-
-
 import 'package:church_of_christ/model/choral_practice.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
-import 'package:church_of_christ/ui/widgets/labeled_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/provider/provider_widget.dart';
-import 'package:church_of_christ/ui/page/song_list_page.dart';
 
-class AlbumCarousel extends StatefulWidget{
+/// Cantos numerados de un álbum, en un panel. Los pide al servidor.
+class AlbumCarousel extends StatefulWidget {
   final String? input;
 
-  const AlbumCarousel({super.key, this.input});
+  /// Recibe los cantos cuando llegan; no se llama si el álbum viene vacío.
+  final ValueChanged<List<Song>>? onLoaded;
+
+  const AlbumCarousel({super.key, this.input, this.onLoaded});
 
   @override
-  _AlbumCarouselState createState() => _AlbumCarouselState();
+  State<AlbumCarousel> createState() => _AlbumCarouselState();
 }
 
-class _AlbumCarouselState extends State<AlbumCarousel>{  
-  
+class _AlbumCarouselState extends State<AlbumCarousel> {
+  static List<Song> _songsOf(AlbumListModel model) =>
+      withoutChoral(convertResponseToListSong(model.list["resources"] ?? []));
+
+  Future<void> _load(AlbumListModel model) async {
+    await model.initData();
+    if (!mounted) return;
+    final songs = _songsOf(model);
+    if (songs.isNotEmpty) widget.onLoaded?.call(songs);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ProviderWidget<AlbumListModel>(  
-      onModelReady: (model) async{
-        await model.initData();
-      },
+    return ProviderWidget<AlbumListModel>(
+      onModelReady: _load,
       model: AlbumListModel(input: widget.input),
-      builder: (context, model, child){
-        List<Song> mylist = withoutChoral(convertResponseToListSong(model.list["resources"] ?? []));
-        //print(mylist);
-        return mylist.length == 0
-          ? Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: <Widget>[
-                Center(child: Text("Cargando..."),),
-                Loader(),
-              ],
-            )
-          : Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Row(children: [
-                  Expanded(
-                    child: LabeledActionButton(
-              onPressed: () => SongListPage.play(context, mylist),
-              icon: Icons.play_arrow,
-              label: 'Reproducir',
+      builder: (context, model, child) {
+        final songs = _songsOf(model);
+        if (songs.isEmpty) {
+          return const Column(children: [Center(child: Text("Cargando...")), Loader()]);
+        }
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: GlassSurface(
+            child: ListView.builder(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: songs.length,
+              itemBuilder: (context, i) => SongItem(song: songs[i], index: i, songs: songs, notShowImage: true),
             ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: LabeledActionButton(
-              onPressed: () => SongListPage.play(context, mylist, shuffle: true),
-              icon: Icons.shuffle,
-              label: 'Aleatorio',
-            ),
-                  ),
-                ]),
-              ),
-              Container( 
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  physics: new NeverScrollableScrollPhysics(),
-                  scrollDirection: Axis.vertical,
-                  itemCount: mylist.length,
-                  itemBuilder: (BuildContext context, int index){              
-                    Song data = mylist[index];           
-                    return SongItem(song: data,index: index, songs: mylist, notShowImage: true,);
-                  }
-                ),
-              )
-            ],
-          );        
+          ),
+        );
       },
     );
   }
 }
-

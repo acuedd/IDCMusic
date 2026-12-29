@@ -1,12 +1,10 @@
-import 'package:church_of_christ/utils/downloads_flag.dart';
-import 'package:church_of_christ/utils/adaptive.dart';
-
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
-import 'package:church_of_christ/ui/page/player_page.dart';
-import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/playlists/playlist_actions.dart';
 import 'package:church_of_christ/ui/widgets/playlists/playlist_dialogs.dart';
 import 'package:church_of_christ/ui/widgets/playlists/song_picker_sheet.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
@@ -32,8 +30,8 @@ class PlaylistPage extends StatelessWidget {
     final playlist = model.byId(playlistId);
     if (playlist == null) {
       // Se eliminó mientras estaba abierta.
-      return Scaffold(
-        body: ReadableWidth(child: SafeArea(
+      return AmbientPage(
+        child: SafeArea(
           child: Column(children: [
             const AppBarCarrousel(title: 'Lista'),
             Expanded(
@@ -41,11 +39,12 @@ class PlaylistPage extends StatelessWidget {
                     child: Text('Esta lista ya no existe',
                         style: GetTextStyle.M(context)))),
           ]),
-        )),
+        ),
       );
     }
-    return Scaffold(
-      body: ReadableWidth(child: SafeArea(
+    return AmbientPage(
+      child: SafeArea(
+        bottom: false,
         child: Column(children: [
           AppBarCarrousel(
             title: playlist.name,
@@ -61,9 +60,9 @@ class PlaylistPage extends StatelessWidget {
               ],
             ),
           ),
-          Expanded(child: _content(context, playlist)),
+          Expanded(child: _content(playlist)),
         ]),
-      )),
+      ),
     );
   }
 
@@ -94,187 +93,144 @@ class PlaylistPage extends StatelessWidget {
     }
   }
 
-  void _play(BuildContext context, List<Song> queue) {
-    final songModel = context.read<SongModel>();
-    songModel.setSongs(queue, context);
-    songModel.setCurrentIndex(0);
-    Navigator.push(context,
-        MaterialPageRoute(builder: (_) => const PlayPage(nowPlay: true)));
-  }
-
-  Widget _content(BuildContext context, Playlist playlist) {
-    final accent = Theme.of(context).colorScheme.secondary;
+  Widget _content(Playlist playlist) {
     final songs = playlist.songs;
-    final n = songs.length;
-    final style = OutlinedButton.styleFrom(
-      foregroundColor: accent,
-      side: BorderSide(color: accent),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    );
-    final header = <Widget>[
-      const SizedBox(height: 8),
-      Center(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20.0),
-          child: playlist.coverImage.isEmpty
-              ? Container(
-                  height: 140,
-                  width: 140,
-                  color: accent.withValues(alpha: 0.15),
-                  child: Icon(Icons.queue_music, size: 64, color: accent),
-                )
-              : SizedBox(
-                  height: 140,
-                  width: 140,
-                  child: Utils.image(playlist.coverImage,
-                      fit: BoxFit.cover,
-                      cacheWidth: (140 * MediaQuery.devicePixelRatioOf(context)).round(),
-                      cacheHeight: (140 * MediaQuery.devicePixelRatioOf(context)).round())),
-        ),
-      ),
-      const SizedBox(height: 12),
-      Center(
-        child: Text(
-            '$n ${n == 1 ? "canción" : "canciones"} · solo en este dispositivo',
-            style: GetTextStyle.S(context)),
-      ),
-      const SizedBox(height: 16),
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          if (songs.isNotEmpty)
-            OutlinedButton.icon(
-              style: style,
-              onPressed: () => _play(context, songs),
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Reproducir'),
-            ),
-          if (songs.length > 1)
-            OutlinedButton.icon(
-              style: style,
-              onPressed: () =>
-                  _play(context, context.read<SongModel>().shuffled(songs)),
-              icon: const Icon(Icons.shuffle),
-              label: const Text('Aleatorio'),
-            ),
-          OutlinedButton.icon(
-            style: style,
-            onPressed: () => SongPickerSheet.show(context, playlist),
-            icon: const Icon(Icons.add),
-            label: const Text('Agregar'),
-          ),
-          if (songs.isNotEmpty && kDownloadsEnabled)
-            DownloadAllButton(
-                songs: () async => List<Song>.of(songs), outlined: true),
-        ],
-      ),
-      const SizedBox(height: 12),
-    ];
-
     if (songs.isEmpty) {
-      return ListView(
-        children: [
-          ...header,
-          Padding(
-            padding: const EdgeInsets.all(32),
-            child: Text(
-              'Esta lista está vacía. Toca «Agregar» o mantén presionada una canción en cualquier pantalla.',
-              textAlign: TextAlign.center,
-              style: GetTextStyle.M(context),
+      return Builder(
+        builder: (context) => ListView(
+          padding: EdgeInsets.only(bottom: AmbientPage.bottomPadding(context)),
+          children: [
+            _header(context, playlist),
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Text(
+                'Esta lista está vacía. Toca «Agregar canciones» o mantén presionada una canción en cualquier pantalla.',
+                textAlign: TextAlign.center,
+                style: GetTextStyle.M(context),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
 
     return SongListFilter(
       screenKey: 'playlist',
       songs: songs,
-      builder: (context, visible, controls) {
-        // Con otro orden o filtros, reordenar a mano no tiene sentido.
-        final reorderable = visible.length == songs.length &&
-            [
-              for (var i = 0; i < songs.length; i++)
-                identical(visible[i], songs[i])
-            ].every((x) => x);
-        if (!reorderable) {
-          return ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: [
-                ...header,
-                controls,
-                if (visible.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text('Sin resultados',
-                        textAlign: TextAlign.center,
-                        style: GetTextStyle.M(context)),
-                  ),
-                for (var i = 0; i < visible.length; i++)
-                  SongItem(
-                      song: visible[i],
-                      songs: visible,
-                      index: i,
-                      notShowImage: true),
-              ]);
-        }
-        return ReorderableListView.builder(
-          padding: const EdgeInsets.only(bottom: 24),
-          header: Column(children: [...header, controls]),
-          itemCount: songs.length,
-          onReorder: (oldIndex, newIndex) => context
-              .read<PlaylistsModel>()
-              .moveSong(playlist.id, oldIndex, newIndex),
-          itemBuilder: (context, i) {
-            final song = songs[i];
-            return Dismissible(
-              key: ValueKey('${playlist.id}-${Playlist.idOf(song)}'),
-              direction: DismissDirection.endToStart,
-              background: Container(
-                color: Theme.of(context).colorScheme.errorContainer,
-                alignment: Alignment.centerRight,
-                padding: const EdgeInsets.only(right: 24),
-                child: Icon(Icons.delete_outline,
-                    color: Theme.of(context).colorScheme.onErrorContainer),
-              ),
-              onDismissed: (_) {
-                final model = context.read<PlaylistsModel>();
-                model.removeSong(playlist.id, song);
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text('"${song.title ?? ''}" quitada de la lista'),
-                  duration: const Duration(seconds: 3),
-                  action: SnackBarAction(
-                      label: 'Deshacer',
-                      onPressed: () => model.addSong(playlist.id, song)),
-                ));
-              },
-              child: Row(
-                children: [
-                  Expanded(
-                      child: SongItem(
-                          song: song,
-                          songs: songs,
-                          index: i,
-                          notShowImage: true)),
-                  ReorderableDragStartListener(
-                    index: i,
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 12),
-                      child: Icon(Icons.drag_handle,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withValues(alpha: 0.4)),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
+      // La cabecera se va con el desplazamiento y el panel ocupa el resto: así
+      // un solo panel envuelve la lista sin montar todas sus filas.
+      builder: (context, visible, controls) => NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverToBoxAdapter(
+            child: Column(children: [_header(context, playlist), controls, const SizedBox(height: 8)]),
+          ),
+        ],
+        body: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: GlassSurface(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            child: _rows(context, playlist, visible),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, Playlist playlist) {
+    final accent = Theme.of(context).colorScheme.secondary;
+    final n = playlist.songs.length;
+    final px = (140 * MediaQuery.devicePixelRatioOf(context)).round();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20.0),
+          child: SizedBox.square(
+            dimension: 140,
+            child: playlist.coverImage.isEmpty
+                ? ColoredBox(
+                    color: accent.withValues(alpha: 0.15),
+                    child: Icon(Icons.queue_music, size: 64, color: accent),
+                  )
+                : Utils.image(playlist.coverImage, fit: BoxFit.cover, cacheWidth: px, cacheHeight: px),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          '$n ${n == 1 ? "canción" : "canciones"} · solo en este dispositivo',
+          textAlign: TextAlign.center,
+          style: GetTextStyle.SM(context).copyWith(color: mutedOnAmbient(context)),
+        ),
+        const SizedBox(height: 16),
+        PlaylistActions(songs: playlist.songs, onAdd: () => SongPickerSheet.show(context, playlist)),
+      ]),
+    );
+  }
+
+  Widget _rows(BuildContext context, Playlist playlist, List<Song> visible) {
+    final songs = playlist.songs;
+    final padding = EdgeInsets.only(top: 6, bottom: AmbientPage.bottomPadding(context));
+    if (visible.isEmpty) {
+      return ListView(primary: true, padding: padding, children: [
+        Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text('Sin resultados', textAlign: TextAlign.center, style: GetTextStyle.M(context)),
+        ),
+      ]);
+    }
+    // Con otro orden o filtros, reordenar a mano no tiene sentido.
+    final reorderable = visible.length == songs.length &&
+        [for (var i = 0; i < songs.length; i++) identical(visible[i], songs[i])].every((x) => x);
+    if (!reorderable) {
+      return ListView.builder(
+        primary: true,
+        padding: padding,
+        itemCount: visible.length,
+        itemBuilder: (context, i) => SongItem(song: visible[i], songs: visible, index: i, notShowImage: true),
+      );
+    }
+    return ReorderableListView.builder(
+      primary: true,
+      padding: padding,
+      itemCount: songs.length,
+      onReorder: (oldIndex, newIndex) => context.read<PlaylistsModel>().moveSong(playlist.id, oldIndex, newIndex),
+      itemBuilder: (context, i) => _reorderableRow(context, playlist, i),
+    );
+  }
+
+  Widget _reorderableRow(BuildContext context, Playlist playlist, int i) {
+    final song = playlist.songs[i];
+    final colors = Theme.of(context).colorScheme;
+    return Dismissible(
+      key: ValueKey('${playlist.id}-${Playlist.idOf(song)}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: colors.errorContainer,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 24),
+        child: Icon(Icons.delete_outline, color: colors.onErrorContainer),
+      ),
+      onDismissed: (_) {
+        final model = context.read<PlaylistsModel>();
+        model.removeSong(playlist.id, song);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('"${song.title ?? ''}" quitada de la lista'),
+          duration: const Duration(seconds: 3),
+          action: SnackBarAction(label: 'Deshacer', onPressed: () => model.addSong(playlist.id, song)),
+        ));
       },
+      child: Row(
+        children: [
+          Expanded(child: SongItem(song: song, songs: playlist.songs, index: i, notShowImage: true)),
+          ReorderableDragStartListener(
+            index: i,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Icon(Icons.drag_handle, color: colors.onSurface.withValues(alpha: 0.4)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
