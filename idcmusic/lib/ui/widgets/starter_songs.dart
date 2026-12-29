@@ -1,8 +1,8 @@
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/ui/widgets/result_section.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
-import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -36,14 +36,9 @@ class StarterSongs extends StatelessWidget {
   Widget build(BuildContext context) {
     final songs = pick(context.watch<HistoryModel>(), context.watch<HomeModel>());
     if (songs.isEmpty) return const SizedBox.shrink();
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-        child: Text('EMPIEZA POR ESTAS',
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppPalette.mutedOf(context))),
-      ),
-      for (final (i, s) in songs.indexed) SongItem(key: ValueKey('starter-${s.songid}'), song: s, songs: songs, index: i),
+    return ResultSection(title: 'Empieza por estas', children: [
+      for (final (i, s) in songs.indexed)
+        SongItem(key: ValueKey('starter-${s.songid}'), song: s, songs: songs, index: i),
     ]);
   }
 }

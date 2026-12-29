@@ -414,35 +414,39 @@ class _AlbumCard extends StatelessWidget {
     final n = catalog.songsOfCollection(collection).length;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: GlassSurface(
-        blur: false,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: () => Navigator.push(context, SlideLeftRouteBuilder(AlbumsPage(collection))),
-          child: Container(
-            width: 148,
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CoverArt(
-                    imageUrl: collection.path_image,
-                    label: collection.name_collection ?? '',
-                    seed: collection.id,
-                    size: 132,
-                    radius: 14),
-                const SizedBox(height: 6),
-                Text(collection.name_collection ?? '',
-                    style: GetTextStyle.M(context), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text('${collection.fullname ?? ''} · $n',
-                    style: GetTextStyle.S(context).copyWith(color: AppPalette.mutedOf(context)),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
-              ],
+      // La fila deja alto de sobra para la letra grande: la tarjeta no lo llena.
+      child: Align(
+          alignment: Alignment.topCenter,
+          child: GlassSurface(
+            blur: false,
+            borderRadius: BorderRadius.circular(20),
+            child: InkWell(
+              onTap: () => Navigator.push(context, SlideLeftRouteBuilder(AlbumsPage(collection))),
+              child: Container(
+                width: 148,
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CoverArt(
+                        imageUrl: collection.path_image,
+                        label: collection.name_collection ?? '',
+                        seed: collection.id,
+                        size: 132,
+                        radius: 14),
+                    const SizedBox(height: 6),
+                    Text(collection.name_collection ?? '',
+                        style: GetTextStyle.M(context), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text('${collection.fullname ?? ''} · $n',
+                        style: GetTextStyle.S(context).copyWith(color: AppPalette.mutedOf(context)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
+          )),
     );
   }
 }

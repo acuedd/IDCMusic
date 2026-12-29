@@ -104,6 +104,14 @@ void main() {
     });
   }
 
+  testWidgets('la tarjeta de un álbum acaba donde acaba su texto', (tester) async {
+    await tabs.pump(tester, const HomePage(), size: const Size(390, 1200));
+    final title = find.text('Himnos del alba');
+    final card = tester.getRect(find.ancestor(of: title, matching: find.byType(GlassSurface)));
+    expect(card.bottom - tester.getRect(title).bottom, lessThan(30));
+    await tabs.close(tester);
+  });
+
   testWidgets('las superficies que se desplazan no desenfocan', (tester) async {
     await tabs.pump(tester, const HomePage());
     expect(find.byType(GlassSurface), findsWidgets);

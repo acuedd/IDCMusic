@@ -12,6 +12,7 @@ import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/repertoires_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/service/deep_link_service.dart';
@@ -147,6 +148,7 @@ class ContentTabs {
         ChangeNotifierProvider<FavoriteModel>(create: (_) => _Favorites(favorites)),
         ChangeNotifierProvider<HistoryModel>(create: (_) => _History(history)),
         ChangeNotifierProvider<LocalSongsModel>(create: (_) => LocalSongsModel(pick: () async => [])),
+        ChangeNotifierProvider<SongNotesModel>(create: (_) => SongNotesModel()),
         ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel(store: FakeCoffeeStore())),
         ListenableProvider<DailyMessageModel?>.value(value: daily),
         Provider<DeepLinkHandler>(create: (_) => DeepLinkHandler(), dispose: (_, h) => h.dispose()),
