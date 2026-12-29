@@ -84,7 +84,7 @@ class PlayerOverlay extends StatelessWidget {
           ),
         ),
         const LoopChip(),
-        Player(songData: songModel, downloadData: downloadModel, nowPlay: nowPlay, compact: true),
+        Player(nowPlay: nowPlay),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
           child: Row(
