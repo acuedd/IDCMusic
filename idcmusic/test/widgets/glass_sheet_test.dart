@@ -29,6 +29,7 @@ const _sheets = [
   'crossfade_sheet.dart',
   'loop_sheet.dart',
   'playback_controls_tile.dart',
+  'playlists/add_to_playlist_sheet.dart',
   'playlists/song_picker_sheet.dart',
   'song_actions_sheet.dart',
   'song_list_carrousel.dart',
