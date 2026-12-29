@@ -1,6 +1,23 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [Sin publicar]
+
+### Inicio
+* Tras una semana de uso, un aviso discreto invita a calificar la app en la tienda. Con «Ahora no» tarda un mes de uso en volver; si calificas, no vuelve.
+* En Android, tras dos semanas de uso, una sugerencia única de EnUnisono, el himnario del mismo autor.
+* Nunca hay dos avisos a la vez ni en días seguidos; el recordatorio del café tiene prioridad.
+* «Temas» solo aparece cuando hay dos o más para elegir.
+
+### Información
+* Nueva fila «¿Necesitas un himnario?», que abre EnUnisono (no en iPhone ni iPad).
+
+## [4.9.1] - 29 de diciembre de 2026
+Al compartir un estado, el canto que suena ya no se mezcla con el fragmento que eliges.
+
+### Corregido
+* «Compartir como estado» pausa el canto que está sonando para que puedas escuchar y elegir el fragmento sin que se crucen. Si cierras sin compartir, el canto continúa, salvo que haya vencido el temporizador de apagado.
+
 ## [4.9.0] - 29 de diciembre de 2026
 Nuevo estilo «Vidrio», con superficies translúcidas y luz según la portada; y Acaplayer también se abre en el navegador, en acaplayer.info/app.
 

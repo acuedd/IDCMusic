@@ -58,6 +58,39 @@ class HomeSectionTitle extends StatelessWidget {
   }
 }
 
+/// Bloque «Temas»: fichas con los temas del catálogo. Con uno solo no hay nada
+/// que elegir y no se pinta.
+class HomeThemesSection extends StatelessWidget {
+  final List<String> themes;
+  final void Function(String theme) onTheme;
+  const HomeThemesSection({super.key, required this.themes, required this.onTheme});
+
+  @override
+  Widget build(BuildContext context) {
+    if (themes.length < 2) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const HomeSectionTitle(title: 'Temas'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: GlassSurface(
+            blur: false,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final t in themes) ActionChip(label: Text(t), onPressed: () => onTheme(t)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Aleatorio sobre todo el catálogo, Favoritas y Mis listas con sus conteos.
 
 class QuickCard extends StatelessWidget {
