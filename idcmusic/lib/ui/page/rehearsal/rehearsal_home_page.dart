@@ -1,3 +1,4 @@
+import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
@@ -45,6 +46,21 @@ class _RehearsalHomePageState extends State<RehearsalHomePage> {
     return _songs;
   }
 
+  /// Vuelve al modo clásico. El mensajero se toma antes: al cambiar de modo
+  /// el shell quita esta página.
+  void _exit(AppModeModel mode) {
+    final messenger = ScaffoldMessenger.of(context);
+    mode.setMode(AppMode.classic);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: const Text('Modo ensayo desactivado'),
+        // Con acción, por defecto se queda hasta que la tocan.
+        persist: false,
+        action: SnackBarAction(label: 'Deshacer', onPressed: () => mode.setMode(AppMode.rehearsal)),
+      ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final catalog = context.select<HomeModel, Catalog>((h) => h.catalog);
@@ -67,6 +83,15 @@ class _RehearsalHomePageState extends State<RehearsalHomePage> {
                 icon: const Icon(Icons.event_note_rounded),
                 onPressed: () => RehearsalPlansPage.open(context),
               ),
+              if (context.read<AppModeModel?>() case final mode?)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  ),
+                  onPressed: () => _exit(mode),
+                  child: const Text('Salir', semanticsLabel: 'Salir del modo ensayo'),
+                ),
             ],
           ),
           Expanded(child: songs.isEmpty
