@@ -12,8 +12,7 @@ class ResultSection extends StatelessWidget {
 
   /// La sección sigue en un [ResultPanel] aparte.
   final bool continues;
-  const ResultSection(
-      {super.key, required this.title, required this.children, this.trailing, this.continues = false});
+  const ResultSection({super.key, required this.title, required this.children, this.trailing, this.continues = false});
 
   @override
   Widget build(BuildContext context) {
@@ -52,12 +51,29 @@ class ResultPanel extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: GlassSurface(
-          borderRadius:
-              BorderRadius.vertical(top: first ? radius : Radius.zero, bottom: last ? radius : Radius.zero),
+          blur: false,
+          borderRadius: BorderRadius.vertical(top: first ? radius : Radius.zero, bottom: last ? radius : Radius.zero),
           padding: EdgeInsets.only(top: first ? 6 : 0, bottom: last ? 6 : 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
         ),
       ),
     );
   }
+}
+
+/// Panel de una lista larga: una sola superficie que llega hasta el pie, con
+/// la lista (bajo demanda) desplazándose dentro.
+class ListPanel extends StatelessWidget {
+  final Widget child;
+  const ListPanel({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: GlassSurface(
+          blur: false,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          child: child,
+        ),
+      );
 }

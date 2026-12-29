@@ -1,7 +1,9 @@
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/empty_state.dart';
+import 'package:church_of_christ/ui/widgets/result_section.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -64,8 +66,7 @@ class _LocalTabState extends State<LocalTab> with AutomaticKeepAliveClientMixin 
   @override
   bool get wantKeepAlive => true;
 
-  void _toggle(Song s) =>
-      setState(() => _selected.contains(_id(s)) ? _selected.remove(_id(s)) : _selected.add(_id(s)));
+  void _toggle(Song s) => setState(() => _selected.contains(_id(s)) ? _selected.remove(_id(s)) : _selected.add(_id(s)));
 
   Future<void> _deleteSelected(LocalSongsModel model) async {
     final toDelete = model.songs.where((s) => _selected.contains(_id(s))).toList();
@@ -99,9 +100,13 @@ class _LocalTabState extends State<LocalTab> with AutomaticKeepAliveClientMixin 
     return ListTile(
       dense: true,
       leading: Checkbox(value: checked, onChanged: (_) => _toggle(s)),
-      title: Text(s.title ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
+      title: Text(s.title ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-      subtitle: Text(s.author ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
+      subtitle: Text(s.author ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
       onTap: () => _toggle(s),
     );
@@ -114,11 +119,14 @@ class _LocalTabState extends State<LocalTab> with AutomaticKeepAliveClientMixin 
     final songs = model.songs;
 
     if (songs.isEmpty) {
-      return const EmptyState(
-        icon: Icons.folder_open,
-        title: 'Sin archivos locales',
-        message: 'Importa canciones de tu teléfono para escucharlas aquí',
-        action: ImportLocalButton(),
+      return const SafeArea(
+        top: false,
+        child: EmptyState(
+          icon: Icons.folder_open,
+          title: 'Sin archivos locales',
+          message: 'Importa canciones de tu teléfono para escucharlas aquí',
+          action: ImportLocalButton(),
+        ),
       );
     }
 
@@ -133,7 +141,7 @@ class _LocalTabState extends State<LocalTab> with AutomaticKeepAliveClientMixin 
               _manage
                   ? '${_selected.length} de ${songs.length} seleccionadas'
                   : '${_plural(songs.length, 'canción', 'canciones')} · $mb MB',
-              style: GetTextStyle.S(context),
+              style: GetTextStyle.S(context).copyWith(color: mutedOnAmbient(context)),
             ),
           ),
           if (_manage)
@@ -179,28 +187,30 @@ class _LocalTabState extends State<LocalTab> with AutomaticKeepAliveClientMixin 
             Row(children: [
               Expanded(
                 child: LabeledActionButton(
-              onPressed: () => SongListPage.play(context, songs),
-              icon: Icons.play_arrow,
-              label: 'Reproducir',
-            ),
+                  onPressed: () => SongListPage.play(context, songs),
+                  icon: Icons.play_arrow,
+                  label: 'Reproducir',
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: LabeledActionButton(
-              onPressed: () => SongListPage.play(context, songs, shuffle: true),
-              icon: Icons.shuffle,
-              label: 'Aleatorio',
-            ),
+                  onPressed: () => SongListPage.play(context, songs, shuffle: true),
+                  icon: Icons.shuffle,
+                  label: 'Aleatorio',
+                ),
               ),
             ]),
           ]),
         ),
       Expanded(
-        child: ListView.builder(
-          padding: const EdgeInsets.only(bottom: 24),
-          itemCount: songs.length,
-          itemBuilder: (context, i) =>
-              _manage ? _manageRow(context, songs[i]) : SongItem(song: songs[i], songs: songs, index: i),
+        child: ListPanel(
+          child: ListView.builder(
+            padding: EdgeInsets.only(bottom: AmbientPage.bottomPadding(context)),
+            itemCount: songs.length,
+            itemBuilder: (context, i) =>
+                _manage ? _manageRow(context, songs[i]) : SongItem(song: songs[i], songs: songs, index: i),
+          ),
         ),
       ),
     ]);

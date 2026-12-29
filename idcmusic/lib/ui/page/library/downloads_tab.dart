@@ -96,11 +96,14 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
     }
 
     if (all.isEmpty) {
-      return const EmptyState(
-        icon: Icons.cloud_download_outlined,
-        title: 'Aún no tienes descargas',
-        message: 'Descarga canciones con el icono de nube en cualquier lista',
-        action: ExploreCatalogButton(),
+      return const SafeArea(
+        top: false,
+        child: EmptyState(
+          icon: Icons.cloud_download_outlined,
+          title: 'Aún no tienes descargas',
+          message: 'Descarga canciones con el icono de nube en cualquier lista',
+          action: ExploreCatalogButton(),
+        ),
       );
     }
 
@@ -136,7 +139,7 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
                   ? '${_selected.length} de ${all.length} seleccionadas'
                   : '${_plural(all.length, 'canción', 'canciones')} · '
                       '${(dm.totalBytes / (1024 * 1024)).toStringAsFixed(0)} MB',
-              style: GetTextStyle.S(context),
+              style: GetTextStyle.S(context).copyWith(color: mutedOnAmbient(context)),
             ),
           ),
           if (_manage)
@@ -180,14 +183,16 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
           (_DlSort.recent, 'Recientes'),
         ], _sort, (v) => setState(() => _sort = v)),
       Expanded(
-        child: ListView.builder(
-          padding: const EdgeInsets.only(bottom: 24),
-          itemCount: rows.length,
-          itemBuilder: (context, i) => switch (rows[i]) {
-            _Header(:final text) => _header(context, text),
-            _Item(:final value, :final index) =>
-              _manage ? _manageRow(context, value) : SongItem(song: value, songs: songs, index: index),
-          },
+        child: ListPanel(
+          child: ListView.builder(
+            padding: EdgeInsets.only(bottom: AmbientPage.bottomPadding(context)),
+            itemCount: rows.length,
+            itemBuilder: (context, i) => switch (rows[i]) {
+              _Header(:final text) => _header(context, text),
+              _Item(:final value, :final index) =>
+                _manage ? _manageRow(context, value) : SongItem(song: value, songs: songs, index: index),
+            },
+          ),
         ),
       ),
     ]);

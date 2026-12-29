@@ -22,10 +22,20 @@ class GlassSurface extends StatefulWidget {
   /// 16 en las cuatro esquinas si no se indica.
   final BorderRadius? borderRadius;
   final EdgeInsetsGeometry? padding;
+
+  /// Con `false` no lleva filtro en ningún nivel. Para lo que va sobre el
+  /// fondo ambiental sin nada que se mueva detrás: ahí el desenfoque no se
+  /// nota y encarece cada fotograma del desplazamiento.
+  final bool blur;
   final Widget child;
 
   const GlassSurface(
-      {super.key, this.layer = GlassLayer.base, this.borderRadius, this.padding, required this.child});
+      {super.key,
+      this.layer = GlassLayer.base,
+      this.borderRadius,
+      this.padding,
+      this.blur = true,
+      required this.child});
 
   @override
   State<GlassSurface> createState() => _GlassSurfaceState();
@@ -63,7 +73,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
       ),
       child: Material(type: MaterialType.transparency, child: child),
     );
-    if (tokens.blurSigma > 0) {
+    if (widget.blur && tokens.blurSigma > 0) {
       glass = BackdropFilter(
         filter: ImageFilter.blur(sigmaX: tokens.blurSigma, sigmaY: tokens.blurSigma),
         child: glass,

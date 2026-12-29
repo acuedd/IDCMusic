@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
@@ -10,19 +12,19 @@ import 'package:church_of_christ/ui/page/rehearsal/repertoire_page.dart';
 import 'package:church_of_christ/model/smart_lists.dart';
 import 'package:church_of_christ/ui/page/choral_songs_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
-import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/playlists/playlist_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/empty_state.dart';
-import 'package:church_of_christ/ui/widgets/player_widget.dart';
+import 'package:church_of_christ/ui/widgets/ambient_page.dart';
+import 'package:church_of_christ/ui/widgets/result_section.dart';
 import 'package:church_of_christ/ui/widgets/playlists/playlist_dialogs.dart';
-import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Pestaña "Listas": listas de reproducción creadas por el usuario.
+/// Pestaña «Listas»: las inteligentes, las del usuario y, en modo ensayo, los
+/// repertorios, cada grupo en su panel.
 class PlaylistsPage extends StatelessWidget {
   /// Con [showBack] se abre como pantalla propia (desde Inicio) y no como pestaña.
   final bool showBack;
@@ -34,10 +36,21 @@ class PlaylistsPage extends StatelessWidget {
     if (created != null && context.mounted) PlaylistPage.open(context, created.id);
   }
 
+  /// Encabezado y panel de un grupo. Con muchas filas, en tramos seguidos: así
+  /// la lista solo monta los cercanos.
+  static List<Widget> _section(String title, List<Widget> rows) {
+    const chunk = 20;
+    return [
+      ResultSection(title: title, continues: rows.length > chunk, children: rows.take(chunk).toList()),
+      for (var i = chunk; i < rows.length; i += chunk)
+        ResultPanel(
+            first: false, last: i + chunk >= rows.length, children: rows.sublist(i, math.min(i + chunk, rows.length))),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final playlists = context.watch<PlaylistsModel>().playlists;
-    final songModel = context.watch<SongModel>();
     final rehearsal = AppModeModel.watchMode(context) == AppMode.rehearsal;
     // Se recalculan en cada visita; no se guardan.
     final smart = SmartLists.build(
@@ -47,15 +60,16 @@ class PlaylistsPage extends StatelessWidget {
       downloads: context.watch<DownloadModel>().downloadSong,
       recentlyAdded: context.watch<HomeModel>().songsRecently,
     );
-    return Scaffold(
-      bottomNavigationBar: songModel.hasSongs && !ShellScope.hostsPlayer(context) ? BottomAppBar(child: PlayerWidget(songModel)) : null,
+    final muted = mutedOnAmbient(context);
+    return AmbientPage(
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'new-playlist',
         onPressed: () => _create(context),
         icon: const Icon(Icons.playlist_add),
         label: const Text('Nueva lista'),
       ),
-      body: SafeArea(
+      child: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -66,7 +80,7 @@ class PlaylistsPage extends StatelessWidget {
                   if (showBack)
                     IconButton(
                       tooltip: 'Atrás',
-                      icon: Icon(Icons.arrow_back, color: AppPalette.mutedOf(context)),
+                      icon: Icon(Icons.arrow_back, color: muted),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   Expanded(child: Text('Mis listas', style: GetTextStyle.XL(context))),
@@ -79,39 +93,37 @@ class PlaylistsPage extends StatelessWidget {
                 playlists.isEmpty
                     ? 'Se guardan solo en este dispositivo'
                     : '${playlists.length} ${playlists.length == 1 ? 'lista' : 'listas'} · solo en este dispositivo',
-                style: GetTextStyle.S(context),
+                style: GetTextStyle.S(context).copyWith(color: muted),
               ),
             ),
             Expanded(
-              child: playlists.isEmpty && smart.isEmpty && !rehearsal
-                  ? EmptyState(
-                      icon: Icons.queue_music,
-                      title: 'Aún no tienes listas',
-                      message: 'Crea una o toca «Agregar a lista» en cualquier canción',
-                      action: FilledButton.tonalIcon(
-                        onPressed: () => _create(context),
-                        icon: const Icon(Icons.playlist_add),
-                        label: const Text('Crear una lista'),
-                      ),
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.only(bottom: 96),
-                      children: [
-                        if (rehearsal) const _RepertoiresSection(),
-                        if (smart.isNotEmpty) ...[
-                          const _SectionLabel('Listas inteligentes'),
-                          for (final l in smart) _SmartRow(list: l),
-                          if (playlists.isNotEmpty) const _SectionLabel('Tus listas'),
-                        ],
-                        for (final p in playlists) _PlaylistRow(playlist: p),
-                        if (playlists.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                            child: Text('Aún no tienes listas propias: crea una con el botón de abajo',
-                                style: GetTextStyle.S(context)),
+              // Con el contexto de dentro de la página, que conoce lo que tapan
+              // la barra y el mini reproductor.
+              child: Builder(
+                builder: (context) => ListView(
+                  // Además, el alto del botón «Nueva lista».
+                  padding: EdgeInsets.only(bottom: AmbientPage.bottomPadding(context) + 72),
+                  children: [
+                    if (rehearsal) const _RepertoiresSection(),
+                    if (smart.isNotEmpty)
+                      ..._section('Listas inteligentes', [for (final l in smart) _SmartRow(list: l)]),
+                    ..._section('Tus listas', [
+                      for (final p in playlists) _PlaylistRow(playlist: p),
+                      if (playlists.isEmpty)
+                        EmptyState(
+                          icon: Icons.queue_music,
+                          title: 'Aún no tienes listas',
+                          message: 'Crea una o toca «Agregar a lista» en cualquier canción',
+                          action: OutlinedButton.icon(
+                            onPressed: () => _create(context),
+                            icon: const Icon(Icons.playlist_add),
+                            label: const Text('Crear una lista'),
                           ),
-                      ],
-                    ),
+                        ),
+                    ]),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -128,7 +140,7 @@ class _PlaylistRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = playlist.songs.length;
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       leading: CoverArt(
         imageUrl: playlist.coverImage,
         label: playlist.name,
@@ -137,7 +149,9 @@ class _PlaylistRow extends StatelessWidget {
         radius: 10,
       ),
       title: Text(playlist.name,
-          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
       subtitle: Text('$n ${n == 1 ? "canción" : "canciones"}',
           style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
       trailing: PopupMenuButton<String>(
@@ -165,19 +179,6 @@ class _PlaylistRow extends StatelessWidget {
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  final String text;
-  const _SectionLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 2),
-        child: Text(text.toUpperCase(),
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppPalette.mutedOf(context))),
-      );
-}
-
 /// Lista calculada: se abre como cualquier lista de canciones, sin renombrar ni borrar.
 class _SmartRow extends StatelessWidget {
   final SmartList list;
@@ -197,7 +198,7 @@ class _SmartRow extends StatelessWidget {
     final n = list.songs.length;
     final accent = Theme.of(context).colorScheme.secondary;
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       leading: Container(
         width: 50,
         height: 50,
@@ -205,9 +206,13 @@ class _SmartRow extends StatelessWidget {
         child: Icon(_icon(list.id), color: accent),
       ),
       title: Text(list.title,
-          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
       subtitle: Text('${list.subtitle} · $n ${n == 1 ? "canción" : "canciones"}',
-          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
       trailing: Icon(Icons.auto_awesome, size: 16, color: AppPalette.mutedOf(context)),
       onTap: () => list.id == SmartLists.choralId && ChoralPrefs.groupByCanto
           ? ChoralSongsPage.open(context, title: list.title, subtitle: list.subtitle, songs: List.of(list.songs))
@@ -229,14 +234,30 @@ class _RepertoiresSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final muted = AppPalette.mutedOf(context);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const _SectionLabel('Repertorios'),
+    final create = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: TextButton.icon(
+        icon: const Icon(Icons.library_add_outlined),
+        label: const Text('Nuevo repertorio'),
+        onPressed: () async {
+          final model = context.read<RepertoiresModel>();
+          final name = await PlaylistDialogs.askName(context, title: 'Nuevo repertorio');
+          final created = name == null ? null : await model.create(name);
+          if (created != null && context.mounted) RepertoirePage.open(context, created.id);
+        },
+      ),
+    );
+    // Sin repertorios no hay sección, pero este es el único sitio donde crearlos.
+    if (items.isEmpty) return Align(alignment: Alignment.centerLeft, child: create);
+    return ResultSection(title: 'Repertorios', children: [
       for (final r in items)
         ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           leading: CoverArt(imageUrl: '', label: r.name, seed: r.id, size: 50, radius: 10),
           title: Text(r.name,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           subtitle: Text(
               '${r.songKeys.length} ${r.songKeys.length == 1 ? 'canto' : 'cantos'}'
               '${r.voice == null ? '' : ' · voz ${r.voice}'}',
@@ -244,19 +265,7 @@ class _RepertoiresSection extends StatelessWidget {
           trailing: Icon(Icons.chevron_right, color: muted),
           onTap: () => RepertoirePage.open(context, r.id),
         ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 20, 4),
-        child: TextButton.icon(
-          icon: const Icon(Icons.library_add_outlined),
-          label: const Text('Nuevo repertorio'),
-          onPressed: () async {
-            final model = context.read<RepertoiresModel>();
-            final name = await PlaylistDialogs.askName(context, title: 'Nuevo repertorio');
-            final created = name == null ? null : await model.create(name);
-            if (created != null && context.mounted) RepertoirePage.open(context, created.id);
-          },
-        ),
-      ),
+      create,
     ]);
   }
 }

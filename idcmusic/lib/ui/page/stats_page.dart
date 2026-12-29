@@ -62,7 +62,7 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   List<Widget> _panels(List<HistoryEntry> entries, DateTime now, {required bool wide}) {
-    final streak = StreakCard(now: widget.now, linked: false);
+    final streak = StreakCard(now: widget.now);
     final calendar = StreakCalendar(entries: entries, now: now);
     final figures = _figures(entries, now);
     if (!wide) return _spaced([streak, calendar, ...figures]);

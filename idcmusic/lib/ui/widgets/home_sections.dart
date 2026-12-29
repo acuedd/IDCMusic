@@ -1,6 +1,9 @@
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_page.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/result_section.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -25,18 +28,28 @@ class HomeSectionTitle extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          if (subtitle != null) ...[
-            const SizedBox(width: 10),
-            Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(subtitle!, style: GetTextStyle.S(context))),
-          ],
-          const Spacer(),
+          Expanded(
+            // El subtítulo baja de línea si no cabe al lado.
+            child: Wrap(
+              spacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                if (subtitle != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(subtitle!, style: GetTextStyle.S(context).copyWith(color: mutedOnAmbient(context))),
+                  ),
+              ],
+            ),
+          ),
           if (action != null)
             InkWell(
               onTap: onAction,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 2),
-                child: Text(action!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppPalette.accentOnOf(context))),
+                child: Text(action!,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppPalette.accentOnOf(context))),
               ),
             ),
         ],
@@ -58,11 +71,10 @@ class QuickCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = AppPalette.accentOnOf(context);
     return Expanded(
-      child: Material(
-        color: AppPalette.surface2Of(context),
+      child: GlassSurface(
+        blur: false,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
@@ -71,8 +83,14 @@ class QuickCard extends StatelessWidget {
               children: [
                 Icon(icon, color: accent, size: 22),
                 const SizedBox(height: 6),
-                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
-                Text(subtitle, style: TextStyle(fontSize: 11, color: AppPalette.mutedOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(title,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis),
+                Text(subtitle,
+                    style: TextStyle(fontSize: 11, color: AppPalette.mutedOf(context)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -81,7 +99,6 @@ class QuickCard extends StatelessWidget {
     );
   }
 }
-
 
 /// Acceso rápido "Recientes": lo último que se escuchó en este dispositivo.
 /// No ocupa lugar mientras el historial esté vacío; quien lo pone en una
@@ -135,7 +152,9 @@ class MostPlayedSection extends StatelessWidget {
           onAction: () => SongListPage.open(context, title: title, subtitle: 'Por número de escuchas', songs: all),
         ),
         // La cola es el top 10 aunque en Inicio se vean menos.
-        for (var i = 0; i < visible.length; i++) SongItem(song: visible[i], songs: top, index: i),
+        ResultPanel(children: [
+          for (var i = 0; i < visible.length; i++) SongItem(song: visible[i], songs: top, index: i),
+        ]),
       ],
     );
   }

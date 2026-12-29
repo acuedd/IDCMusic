@@ -1,3 +1,4 @@
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -122,7 +123,7 @@ class _EmptyStateState extends State<EmptyState> with TickerProviderStateMixin {
                   const SizedBox(height: 6),
                   Text(message,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: AppPalette.mutedOf(context))),
+                      style: TextStyle(fontSize: 13, color: mutedOnAmbientOf(context))),
                 ],
               ])),
               if (widget.action != null) ...[const SizedBox(height: 20), widget.action!],
