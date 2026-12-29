@@ -10,8 +10,11 @@ import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/player/rehearsal/just_audio_rehearsal_engine.dart';
 import 'package:church_of_christ/player/rehearsal/rehearsal_engine.dart';
 import 'package:church_of_christ/service/file_opener.dart';
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/choral_mix_section.dart';
 import 'package:church_of_christ/ui/widgets/choral_section_chips.dart';
+import 'package:church_of_christ/ui/widgets/choral_transport_panel.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/sheet_music_actions.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
@@ -134,37 +137,39 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
               ),
             ],
           ),
-          body: Stack(children: [
+          body: AmbientBackground(child: Stack(children: [
             ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-              const _Label('Tu voz'),
-              Wrap(spacing: 8, runSpacing: 4, children: [
-                for (final t in m.song.tracks)
-                  ChoiceChip(
-                    label: Text(t.voice),
-                    selected: t.song == m.current.song,
-                    onSelected: (_) {
-                      if (t.song == m.current.song) return;
-                      Haptics.select();
-                      m.selectVoice(t);
-                    },
+              _Panel(title: 'Tu voz', children: [
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final t in m.song.tracks)
+                    ChoiceChip(
+                      label: Text(t.voice),
+                      selected: t.song == m.current.song,
+                      onSelected: (_) {
+                        if (t.song == m.current.song) return;
+                        Haptics.select();
+                        m.selectVoice(t);
+                      },
+                    ),
+                ]),
+                if (m.mixing)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('Tu voz se resalta en la mezcla y es la que manda en «Mi voz» y «Sin mi voz»',
+                        style: TextStyle(fontSize: 12, color: muted)),
                   ),
               ]),
-              if (m.mixing)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text('Tu voz se resalta en la mezcla y es la que manda en «Mi voz» y «Sin mi voz»',
-                      style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
-                ),
               if (m.mixing)
                 ChoralMixSection(model: m)
               else if (AppFeatures.rehearsal && m.downloads != null && m.song.tracks.length >= 2 && m.missingVoices.isNotEmpty)
                 ChoralDownloadAllCard(model: m),
               const SizedBox(height: 12),
               _Progress(model: m),
+              const SizedBox(height: 8),
               _Transport(model: m),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               _LoopControls(model: m),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               _SpeedPitch(model: m),
               const SizedBox(height: 12),
               LyricsCard(song: m.current.song, future: _annotationsOf(m.current.song)),
@@ -185,22 +190,29 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
                   ),
                 ),
               ),
-          ]),
+          ])),
         );
       }),
     );
   }
 }
 
-class _Label extends StatelessWidget {
-  final String text;
-  const _Label(this.text);
+/// Grupo de controles con su título.
+class _Panel extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+  const _Panel({required this.title, required this.children});
+
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 6),
-        child: Text(text.toUpperCase(),
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppPalette.mutedOf(context))),
+  Widget build(BuildContext context) => GlassSurface(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(title.toUpperCase(),
+              style: TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: AppPalette.mutedOf(context))),
+          const SizedBox(height: 8),
+          ...children,
+        ]),
       );
 }
 
@@ -214,6 +226,9 @@ class _Progress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = AppPalette.accentOnOf(context);
+    // Los tiempos van sobre el fondo, donde el gris no se lee en Vidrio claro.
+    final timeStyle = TextStyle(
+        fontSize: 12, color: isGlass(context) ? Theme.of(context).colorScheme.onSurface : AppPalette.mutedOf(context));
     return StreamBuilder<Object?>(
       stream: model.transportChanges,
       builder: (context, _) {
@@ -253,9 +268,9 @@ class _Progress extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(children: [
-              Text(known ? _fmt(pos) : '--:--', style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+              Text(known ? _fmt(pos) : '--:--', style: timeStyle),
               const Spacer(),
-              Text(known ? _fmt(dur) : '--:--', style: TextStyle(fontSize: 12, color: AppPalette.mutedOf(context))),
+              Text(known ? _fmt(dur) : '--:--', style: timeStyle),
             ]),
           ),
         ]);
@@ -264,7 +279,7 @@ class _Progress extends StatelessWidget {
   }
 }
 
-/// −10 / A / Play-Pausa / B / +10.
+/// [ChoralTransportPanel] al día con lo que suena.
 class _Transport extends StatelessWidget {
   final ChoralPracticeModel model;
   const _Transport({required this.model});
@@ -272,40 +287,23 @@ class _Transport extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     context.watch<SongModel>();
-    final accent = AppPalette.accentOnOf(context);
-    Widget point(String label, Duration? value, VoidCallback onTap) => Tooltip(
-          message: value == null ? 'Fijar $label aquí' : '$label en ${_fmt(value)}',
-          child: OutlinedButton(
-            onPressed: () {
-              Haptics.select();
-              onTap();
-            },
-            style: OutlinedButton.styleFrom(
-              shape: const CircleBorder(),
-              padding: const EdgeInsets.all(14),
-              foregroundColor: value == null ? null : accent,
-              side: BorderSide(color: value == null ? AppPalette.mutedOf(context) : accent),
-            ),
-            child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        );
     // En mezcla el estado viene del motor de ensayo, no de SongModel.
     return StreamBuilder<Object?>(
       stream: model.transportChanges,
       builder: (context, _) {
-        final playing = model.isPlaying;
-        return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          IconButton(tooltip: 'Retroceder 10 s', icon: const Icon(Icons.replay_10), onPressed: model.skipBack),
-          point('A', model.loopA, model.setA),
-          IconButton.filled(
-            tooltip: playing ? 'Pausar' : 'Reproducir',
-            iconSize: 36,
-            icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
-            onPressed: model.playOrPause,
-          ),
-          point('B', model.loopB, model.setB),
-          IconButton(tooltip: 'Avanzar 10 s', icon: const Icon(Icons.forward_10), onPressed: model.skipForward),
-        ]);
+        final a = model.loopA, b = model.loopB;
+        return ChoralTransportPanel(
+          playing: model.isPlaying,
+          aSet: a != null,
+          bSet: b != null,
+          aAt: a == null ? null : _fmt(a),
+          bAt: b == null ? null : _fmt(b),
+          onPlayPause: model.playOrPause,
+          onA: model.setA,
+          onB: model.setB,
+          onBack10: model.skipBack,
+          onForward10: model.skipForward,
+        );
       },
     );
   }
@@ -343,8 +341,7 @@ class _LoopControls extends StatelessWidget {
     final m = model;
     final muted = AppPalette.mutedOf(context);
     final hasLoop = m.loopA != null && m.loopB != null;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const _Label('Bucle y secciones'),
+    return _Panel(title: 'Bucle y secciones', children: [
       Text(
         !hasLoop
             ? 'Toca A y B para repetir un tramo'
@@ -398,8 +395,7 @@ class _SpeedPitch extends StatelessWidget {
     final speed = m.mixing ? m.speed : songSpeed;
     final muted = AppPalette.mutedOf(context);
     final st = m.semitones;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const _Label('Velocidad y tono'),
+    return _Panel(title: 'Velocidad y tono', children: [
       Row(children: [
         const Icon(Icons.speed, size: 20),
         const SizedBox(width: 8),
