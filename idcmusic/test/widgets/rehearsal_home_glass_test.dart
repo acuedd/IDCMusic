@@ -88,7 +88,11 @@ void main() {
 
   testWidgets('cada canto va en su tarjeta de vidrio sobre el fondo ambiental', (tester) async {
     await pump(tester, [...canto('Abres caminos', 10), ...canto('Cerca de ti', 20)], _Downloads({}));
-    expect(find.descendant(of: find.byType(AmbientBackground), matching: find.byType(GlassSurface)), findsNWidgets(2));
+    for (final title in ['Abres caminos', 'Cerca de ti']) {
+      final card = find.ancestor(of: find.text(title), matching: find.byType(GlassSurface));
+      expect(card, findsOneWidget);
+      expect(find.ancestor(of: card, matching: find.byType(AmbientBackground)), findsOneWidget);
+    }
   });
 
   testWidgets('TC-005 sin cantos con voces separadas lo dice', (tester) async {

@@ -4,19 +4,23 @@ import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/rehearsal_progress_model.dart';
+import 'package:church_of_christ/model/song_music_data.dart';
+import 'package:church_of_christ/model/song_music_data_model.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/ui/page/choral_songs_page.dart' show VoiceChip;
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_plans_page.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
+import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
+import 'package:church_of_christ/ui/widgets/rehearsal_tools_row.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Inicio del modo ensayo: los cantos con voces separadas y cuántas están
-/// descargadas y el progreso; tocar uno abre la práctica. «Planes» abre los
+/// Inicio del modo ensayo: las herramientas y los cantos con voces separadas,
+/// con cuántas están descargadas y el progreso; tocar uno abre la práctica. «Planes» abre los
 /// planes de ensayo.
 class RehearsalHomePage extends StatefulWidget {
   const RehearsalHomePage({super.key});
@@ -65,7 +69,6 @@ class _RehearsalHomePageState extends State<RehearsalHomePage> {
   Widget build(BuildContext context) {
     final catalog = context.select<HomeModel, Catalog>((h) => h.catalog);
     final songs = _grouped(catalog);
-    final muted = AppPalette.mutedOf(context);
     return Scaffold(
       backgroundColor: PageBackground.clearColorOf(context),
       body: PageBackground(
@@ -94,25 +97,32 @@ class _RehearsalHomePageState extends State<RehearsalHomePage> {
                 ),
             ],
           ),
-          Expanded(child: songs.isEmpty
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Text('Aún no hay cantos con voces separadas',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: isGlass(context) ? Theme.of(context).colorScheme.onSurface : muted)),
-                ),
-              )
-            : ListView.separated(
-                padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
-                itemCount: songs.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, i) => _RehearsalCard(song: songs[i]),
-              )),
+          Expanded(child: ListView.separated(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, AmbientPage.bottomPadding(context)),
+            // Las herramientas van delante de los cantos, y también sin ellos.
+            itemCount: 1 + (songs.isEmpty ? 1 : songs.length),
+            separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 16 : 10),
+            itemBuilder: (context, i) => i == 0
+                ? const RehearsalToolsRow()
+                : songs.isEmpty
+                    ? const _NoSongs()
+                    : _RehearsalCard(song: songs[i - 1]),
+          )),
         ]),
       ),
     );
   }
+}
+
+class _NoSongs extends StatelessWidget {
+  const _NoSongs();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 48),
+        child: Text('Aún no hay cantos con voces separadas',
+            textAlign: TextAlign.center, style: TextStyle(color: mutedOnAmbientOf(context))),
+      );
 }
 
 class _RehearsalCard extends StatelessWidget {
@@ -127,6 +137,8 @@ class _RehearsalCard extends StatelessWidget {
     final have = song.songs.where(downloads.isDownload).length;
     final busy = song.songs.any(downloads.isDownloading);
     final summary = context.watch<RehearsalProgressModel?>()?.summaryOf(song.key);
+    final music = context.select<SongMusicDataModel?, SongMusicData?>((m) => m?.dataFor(song.key));
+    final keyAndMeter = [music?.key?.label, music?.meter?.label].nonNulls.join(' · ');
     return GlassSurface(child: InkWell(
       onTap: () => ChoralPracticePage.open(context, song),
       child: Padding(
@@ -143,6 +155,10 @@ class _RehearsalCard extends StatelessWidget {
               if (song.author.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(song.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: muted)),
+              ],
+              if (keyAndMeter.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(keyAndMeter, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: muted)),
               ],
               const SizedBox(height: 6),
               Wrap(spacing: 4, runSpacing: 4, children: [
