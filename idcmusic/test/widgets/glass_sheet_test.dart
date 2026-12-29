@@ -34,6 +34,7 @@ const _sheets = [
   'song_actions_sheet.dart',
   'song_list_carrousel.dart',
   'song_notes_sheet.dart',
+  'sleep_timer_sheet.dart',
   'speed_sheet.dart',
   'widget_mascot_sheet.dart',
 ];
@@ -178,6 +179,11 @@ void main() {
         expect(floatingOver(find.byType(type)), findsOneWidget);
         expect(find.byType(GlassSheetHandle), findsOneWidget);
         expect(blur, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('$type cabe en 320 pt', (tester) async {
+        await openSheet(tester, open, size: const Size(320, 640));
         expect(tester.takeException(), isNull);
       });
 

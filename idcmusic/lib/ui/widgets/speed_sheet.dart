@@ -117,16 +117,14 @@ class SpeedSheet extends StatelessWidget {
             const SizedBox(height: 12),
             Row(children: [
               const Text('Tono', style: TextStyle(fontWeight: FontWeight.w700)),
-              const Spacer(),
               IconButton(
                 tooltip: 'Bajar tono',
                 onPressed: !canPitch || pitch <= SongModel.minPitch ? null : () => setPitch(pitch - 1),
                 icon: const Icon(Icons.remove),
               ),
-              Semantics(
-                liveRegion: true,
-                child: SizedBox(
-                  width: 120,
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
                   child: Text(pitchLabel(pitch),
                       textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
@@ -136,7 +134,6 @@ class SpeedSheet extends StatelessWidget {
                 onPressed: !canPitch || pitch >= SongModel.maxPitch ? null : () => setPitch(pitch + 1),
                 icon: const Icon(Icons.add),
               ),
-              const Spacer(),
               if (pitch != 0 && canPitch)
                 TextButton(onPressed: () => setPitch(0), child: const Text('Original'))
               else
