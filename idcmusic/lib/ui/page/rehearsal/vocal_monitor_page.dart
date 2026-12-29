@@ -40,11 +40,11 @@ class VocalMonitorPage extends StatelessWidget {
   const VocalMonitorPage(
       {super.key, this.target, this.voiceLabel, this.tonality, this.permission = const MicPermission()});
 
-  /// Pausa lo que suene: la mezcla de la práctica, si se abrió desde ella, o la
-  /// canción.
+  /// Calla lo que suene: la práctica, si se abrió desde ella, también cuando
+  /// está en silencio pero a punto de seguir sola; si no, la canción.
   static Future<void> _pausePlayback(SongModel songs, ChoralPracticeModel? practice) async {
-    if (practice != null && practice.isPlaying) {
-      await practice.pause();
+    if (practice != null) {
+      await practice.holdStill();
     } else if (songs.isPlaying) {
       await songs.pause();
     }

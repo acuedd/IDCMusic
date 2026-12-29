@@ -150,6 +150,34 @@ void main() {
     practice.dispose();
   });
 
+  testWidgets('abrir el monitor en la pausa del bucle no deja que la mezcla se reanude', (tester) async {
+    grantMicrophone(tester);
+    pages.songModel.setQueue([song.tracks.first.song]);
+    final practice =
+        ChoralPracticeModel(songModel: pages.songModel, song: song, prefs: StorageManager.sharedPreferences);
+    await practice.start();
+    await pumpSheet(tester, practice: practice);
+    practice.setA(const Duration(seconds: 10));
+    practice.setB(const Duration(seconds: 20));
+    void at(int seconds, {required bool playing}) => pages.engine.snaps
+        .add(EngineSnapshot(isPlaying: playing, currentIndex: 0, position: Duration(seconds: seconds)));
+    at(21, playing: true);
+    await tester.pump();
+    at(21, playing: false);
+    await tester.pump();
+    expect(practice.isPlaying, isFalse);
+    expect(practice.passesDone, 1, reason: 'está entre dos vueltas');
+    pages.engine.calls.clear();
+
+    await tester.tap(verify('Tenor'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Escuchando'), findsOneWidget);
+    expect(pages.engine.calls, isNot(contains('play')));
+    await pages.close(tester);
+    practice.dispose();
+  });
+
   testWidgets('el seguimiento viene con los providers del ensayo', (tester) async {
     late PitchTracker found;
     await tester.pumpWidget(MultiProvider(

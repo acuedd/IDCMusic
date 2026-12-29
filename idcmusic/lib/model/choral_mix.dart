@@ -149,6 +149,17 @@ extension ChoralTransport on ChoralPracticeModel {
   }
   Future<void> pause() => _engine?.pause() ?? songModel.pause();
 
+  /// Pausa y anula lo que la pondría a sonar sola: la vuelta pendiente del
+  /// bucle, que queda esperando en A, y la cuenta de entrada.
+  Future<void> holdStill() async {
+    final lapPending = _pauseTimer?.isActive ?? false;
+    _pauseTimer?.cancel();
+    if (countdown != null) cancelCountIn();
+    if (isPlaying) await pause();
+    // Más allá de B el bucle ya no volvería a actuar.
+    if (loopA case final a? when lapPending) await seek(a);
+  }
+
   /// Modo de escucha actual respecto de «Tu voz».
   ListenMode get listenMode => _levels.modeFor(ChoralMixLevels.idOf(current));
 
