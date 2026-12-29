@@ -1,10 +1,12 @@
 import 'package:church_of_christ/model/equalizer_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/audio/equalizer.dart';
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -15,64 +17,71 @@ import 'package:provider/provider.dart';
 /// predefinidos y bandas.
 class EqualizerPage extends StatelessWidget {
   final EqualizerModel model;
-  const EqualizerPage({super.key, required this.model});
+
+  /// `false` si se abre desde el reproductor completo: tocar el mini
+  /// reproductor apilaría otro encima.
+  final bool showMiniPlayer;
+  const EqualizerPage({super.key, required this.model, this.showMiniPlayer = true});
 
   /// Abre la pantalla si el motor tiene ecualizador; si no, no hace nada.
-  static void open(BuildContext context) {
+  static void open(BuildContext context, {bool showMiniPlayer = true}) {
     final eq = context.read<SongModel>().equalizer;
     if (eq == null) return;
-    Navigator.push(context, MaterialPageRoute(builder: (_) => EqualizerPage(model: eq)));
+    Navigator.push(
+        context, MaterialPageRoute(builder: (_) => EqualizerPage(model: eq, showMiniPlayer: showMiniPlayer)));
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => showMiniPlayer
+      ? AmbientPage(child: _content(context))
+      : Scaffold(body: AmbientBackground(child: ReadableWidth(child: _content(context))));
+
+  Widget _content(BuildContext context) {
     // Sobre el fondo claro de Vidrio el acento no se lee bien.
     final onLightGlass = isGlass(context) && !AppPalette.isDark(context);
-    return AmbientPage(
-      child: Column(children: [
-        GlassTitleBar(title: 'Ecualizador', actions: [
-          TextButton(
-            style: onLightGlass
-                ? TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface)
-                : null,
-            onPressed: () {
-              Haptics.medium();
-              model.reset();
-            },
-            child: const Text('Restablecer'),
-          ),
-        ]),
-        Expanded(
-          child: ListenableBuilder(
-            listenable: model,
-            builder: (context, _) => ListView(
-              padding: EdgeInsets.only(top: 8, bottom: AmbientPage.bottomPadding(context)),
-              children: [
-                _Panel(
-                  child: SwitchListTile(
-                    title: const Text('Activar ecualizador', style: TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: const Text('Se aplica a todo lo que suena en la app'),
-                    value: model.enabled,
-                    onChanged: (v) {
-                      Haptics.select();
-                      model.setEnabled(v);
-                    },
-                  ),
-                ),
-                const SettingsGroupTitle('Ajustes'),
-                _Panel(padding: const EdgeInsets.fromLTRB(14, 10, 14, 10), child: _Presets(model)),
-                const SettingsGroupTitle('Bandas'),
-                _Panel(
-                  layer: GlassLayer.raised,
-                  padding: const EdgeInsets.fromLTRB(8, 18, 8, 16),
-                  child: _Bands(model),
-                ),
-              ],
-            ),
-          ),
+    return Column(children: [
+      GlassTitleBar(title: 'Ecualizador', actions: [
+        TextButton(
+          style: onLightGlass
+              ? TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface)
+              : null,
+          onPressed: () {
+            Haptics.medium();
+            model.reset();
+          },
+          child: const Text('Restablecer'),
         ),
       ]),
-    );
+      Expanded(
+        child: ListenableBuilder(
+          listenable: model,
+          builder: (context, _) => ListView(
+            padding: EdgeInsets.only(top: 8, bottom: AmbientPage.bottomPadding(context)),
+            children: [
+              _Panel(
+                child: SwitchListTile(
+                  title: const Text('Activar ecualizador', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Se aplica a todo lo que suena en la app'),
+                  value: model.enabled,
+                  onChanged: (v) {
+                    Haptics.select();
+                    model.setEnabled(v);
+                  },
+                ),
+              ),
+              const SettingsGroupTitle('Ajustes'),
+              _Panel(padding: const EdgeInsets.fromLTRB(14, 10, 14, 10), child: _Presets(model)),
+              const SettingsGroupTitle('Bandas'),
+              _Panel(
+                layer: GlassLayer.raised,
+                padding: const EdgeInsets.fromLTRB(8, 18, 8, 16),
+                child: _Bands(model),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ]);
   }
 }
 

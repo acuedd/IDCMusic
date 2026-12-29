@@ -150,7 +150,7 @@ class _SpeedMenu extends StatelessWidget {
       onSelected: (v) {
         if (v == 'speed') SpeedSheet.show(context);
         if (v == 'loop') LoopSheet.show(context);
-        if (v == 'eq') EqualizerPage.open(context);
+        if (v == 'eq') EqualizerPage.open(context, showMiniPlayer: false);
       },
       itemBuilder: (_) => [
         PopupMenuItem<String>(
