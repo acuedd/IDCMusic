@@ -1,5 +1,7 @@
 import 'package:church_of_christ/ui/page/rehearsal/metronome_page.dart';
 import 'package:church_of_christ/ui/page/rehearsal/reference_note_page.dart';
+import 'package:church_of_christ/ui/page/rehearsal/vocal_monitor_page.dart';
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:flutter/material.dart';
 
 /// Una herramienta de ensayo que se abre sin elegir un canto.
@@ -28,4 +30,11 @@ List<RehearsalTool> rehearsalTools(BuildContext context) => [
         hint: 'Da el tono',
         page: (_) => const ReferenceNotePage(),
       ),
+      if (AppFeatures.pitchMonitor)
+        RehearsalTool(
+          icon: Icons.mic_none_rounded,
+          label: 'Monitor vocal',
+          hint: 'Afina tu voz',
+          page: (_) => const VocalMonitorPage(),
+        ),
     ];

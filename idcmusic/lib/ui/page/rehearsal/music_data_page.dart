@@ -7,6 +7,7 @@ import 'package:church_of_christ/model/song_music_data_model.dart';
 import 'package:church_of_christ/player/tone/tone_player.dart';
 import 'package:church_of_christ/ui/page/rehearsal/metronome_page.dart';
 import 'package:church_of_christ/ui/page/rehearsal/music_data_editor.dart';
+import 'package:church_of_christ/ui/page/rehearsal/vocal_monitor_page.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/bottom_action_bar.dart';
@@ -64,6 +65,13 @@ class _MusicDataPageState extends State<MusicDataPage> {
 
   void _listen(List<int> notes) => unawaited(_tones.playNotes(notes));
 
+  /// Abre el monitor con la nota de [voice]. El tono que suene se calla: el
+  /// micrófono lo tomaría por la voz.
+  void _verify(String voice, int note, MusicalKey? key) {
+    unawaited(_tones.stop());
+    _openTool(context, VocalMonitorPage(target: note, voiceLabel: voice, tonality: key));
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = context.watch<SongMusicDataModel>().dataFor(widget.song.key);
@@ -106,7 +114,8 @@ class _MusicDataPageState extends State<MusicDataPage> {
     final semitones = context.select<ChoralPracticeModel?, int>((m) => m?.semitones ?? 0);
     // Un canto puede tener dos pistas con el mismo nombre de voz.
     final voices = {for (final t in widget.song.tracks) t.voice}.toList();
-    final notes = data.transposed(semitones).voiceNotes;
+    final shown = data.transposed(semitones);
+    final notes = shown.voiceNotes;
     final chord = [
       for (final voice in voices)
         if (notes[voice] case final int note when isPlayableNote(note)) note,
@@ -130,7 +139,12 @@ class _MusicDataPageState extends State<MusicDataPage> {
             _Summary(data: data, semitones: semitones, onListen: (note) => _listen([note])),
             const SettingsGroupTitle('Nota inicial por voz'),
             MusicDataVoices(
-                voices: voices, data: data, semitones: semitones, onListen: (note) => _listen([note])),
+              voices: voices,
+              data: data,
+              semitones: semitones,
+              onListen: (note) => _listen([note]),
+              onVerify: (voice, note) => _verify(voice, note, shown.key),
+            ),
           ],
         ),
       ),
@@ -138,22 +152,26 @@ class _MusicDataPageState extends State<MusicDataPage> {
   }
 }
 
+/// Abre una herramienta sobre la ficha y le pasa la práctica en curso, si la
+/// hay. Sobre ella, el mini reproductor sonaría encima de la mezcla: con
+/// ShellScope la página no lo muestra, pero tampoco pinta su fondo.
+void _openTool(BuildContext context, Widget page) {
+  final practice = context.read<ChoralPracticeModel?>();
+  unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => practice == null
+        ? page
+        : ChangeNotifierProvider<ChoralPracticeModel>.value(
+            value: practice,
+            child: AmbientBackground(child: ShellScope(hostsMiniPlayer: true, child: page)),
+          ),
+  )));
+}
+
 /// Abre el metrónomo con el tempo y el compás del canto, y los nombra.
 class _MetronomeButton extends StatelessWidget {
   final int? bpm;
   final TimeSignature? meter;
   const _MetronomeButton({this.bpm, this.meter});
-
-  void _open(BuildContext context) {
-    final Widget page = MetronomePage(initialBpm: bpm, initialMeter: meter);
-    // Sobre la práctica, el mini reproductor sonaría encima de la mezcla. Con
-    // ShellScope la página no lo muestra, pero tampoco pinta su fondo.
-    final practicing = context.read<ChoralPracticeModel?>() != null;
-    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) =>
-          practicing ? AmbientBackground(child: ShellScope(hostsMiniPlayer: true, child: page)) : page,
-    )));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -163,7 +181,7 @@ class _MetronomeButton extends StatelessWidget {
         minimumSize: const Size(0, 48),
         foregroundColor: Theme.of(context).colorScheme.onSurface,
       ),
-      onPressed: () => _open(context),
+      onPressed: () => _openTool(context, MetronomePage(initialBpm: bpm, initialMeter: meter)),
       icon: const Icon(Icons.timer_outlined),
       label: Text(tempo.isEmpty ? 'Abrir metrónomo' : 'Abrir metrónomo · $tempo', textAlign: TextAlign.center),
     );

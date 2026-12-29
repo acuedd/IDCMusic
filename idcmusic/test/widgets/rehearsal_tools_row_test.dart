@@ -14,7 +14,7 @@ import 'fake_tone_player.dart';
 
 void main() {
   final pages = CatalogPages();
-  const names = ['Metrónomo', 'Nota de referencia'];
+  const names = ['Metrónomo', 'Nota de referencia', 'Monitor vocal'];
 
   setUp(pages.setUp);
   tearDown(pages.tearDown);
@@ -56,7 +56,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pump(tester);
     expect(find.text('Herramientas'), findsOneWidget);
-    for (final (name, hint) in [('Metrónomo', 'Pulso visual y sonoro'), ('Nota de referencia', 'Da el tono')]) {
+    for (final (name, hint) in [('Metrónomo', 'Pulso visual y sonoro'), ('Nota de referencia', 'Da el tono'), ('Monitor vocal', 'Afina tu voz')]) {
       expect(find.text(hint), findsOneWidget);
       expect(tester.getSemantics(find.bySemanticsLabel(name)),
           isSemantics(label: name, hint: hint, isButton: true, hasTapAction: true));
