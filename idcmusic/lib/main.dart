@@ -15,6 +15,7 @@ import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/radio.dart';
 import 'package:church_of_christ/model/home_model.dart';
+import 'package:church_of_christ/model/home_notices_model.dart';
 import 'package:church_of_christ/model/local_songs_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/next_track_prefetcher.dart';
@@ -35,6 +36,7 @@ import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/service/streak_publisher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry, kDebugMode;
+import 'package:church_of_christ/ui/page/feature_tour_page.dart';
 import 'package:church_of_christ/ui/widgets/next_cover_precacher.dart';
 import 'package:church_of_christ/utils/text_scale.dart';
 import 'package:flutter/services.dart';
@@ -349,6 +351,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         // perder una que Google Play confirme tarde.
         ChangeNotifierProvider<SupportModel>(
             create: (_) => SupportModel(store: AppPlatform.isWeb ? const NoopCoffeeStore() : null)..load()),
+        // Avisos discretos de Inicio: calificar la app y el himnario EnUnisono.
+        ChangeNotifierProvider<HomeNoticesModel>(
+            create: (_) => HomeNoticesModel(tourPending: FeatureTourPage.isPending)..load()),
         // Enlaces compartidos (https://acaplayer.info/s/<id>): se escuchan desde
         // el arranque y la pestaña principal los atiende cuando está lista.
         Provider<DeepLinkHandler>(
