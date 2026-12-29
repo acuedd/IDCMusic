@@ -135,6 +135,33 @@ void main() {
     expect(plans.plans, isEmpty);
   });
 
+  testWidgets('la lista se construye a medida que se desplaza, con los grupos en orden', (tester) async {
+    for (var i = 0; i < 30; i++) {
+      await addPlan('Próximo $i', done: 1, total: 5, date: DateTime(2027, 1, i + 1));
+      await addPlan('Terminado $i', done: 1, total: 1, date: DateTime(2026, 11, 30 - i));
+    }
+    await pump(tester);
+    final list = find.byType(ListView);
+    expect(tester.widget<ListView>(list).childrenDelegate, isA<SliverChildBuilderDelegate>());
+
+    final seen = <String>{};
+    for (var i = 0; i < 60; i++) {
+      final texts = find.descendant(of: list, matching: find.byType(Text));
+      seen.addAll([
+        for (final t in tester.widgetList<Text>(texts))
+          if (RegExp(r'^(PRÓXIMOS|TERMINADOS|(Próximo|Terminado) \d+)$').hasMatch(t.data ?? '')) t.data!,
+      ]);
+      await tester.drag(list, const Offset(0, -300));
+      await tester.pump();
+    }
+    expect(seen.toList(), [
+      'PRÓXIMOS',
+      for (var i = 0; i < 30; i++) 'Próximo $i',
+      'TERMINADOS',
+      for (var i = 0; i < 30; i++) 'Terminado $i',
+    ]);
+  });
+
   testWidgets('cabe a 320 con la letra al doble, y el botón no tapa el último plan', (tester) async {
     for (var i = 0; i < 8; i++) {
       await addPlan('Ensayo general del coro $i', done: 1, total: 5, date: DateTime(2027, 1, i + 1));
