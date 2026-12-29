@@ -118,11 +118,11 @@ void main() {
   testWidgets('sin cambio de tono se avisa y sus botones quedan deshabilitados', (tester) async {
     engine.pitchError = UnimplementedError();
     await pump(tester);
-    await tester.tap(find.byTooltip('Subir un semitono'));
+    await tester.tap(find.byTooltip('Subir tono'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pump();
-    expect(find.text('No disponible en este dispositivo'), findsOneWidget);
-    for (final tip in ['Bajar un semitono', 'Subir un semitono']) {
+    expect(find.text('Tu dispositivo no permite cambiar el tono'), findsOneWidget);
+    for (final tip in ['Bajar tono', 'Subir tono']) {
       final button = tester.widget<IconButton>(find.ancestor(of: find.byTooltip(tip), matching: find.byType(IconButton)));
       expect(button.onPressed, isNull);
     }
