@@ -1,7 +1,8 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## [Sin publicar]
+## [4.10.1] - 29 de diciembre de 2026
+La app va más fluida en teléfonos de gama baja.
 
 ### Rendimiento
 * En teléfonos de gama baja (o con el modo ligero) la app usa el estilo Clásico, más fluido. Quien prefiera Vidrio puede elegirlo en Apariencia y se respeta.
