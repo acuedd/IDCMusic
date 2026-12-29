@@ -1,12 +1,12 @@
-// StreamAudioSource es la única fuente en memoria de just_audio.
-// ignore_for_file: experimental_member_use
 import 'dart:async';
+import 'dart:io' show File;
 import 'dart:typed_data';
 
+import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/player/tone/tone_generator.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/music_theory.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:just_audio/just_audio.dart';
 
 /// Hace sonar notas de referencia. Es independiente del reproductor y de la
@@ -25,7 +25,19 @@ bool isPlayableNote(int midi, {double a4 = 440}) {
   return hz >= minToneHz && hz <= maxToneHz;
 }
 
-/// [TonePlayer] con un WAV en memoria. No pide el foco de audio ni atiende
+/// Dónde abre el reproductor el tono de la orden [turn]. Fuera de web es un
+/// archivo temporal: servir bytes en memoria usa en just_audio un servidor HTTP
+/// local, que Android bloquea en release. Los nombres se alternan para no pisar
+/// el que aún está abierto, y se reutilizan para no acumular archivos.
+@visibleForTesting
+Future<Uri> toneUri(Uint8List wav, int turn) async {
+  if (AppPlatform.isWeb) return Uri.dataFromBytes(wav, mimeType: 'audio/wav');
+  final file = File('${StorageManager.temporaryDirectory.path}/nota_referencia_${turn % 3}.wav');
+  await file.writeAsBytes(wav, flush: true);
+  return file.uri;
+}
+
+/// [TonePlayer] con un WAV sintetizado. No pide el foco de audio ni atiende
 /// interrupciones: eso cortaría la mezcla que está sonando.
 class JustAudioTonePlayer implements TonePlayer {
   /// Basta para el tercer armónico de la nota más aguda y cuesta la mitad.
@@ -44,19 +56,15 @@ class JustAudioTonePlayer implements TonePlayer {
     try {
       await player.stop();
       if (turn != _turn) return;
-      await player.setAudioSource(_sourceOf(wav));
+      final uri = await toneUri(wav, turn);
+      if (turn != _turn) return;
+      await player.setAudioSource(AudioSource.uri(uri));
       if (turn != _turn) return;
       await player.play();
     } catch (e) {
       debugPrint('TonePlayer: no se pudo reproducir la nota ($e)');
     }
   }
-
-  /// En Android va como URI `data:`: la fuente en memoria de just_audio pasa
-  /// por un servidor HTTP local, y la versión de Play bloquea el HTTP plano.
-  static AudioSource _sourceOf(Uint8List wav) => AppPlatform.isAndroid
-      ? AudioSource.uri(Uri.dataFromBytes(wav, mimeType: 'audio/wav'))
-      : _WavSource(wav);
 
   @override
   Future<void> stop() async {
@@ -70,22 +78,5 @@ class JustAudioTonePlayer implements TonePlayer {
     final player = _player;
     _player = null;
     await player?.dispose();
-  }
-}
-
-class _WavSource extends StreamAudioSource {
-  final Uint8List _wav;
-  _WavSource(this._wav);
-
-  @override
-  Future<StreamAudioResponse> request([int? start, int? end]) async {
-    final from = start ?? 0, to = end ?? _wav.length;
-    return StreamAudioResponse(
-      sourceLength: _wav.length,
-      contentLength: to - from,
-      offset: from,
-      stream: Stream.value(Uint8List.sublistView(_wav, from, to)),
-      contentType: 'audio/wav',
-    );
   }
 }
