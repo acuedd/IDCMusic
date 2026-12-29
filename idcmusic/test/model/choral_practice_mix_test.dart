@@ -194,6 +194,36 @@ void main() {
     }
   });
 
+  test('sonó en el primer intento: descarga parcial, pausar y reintentar deja la práctica en pausa', () async {
+    final downloads = _FillingDownloads();
+    final local = <int>{};
+    final m = ChoralPracticeModel(
+      songModel: songModel,
+      song: satb(),
+      prefs: prefs,
+      localPathOf: (s) => local.contains(s.songid) ? '/m/${s.songid}' : null,
+      engineFactory: () => mixer,
+      downloads: downloads,
+    );
+    await m.start(autoplay: false);
+    await m.playOrPause();
+    await tick();
+    local.addAll([1, 2, 3]);
+    await m.downloadMissing();
+    await tick();
+    expect(m.mixing, isFalse);
+    expect(m.isPlaying, isTrue);
+    await m.pause();
+    await tick();
+    local.add(4);
+    await m.downloadMissing();
+    await tick();
+    expect(m.mixing, isTrue);
+    expect(m.isPlaying, isFalse);
+    m.dispose();
+    await tick();
+  });
+
   test('TC-006: solo y silenciar', () async {
     final m = await started();
     await m.solo(voice(m, 'Tenor'));

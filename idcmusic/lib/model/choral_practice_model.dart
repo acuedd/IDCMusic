@@ -83,6 +83,8 @@ class ChoralPracticeModel extends ChangeNotifier {
   final double _previousSpeed;
   StreamSubscription<EngineSnapshot>? _sub;
   bool _disposed = false;
+
+  /// Cómo se abrió la práctica; las recargas tras descargar no lo cambian.
   bool _autoplay = true;
 
   RehearsalEngine? _engine;
@@ -123,8 +125,12 @@ class ChoralPracticeModel extends ChangeNotifier {
   /// Mezcla si están todas las voces en el teléfono; si no, carga la voz
   /// inicial y empieza a sonar (si ya sonaba esa pista, sigue). Con
   /// `autoplay: false` todo queda cargado, en pausa y desde el principio.
-  Future<void> start({bool autoplay = true}) async {
+  Future<void> start({bool autoplay = true}) {
     _autoplay = autoplay;
+    return _load(autoplay: autoplay);
+  }
+
+  Future<void> _load({required bool autoplay}) async {
     current = _initialTrack();
     missingVoices = [for (final t in song.tracks) if (localPathOf?.call(t.song) == null) t];
     if (song.tracks.length >= 2 && missingVoices.isEmpty && await _startMix(autoplay: autoplay)) {
@@ -220,7 +226,7 @@ class ChoralPracticeModel extends ChangeNotifier {
     final d = downloads;
     if (d == null || missingVoices.isEmpty) return null;
     final r = await d.downloadMany([for (final t in missingVoices) t.song]);
-    if (!_disposed) await start(autoplay: _autoplay || isPlaying);
+    if (!_disposed) await _load(autoplay: _autoplay || isPlaying);
     return r;
   }
 
