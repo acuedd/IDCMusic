@@ -51,10 +51,9 @@ class PlayerOverlay extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     MarqueeWidget(
-                      direction: Axis.horizontal,
-                      child: Text(song.title ?? '',
-                          style: TextStyle(
-                              fontSize: 24, fontWeight: FontWeight.w800, color: foreground, height: 1.15)),
+                      text: song.title ?? '',
+                      style:
+                          TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: foreground, height: 1.15),
                     ),
                     const SizedBox(height: 4),
                     Text(
