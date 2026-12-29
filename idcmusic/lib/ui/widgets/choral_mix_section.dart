@@ -1,4 +1,5 @@
 import 'package:church_of_christ/model/choral_practice_model.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -15,9 +16,10 @@ class ChoralMixSection extends StatelessWidget {
     final muted = AppPalette.mutedOf(context);
     final accent = AppPalette.accentOnOf(context);
     final mode = model.listenMode;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final scheme = Theme.of(context).colorScheme;
+    final content = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 6),
+        padding: const EdgeInsets.only(bottom: 8),
         child: Text('MEZCLA',
             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: muted)),
       ),
@@ -34,7 +36,13 @@ class ChoralMixSection extends StatelessWidget {
           selected: mode == ListenMode.custom ? const {} : {mode},
           emptySelectionAllowed: true,
           showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          style: SegmentedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            foregroundColor: scheme.onSurface,
+            selectedForegroundColor: scheme.onSurface,
+            selectedBackgroundColor: scheme.secondary.withValues(alpha: 0.24),
+            side: BorderSide(color: muted.withValues(alpha: 0.5)),
+          ),
           onSelectionChanged: (s) {
             if (s.isEmpty) return;
             Haptics.select();
@@ -51,6 +59,10 @@ class ChoralMixSection extends StatelessWidget {
       for (final l in model.mix)
         _VoiceRow(model: model, level: l, accent: accent, muted: muted, mine: l.track.song == model.current.song),
     ]);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: GlassSurface(padding: const EdgeInsets.fromLTRB(12, 14, 12, 8), child: content),
+    );
   }
 }
 
@@ -76,13 +88,18 @@ class _VoiceRow extends StatelessWidget {
         Icon(mine ? Icons.person_rounded : Icons.mic_none, size: 20, color: silent ? muted : (mine ? accent : null)),
         const SizedBox(width: 8),
         Expanded(
-          child: Text.rich(TextSpan(children: [
-            TextSpan(text: l.track.voice, style: TextStyle(color: nameColor, fontWeight: mine ? FontWeight.w700 : null)),
-            if (mine)
-              TextSpan(text: '  Tu voz', style: TextStyle(fontSize: 11, color: silent ? muted : accent, letterSpacing: 0.4)),
-          ])),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text.rich(TextSpan(children: [
+              TextSpan(
+                  text: l.track.voice, style: TextStyle(color: nameColor, fontWeight: mine ? FontWeight.w700 : null)),
+              if (mine)
+                TextSpan(
+                    text: '  Tu voz', style: TextStyle(fontSize: 11, color: silent ? muted : accent, letterSpacing: 0.4)),
+            ])),
+            // Debajo del nombre: a su lado no cabe con texto grande.
+            Text(silent ? 'Silenciada' : '${(l.volume * 100).round()} %', style: TextStyle(fontSize: 12, color: muted)),
+          ]),
         ),
-        Text('${(l.volume * 100).round()} %', style: TextStyle(fontSize: 12, color: muted)),
         IconButton(
           tooltip: l.soloed ? 'Quitar solo' : 'Solo esta voz',
           isSelected: l.soloed,
@@ -122,8 +139,9 @@ class _VoiceRow extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 2),
       padding: const EdgeInsets.fromLTRB(8, 2, 0, 2),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
-        border: Border(left: BorderSide(color: accent, width: 3)),
+        color: accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withValues(alpha: 0.6)),
       ),
       child: rows,
     );
@@ -191,10 +209,10 @@ class _ChoralDownloadAllCardState extends State<ChoralDownloadAllCard> {
   @override
   Widget build(BuildContext context) {
     final n = widget.model.missingVoices.length;
-    return Card(
-      margin: const EdgeInsets.only(top: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: GlassSurface(
+        padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Descarga todas las voces para mezclarlas'),
           const SizedBox(height: 4),
