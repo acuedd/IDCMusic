@@ -147,7 +147,7 @@ void main() {
   testWidgets('el riel va sobre vidrio y sin racha', (tester) async {
     await pumpShell(tester, _portrait);
     expect(find.ancestor(of: find.byType(NavigationRail), matching: floating), findsOneWidget);
-    expect(find.byType(StreakPill), findsNothing);
+    expect(find.descendant(of: find.byType(AppSideNav), matching: find.byType(StreakPill)), findsNothing);
     expect(player, findsOneWidget);
     await unmount(tester);
   });

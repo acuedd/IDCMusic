@@ -7,13 +7,17 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Página que se abre encima de una pestaña: fondo ambiental a toda la
+/// Pestaña, o página que se abre encima de una: fondo ambiental a toda la
 /// ventana, contenido al ancho de lectura y el mini reproductor flotando al
-/// pie. El contenido pasa por debajo de él: lo que se desplace debe terminar
+/// pie, si no lo pone ya el shell. El contenido pasa por debajo de él: lo que se desplace debe terminar
 /// con [bottomPadding].
 class AmbientPage extends StatelessWidget {
+  /// Ancho máximo del contenido; `double.infinity` para ocupar la ventana.
+  final double maxWidth;
+  final Widget? floatingActionButton;
   final Widget child;
-  const AmbientPage({super.key, required this.child});
+  const AmbientPage(
+      {super.key, this.maxWidth = kMaxContentWidth, this.floatingActionButton, required this.child});
 
   /// Margen para que el último elemento no quede bajo el mini reproductor.
   /// Con un `context` de dentro de la página.
@@ -24,7 +28,8 @@ class AmbientPage extends StatelessWidget {
     final showPlayer = context.select<SongModel, bool>((m) => m.hasSongs) && !ShellScope.hostsPlayer(context);
     return Scaffold(
       extendBody: true,
-      body: AmbientBackground(child: ReadableWidth(child: child)),
+      floatingActionButton: floatingActionButton,
+      body: AmbientBackground(child: ReadableWidth(maxWidth: maxWidth, child: child)),
       bottomNavigationBar: showPlayer
           ? BottomAppBar(
               color: isGlass(context) ? Colors.transparent : null,

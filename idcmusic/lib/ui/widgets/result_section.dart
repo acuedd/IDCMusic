@@ -52,6 +52,7 @@ class ResultPanel extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: GlassSurface(
+          blur: false,
           borderRadius:
               BorderRadius.vertical(top: first ? radius : Radius.zero, bottom: last ? radius : Radius.zero),
           padding: EdgeInsets.only(top: first ? 6 : 0, bottom: last ? 6 : 0),
