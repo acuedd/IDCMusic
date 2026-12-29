@@ -138,6 +138,29 @@ void main() {
     expect(tester.getRect(find.byType(RawImage)), before);
   });
 
+  testWidgets('una hoja más pequeña que la pantalla también se ajusta al ancho y vuelve', (tester) async {
+    await pump(tester, await sheetFile(tester, 200, 150));
+    final before = tester.getRect(find.byType(RawImage));
+    expect(before.size, const Size(200, 150));
+
+    await doubleTap(tester);
+    final fitted = tester.getRect(find.byType(RawImage));
+    expect(fitted.left, closeTo(0, 0.5));
+    expect(fitted.width, closeTo(390, 0.5));
+    expect(fitted.center.dy, closeTo(before.center.dy, 0.5), reason: 'cabe entera: sigue centrada');
+
+    await doubleTap(tester);
+    expect(zoom(tester), Matrix4.identity());
+  });
+
+  testWidgets('una hoja pequeña que ampliada no cabe empieza por el primer renglón', (tester) async {
+    await pump(tester, await sheetFile(tester, 100, 300));
+    await doubleTap(tester);
+    final fitted = tester.getRect(find.byType(RawImage));
+    expect(fitted.width, closeTo(390, 0.5));
+    expect(fitted.top, closeTo(tester.getRect(find.byType(GlassTitleBar)).bottom + 8, 0.5));
+  });
+
   testWidgets('TC-009 si la imagen no abre lo dice y no hay pista', (tester) async {
     await pump(tester, '/no/existe.png');
     expect(find.text('No se pudo abrir la imagen'), findsOneWidget);

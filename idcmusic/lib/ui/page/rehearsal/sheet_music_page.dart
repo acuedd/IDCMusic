@@ -62,13 +62,14 @@ class _SheetMusicPageState extends State<SheetMusicPage> {
     if (!_touched) setState(() => _touched = true);
   }
 
-  /// Alterna entre la hoja a todo el ancho, desde su primer renglón, y el
-  /// tamaño inicial. [area] es el hueco de la hoja sin ampliar.
+  /// Alterna entre la hoja a todo el ancho, desde su primer renglón (o
+  /// centrada, si cabe entera), y el tamaño inicial. [area] es el hueco de la hoja sin ampliar.
   void _onDoubleTap(Rect area) {
     _onGesture();
     final image = _imageSize;
     if (image == null) return;
-    final shown = applyBoxFit(BoxFit.contain, image, area.size).destination;
+    // Una hoja pequeña se muestra a su tamaño, sin estirarla.
+    final shown = applyBoxFit(BoxFit.scaleDown, image, area.size).destination;
     final scale = math.min(area.width / shown.width, _maxScale);
     final atWidth = (_zoom.value.getMaxScaleOnAxis() - scale).abs() < 0.01;
     // Si la hoja ya ocupa el ancho sin ampliar, no hay otro tamaño al que ir.
@@ -78,8 +79,9 @@ class _SheetMusicPageState extends State<SheetMusicPage> {
       return;
     }
     final sheet = Alignment.center.inscribe(shown, area);
+    final top = math.max(area.top, area.center.dy - shown.height * scale / 2);
     _zoom.value = Matrix4.identity()
-      ..translateByDouble(area.center.dx * (1 - scale), area.top - sheet.top * scale, 0, 1)
+      ..translateByDouble(area.center.dx * (1 - scale), top - sheet.top * scale, 0, 1)
       ..scaleByDouble(scale, scale, 1, 1);
   }
 
