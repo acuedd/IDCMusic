@@ -242,6 +242,43 @@ class ThemeModel with ChangeNotifier {
       inputDecorationTheme: ThemeHelper.inputDecorationTheme(themeData),
     );
 
-    return themeData;
+    return glass ? _withGlassSurfaces(themeData) : themeData;
+  }
+
+  /// Diálogos, menús, hojas y avisos de Vidrio. Opacos: el desenfoque es cosa
+  /// de `GlassSurface`, y así se leen igual en gama baja.
+  static ThemeData _withGlassSurfaces(ThemeData theme) {
+    final dark = theme.brightness == Brightness.dark;
+    final tokens = GlassTokens.of(GlassLayer.floating, dark: dark, quality: GlassQuality.flat);
+    final surface = Color.alphaBlend(tokens.fill, dark ? glassBgDark : glassBgLight);
+    RoundedRectangleBorder rounded(BorderRadius radius) =>
+        RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: tokens.border));
+    return theme.copyWith(
+      dialogTheme: theme.dialogTheme.copyWith(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: rounded(BorderRadius.circular(28)),
+      ),
+      popupMenuTheme: theme.popupMenuTheme.copyWith(
+        color: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: rounded(BorderRadius.circular(18)),
+      ),
+      bottomSheetTheme: theme.bottomSheetTheme.copyWith(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: rounded(const BorderRadius.vertical(top: Radius.circular(28))),
+        showDragHandle: true,
+        dragHandleColor: theme.hintColor,
+      ),
+      // Flotante: por encima del mini reproductor.
+      snackBarTheme: theme.snackBarTheme.copyWith(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: surface,
+        contentTextStyle: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurface),
+        actionTextColor: theme.colorScheme.onSecondaryContainer,
+        shape: rounded(BorderRadius.circular(16)),
+      ),
+    );
   }
 }

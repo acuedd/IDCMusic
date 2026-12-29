@@ -14,6 +14,8 @@ class CoffeeSheet extends StatefulWidget {
     if (support.status == SupportStatus.unavailable) support.load();
     return showModalBottomSheet<void>(
       context: context,
+      // Ya dibuja su propio tirador.
+      showDragHandle: false,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => ChangeNotifierProvider.value(value: support, child: const CoffeeSheet()),
