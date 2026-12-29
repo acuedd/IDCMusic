@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:church_of_christ/player/metronome/metronome_click.dart';
 import 'package:church_of_christ/player/metronome/metronome_engine.dart';
 import 'package:church_of_christ/player/metronome/tap_tempo.dart';
-import 'package:church_of_christ/utils/app_platform.dart';
+import 'package:church_of_christ/utils/app_features.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/music_theory.dart';
 import 'package:flutter/foundation.dart';
@@ -68,9 +68,9 @@ class MetronomeModel extends ChangeNotifier {
   /// El pulso que se está marcando; null si está detenido.
   MetronomeBeat? get beat => _beat;
 
-  /// Los avisos que se pueden elegir aquí: un navegador no vibra.
+  /// Los avisos que se pueden elegir en esta plataforma.
   List<MetronomeCue> get cues =>
-      [for (final c in MetronomeCue.values) if (c != MetronomeCue.vibration || !AppPlatform.isWeb) c];
+      [for (final c in MetronomeCue.values) if (c != MetronomeCue.vibration || AppFeatures.haptics) c];
 
   String get tempoName => switch (bpm) {
         < 60 => 'Largo',
