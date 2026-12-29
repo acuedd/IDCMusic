@@ -1,3 +1,5 @@
+import 'package:church_of_christ/model/history_model.dart';
+import 'package:church_of_christ/model/listening_stats.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/app_bottom_bar.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
@@ -6,9 +8,10 @@ import 'package:church_of_christ/ui/widgets/streak_pill.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 /// Navegación de tableta: riel de iconos o, con [extended], barra lateral con
-/// textos y la racha al pie. Con Vidrio flota con margen.
+/// textos; la racha va al pie. Con Vidrio flota con margen.
 class AppSideNav extends StatelessWidget {
   final List<NavDestination> destinations;
   final int selectedIndex;
@@ -37,7 +40,11 @@ class AppSideNav extends StatelessWidget {
           const SizedBox(
             width: _sidebarWidth,
             child: Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 16), child: StreakPill()),
-          ),
+          )
+        // En el riel solo si hay racha: un «0» suelto no se entiende.
+        else if (context.select<HistoryModel?, bool>(
+            (m) => m != null && ListeningStats.streak(m.entries, DateTime.now()).current > 0))
+          const Padding(padding: EdgeInsets.fromLTRB(8, 8, 8, 16), child: StreakPill(compact: true)),
       ],
     );
     if (isGlass(context)) {

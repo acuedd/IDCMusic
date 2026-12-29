@@ -15,6 +15,7 @@ import 'package:church_of_christ/ui/widgets/choral_mix_section.dart';
 import 'package:church_of_christ/ui/widgets/choral_section_chips.dart';
 import 'package:church_of_christ/ui/widgets/choral_transport_panel.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/sheet_music_actions.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
@@ -122,22 +123,21 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
       child: Consumer<ChoralPracticeModel>(builder: (context, m, _) {
         final muted = AppPalette.mutedOf(context);
         return Scaffold(
-          appBar: AppBar(
-            title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(m.song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text('Práctica coral · ${m.song.tracks.length} voces', style: TextStyle(fontSize: 12, color: muted)),
-            ]),
-            actions: [
-              if (AppFeatures.rehearsal)
-                SheetMusicActions(songKey: m.song.key, title: m.song.title, opener: widget.fileOpener),
-              IconButton(
-                tooltip: 'Mis notas',
-                icon: const Icon(Icons.edit_note_rounded),
-                onPressed: () => SongNotesSheet.show(context, m.current.song),
-              ),
-            ],
-          ),
-          body: AmbientBackground(child: Stack(children: [
+          body: AmbientBackground(child: Column(children: [
+            GlassTitleBar(
+              title: m.song.title,
+              subtitle: 'Práctica coral · ${m.song.tracks.length} voces',
+              actions: [
+                if (AppFeatures.rehearsal)
+                  SheetMusicActions(songKey: m.song.key, title: m.song.title, opener: widget.fileOpener),
+                IconButton(
+                  tooltip: 'Mis notas',
+                  icon: const Icon(Icons.edit_note_rounded),
+                  onPressed: () => SongNotesSheet.show(context, m.current.song),
+                ),
+              ],
+            ),
+            Expanded(child: Stack(children: [
             ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
               _Panel(title: 'Tu voz', children: [
                 Wrap(spacing: 8, runSpacing: 4, children: [
@@ -190,6 +190,7 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
                   ),
                 ),
               ),
+            ])),
           ])),
         );
       }),

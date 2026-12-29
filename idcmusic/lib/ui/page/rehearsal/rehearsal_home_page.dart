@@ -9,6 +9,7 @@ import 'package:church_of_christ/ui/page/rehearsal/rehearsal_plans_page.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -49,29 +50,26 @@ class _RehearsalHomePageState extends State<RehearsalHomePage> {
     final catalog = context.select<HomeModel, Catalog>((h) => h.catalog);
     final songs = _grouped(catalog);
     final muted = AppPalette.mutedOf(context);
-    // En el shell, la barra de título deja ver el fondo como el resto.
-    final clear = PageBackground.clearColorOf(context);
     return Scaffold(
-      backgroundColor: clear,
-      appBar: AppBar(
-        backgroundColor: clear,
-        foregroundColor: clear == null ? null : Theme.of(context).colorScheme.onSurface,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Ensayo'),
-          if (songs.isNotEmpty)
-            Text('${songs.length} ${songs.length == 1 ? 'canto' : 'cantos'} con voces separadas',
-                style: TextStyle(fontSize: 12, color: clear == null ? muted : mutedOnAmbientOf(context))),
-        ]),
-        actions: [
-          IconButton(
-            tooltip: 'Planes',
-            icon: const Icon(Icons.event_note_rounded),
-            onPressed: () => RehearsalPlansPage.open(context),
-          ),
-        ],
-      ),
+      backgroundColor: PageBackground.clearColorOf(context),
       body: PageBackground(
-        child: songs.isEmpty
+        child: Column(children: [
+          GlassTitleBar(
+            title: 'Ensayo',
+            subtitle: songs.isEmpty
+                ? null
+                : '${songs.length} ${songs.length == 1 ? 'canto' : 'cantos'} con voces separadas',
+            // Es una pestaña.
+            showBack: false,
+            actions: [
+              IconButton(
+                tooltip: 'Planes',
+                icon: const Icon(Icons.event_note_rounded),
+                onPressed: () => RehearsalPlansPage.open(context),
+              ),
+            ],
+          ),
+          Expanded(child: songs.isEmpty
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(32),
@@ -85,7 +83,8 @@ class _RehearsalHomePageState extends State<RehearsalHomePage> {
                 itemCount: songs.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (context, i) => _RehearsalCard(song: songs[i]),
-              ),
+              )),
+        ]),
       ),
     );
   }
