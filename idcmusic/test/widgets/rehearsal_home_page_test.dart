@@ -12,7 +12,10 @@ import 'package:church_of_christ/model/rehearsal_progress_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/song_music_data.dart';
 import 'package:church_of_christ/model/song_music_data_model.dart';
+import 'package:church_of_christ/player/tone/tone_player.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
+import 'package:church_of_christ/ui/page/rehearsal/metronome_page.dart';
+import 'package:church_of_christ/ui/page/rehearsal/reference_note_page.dart';
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_home_page.dart';
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_plans_page.dart';
 import 'package:church_of_christ/utils/music_theory.dart';
@@ -22,6 +25,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/choral_practice_model_test.dart' show ChoralFakeEngine;
+import 'fake_tone_player.dart';
 
 class _LoadedHomeModel extends HomeModel {
   _LoadedHomeModel(this.catalog);
@@ -245,6 +249,8 @@ void main() {
         providers: [
           ChangeNotifierProvider<HomeModel>(create: (_) => _LoadedHomeModel(Catalog(songs: songs))),
           ChangeNotifierProvider<DownloadModel>.value(value: _Downloads({})),
+          ChangeNotifierProvider<SongModel>.value(value: songModel),
+          Provider<TonePlayer>(create: (_) => FakeTonePlayer()),
           if (data != null) ChangeNotifierProvider<SongMusicDataModel>.value(value: data),
         ],
         child: const MaterialApp(home: RehearsalHomePage()),
@@ -268,6 +274,17 @@ void main() {
       expect(find.text('Cerca'), findsOneWidget);
     });
 
+    for (final (name, page) in [('Metrónomo', MetronomePage), ('Nota de referencia', ReferenceNotePage)]) {
+      testWidgets('tocar «$name» abre su pantalla', (tester) async {
+        await pump(tester, alba);
+        await tester.tap(find.text(name));
+        await tester.pumpAndSettle();
+        expect(find.byType(page), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+
     testWidgets('sin cantos siguen las herramientas, encima del aviso', (tester) async {
       await pump(tester, const []);
       expect(find.text('Metrónomo'), findsOneWidget);
@@ -281,6 +298,8 @@ void main() {
       Future<void> save(SongMusicData value) => tester.runAsync(() => data.save(key, value));
       await save(const SongMusicData(key: MusicalKey(7), meter: TimeSignature.threeFour));
       await pump(tester, [...alba, ...canto('Bondad', 20)], data: data);
+      final albaCard = find.ancestor(of: find.text('Alba'), matching: find.byType(InkWell)).first;
+      expect(find.descendant(of: albaCard, matching: find.text('Sol mayor · 3/4')), findsOneWidget);
       expect(find.text('Sol mayor · 3/4'), findsOneWidget);
 
       await save(const SongMusicData(key: MusicalKey(7)));

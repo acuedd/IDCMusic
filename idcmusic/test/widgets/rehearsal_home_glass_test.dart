@@ -9,6 +9,7 @@ import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_home_page.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/rehearsal_tools_row.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -93,6 +94,12 @@ void main() {
       expect(card, findsOneWidget);
       expect(find.ancestor(of: card, matching: find.byType(AmbientBackground)), findsOneWidget);
     }
+    final inTools = find
+        .descendant(of: find.byType(RehearsalToolsRow), matching: find.byType(GlassSurface))
+        .evaluate()
+        .toSet();
+    final others = find.byType(GlassSurface).evaluate().where((e) => !inTools.contains(e));
+    expect(others.length, 2, reason: 'una tarjeta por canto y nada más');
   });
 
   testWidgets('TC-005 sin cantos con voces separadas lo dice', (tester) async {
