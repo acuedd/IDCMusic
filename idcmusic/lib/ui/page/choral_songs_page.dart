@@ -6,6 +6,7 @@ import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
 import 'package:church_of_christ/ui/widgets/rehearsal_mode_invite.dart';
+import 'package:church_of_christ/ui/widgets/rehearsal_tools_row.dart';
 import 'package:church_of_christ/ui/widgets/result_section.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -47,12 +48,12 @@ class ChoralSongsPage extends StatelessWidget {
             child: Builder(
               builder: (context) => ListView.separated(
                 padding: EdgeInsets.only(top: 6, bottom: AmbientPage.bottomPadding(context)),
-                // La invitación al modo ensayo va delante de los cantos.
+                // La invitación al modo ensayo y las herramientas van delante de los cantos.
                 itemCount: groups.length + 1,
                 separatorBuilder: (_, i) =>
                     i == 0 ? const SizedBox.shrink() : const Divider(height: 1, indent: 20, endIndent: 20),
                 itemBuilder: (context, i) =>
-                    i == 0 ? const RehearsalModeInvite() : _ChoralRow(song: groups[i - 1]),
+                    i == 0 ? const _Header() : _ChoralRow(song: groups[i - 1]),
               ),
             ),
           ),
@@ -60,6 +61,16 @@ class ChoralSongsPage extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) => const Column(children: [
+        RehearsalModeInvite(),
+        Padding(padding: EdgeInsets.fromLTRB(12, 6, 12, 10), child: RehearsalToolsRow()),
+      ]);
 }
 
 class _ChoralRow extends StatelessWidget {
