@@ -2,10 +2,16 @@ import 'package:church_of_christ/utils/feature_tour.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('ajustes-acerca TC-007: la guía 4.9.0 abre con el estilo Vidrio', () {
-    expect(kFeatureTourVersion, '4.9.0');
+  test('la guía 4.10.0 abre con las herramientas de ensayo, y en web con Vidrio', () {
+    expect(kFeatureTourVersion, '4.10.0');
+    final tools = tourStopsFor(kFeatureTour, web: false).first;
+    expect(tools.title, 'Herramientas de ensayo');
+    expect(tools.web, isFalse);
+    expect(tools.action, TourAction.rehearsalSettings);
+    expect(tools.steps.join(' '), allOf(contains('Metrónomo'), contains('Nota de referencia'), contains('Monitor vocal'), contains('Salir')));
     for (final web in [false, true]) {
-      final first = tourStopsFor(kFeatureTour, web: web).first;
+      final first = tourStopsFor(kFeatureTour, web: web).firstWhere((s) => s.title == 'Nuevo estilo: Vidrio');
+      expect(tourStopsFor(kFeatureTour, web: true).first.title, 'Nuevo estilo: Vidrio');
       expect(first.title, 'Nuevo estilo: Vidrio', reason: 'web: $web');
       expect(first.action, TourAction.appearanceSettings);
       expect(first.body,

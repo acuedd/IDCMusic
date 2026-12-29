@@ -26,7 +26,7 @@ void main() {
       expect(s.color.a, 1, reason: '${s.title}: color opaco');
       expect(s.title.trim(), isNotEmpty);
     }
-    expect(kFeatureTour.first.title, 'Nuevo estilo: Vidrio');
+    expect(kFeatureTour.first.title, 'Herramientas de ensayo');
     expect(kFeatureTour.map((s) => s.title),
         containsAll(['Nuevo estilo: Vidrio', 'Tu racha', 'En iPad y tablets', 'Devocional musical', 'Empezar es más fácil', 'Invítame un café']));
     expect(kFeatureTour.map((s) => s.title).toSet().length, kFeatureTour.length);
