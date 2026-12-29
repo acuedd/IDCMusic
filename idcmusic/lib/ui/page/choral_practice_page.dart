@@ -11,6 +11,7 @@ import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/player/rehearsal/just_audio_rehearsal_engine.dart';
 import 'package:church_of_christ/player/rehearsal/rehearsal_engine.dart';
 import 'package:church_of_christ/service/file_opener.dart';
+import 'package:church_of_christ/ui/page/rehearsal/music_data_page.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/choral_mix_section.dart';
 import 'package:church_of_christ/ui/widgets/choral_section_chips.dart';
@@ -139,8 +140,14 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
               title: m.song.title,
               subtitle: 'Práctica coral · ${m.song.tracks.length} voces',
               actions: [
-                if (AppFeatures.rehearsal)
+                if (AppFeatures.rehearsal) ...[
                   SheetMusicActions(songKey: m.song.key, title: m.song.title, opener: widget.fileOpener),
+                  IconButton(
+                    tooltip: 'Datos musicales',
+                    icon: const Icon(Icons.music_note_rounded),
+                    onPressed: () => MusicDataPage.open(context, m.song),
+                  ),
+                ],
                 IconButton(
                   tooltip: 'Mis notas',
                   icon: const Icon(Icons.edit_note_rounded),
