@@ -72,6 +72,14 @@ void main() {
     expect(find.byType(QueueList), findsNothing);
   });
 
+  testWidgets('«Cola» solo sale en la pestaña; el recuento sigue sobre las pistas', (tester) async {
+    await tester.pumpWidget(host(songs[0], noLyrics()));
+    await tester.pumpAndSettle();
+    expect(find.byType(QueueList), findsOneWidget);
+    expect(find.text('Cola'), findsOneWidget);
+    expect(find.text('3 canciones'), findsOneWidget);
+  });
+
   testWidgets('TC-003 el tamaño de la letra se ajusta y se conserva al volver de la cola', (tester) async {
     double size() => tester.widget<LyricsBody>(find.byType(LyricsBody)).fontSize;
     await tester.pumpWidget(host(songs[0], withLyrics('Grande es tu fidelidad')));
