@@ -1,0 +1,43 @@
+import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/player_widget.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
+import 'package:church_of_christ/utils/palette.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+/// Página que se abre encima de una pestaña: fondo ambiental a toda la
+/// ventana, contenido al ancho de lectura y el mini reproductor flotando al
+/// pie. El contenido pasa por debajo de él: lo que se desplace debe terminar
+/// con [bottomPadding].
+class AmbientPage extends StatelessWidget {
+  final Widget child;
+  const AmbientPage({super.key, required this.child});
+
+  /// Margen para que el último elemento no quede bajo el mini reproductor.
+  /// Con un `context` de dentro de la página.
+  static double bottomPadding(BuildContext context) => MediaQuery.paddingOf(context).bottom + 24;
+
+  @override
+  Widget build(BuildContext context) {
+    final showPlayer = context.select<SongModel, bool>((m) => m.hasSongs) && !ShellScope.hostsPlayer(context);
+    return Scaffold(
+      extendBody: true,
+      body: AmbientBackground(child: ReadableWidth(child: child)),
+      bottomNavigationBar: showPlayer
+          ? BottomAppBar(
+              color: isGlass(context) ? Colors.transparent : null,
+              elevation: 0,
+              padding: EdgeInsets.zero,
+              child: PlayerWidget(context.read<SongModel>()),
+            )
+          : null,
+    );
+  }
+}
+
+/// Color del texto secundario que va directo sobre el fondo. En Vidrio claro
+/// el gris habitual no llega a 4,5:1 sobre las luces.
+Color mutedOnAmbient(BuildContext context) =>
+    isGlass(context) && !AppPalette.isDark(context) ? AppPalette.textLight : AppPalette.mutedOf(context);
