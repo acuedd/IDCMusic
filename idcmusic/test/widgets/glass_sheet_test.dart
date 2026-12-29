@@ -30,6 +30,7 @@ const _sheets = [
   'loop_sheet.dart',
   'playback_controls_tile.dart',
   'playlists/song_picker_sheet.dart',
+  'song_actions_sheet.dart',
   'song_list_carrousel.dart',
   'song_notes_sheet.dart',
   'speed_sheet.dart',
