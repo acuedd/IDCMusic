@@ -52,12 +52,13 @@ void main() {
   final openNow = find.text('Abrir ahora');
 
   testWidgets('ajustes-acerca TC-008: «Abrir ahora» va en la tarjeta de pasos y abre Apariencia', (tester) async {
-    await show(tester, const Size(390, 844));
+    final vidrio = kFeatureTour.firstWhere((s) => s.action == TourAction.appearanceSettings);
+    await show(tester, const Size(390, 844), stops: [vidrio]);
     expect(find.byType(AmbientBackground), findsOneWidget);
     final card = find.ancestor(of: openNow, matching: find.byType(TourStepsCard));
     expect(card, findsOneWidget);
     expect(find.descendant(of: card, matching: find.byType(GlassSurface)), findsOneWidget);
-    expect(tester.getTopLeft(openNow).dy, greaterThan(tester.getBottomLeft(find.text(kFeatureTour.first.steps.last)).dy),
+    expect(tester.getTopLeft(openNow).dy, greaterThan(tester.getBottomLeft(find.text(vidrio.steps.last)).dy),
         reason: 'bajo los pasos');
     await tester.ensureVisible(openNow);
     await tester.pumpAndSettle();

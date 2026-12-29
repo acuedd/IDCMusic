@@ -14,9 +14,16 @@ class AppPlatform {
   @visibleForTesting
   static bool? debugIsWeb;
 
+  /// Simula otro sistema en tests (`android`, `ios`, `macos`); `null` usa el real.
+  @visibleForTesting
+  static String? debugOperatingSystem;
+
   /// Cualquier navegador, también el de un teléfono Android o un iPhone.
   static bool get isWeb => debugIsWeb ?? kIsWeb;
-  static bool get isAndroid => !isWeb && Platform.isAndroid;
-  static bool get isIOS => !isWeb && Platform.isIOS;
-  static bool get isMacOS => !isWeb && Platform.isMacOS;
+  static bool get isAndroid => _runsOn('android', () => Platform.isAndroid);
+  static bool get isIOS => _runsOn('ios', () => Platform.isIOS);
+  static bool get isMacOS => _runsOn('macos', () => Platform.isMacOS);
+
+  static bool _runsOn(String os, bool Function() real) =>
+      !isWeb && (debugOperatingSystem == null ? real() : debugOperatingSystem == os);
 }

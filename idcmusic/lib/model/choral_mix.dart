@@ -149,6 +149,17 @@ extension ChoralTransport on ChoralPracticeModel {
   }
   Future<void> pause() => _engine?.pause() ?? songModel.pause();
 
+  /// Pausa y anula lo que la pondría a sonar sola: la vuelta pendiente del
+  /// bucle, que queda esperando en A, y la cuenta de entrada.
+  Future<void> holdStill() async {
+    final lapPending = _pauseTimer?.isActive ?? false;
+    _pauseTimer?.cancel();
+    if (countdown != null) cancelCountIn();
+    if (isPlaying) await pause();
+    // Más allá de B el bucle ya no volvería a actuar.
+    if (loopA case final a? when lapPending) await seek(a);
+  }
+
   /// Modo de escucha actual respecto de «Tu voz».
   ListenMode get listenMode => _levels.modeFor(ChoralMixLevels.idOf(current));
 
@@ -178,9 +189,9 @@ extension ChoralTransport on ChoralPracticeModel {
     return seek(d != null && p > d ? d : p);
   }
 
-  /// Carga todas las voces en el motor de mezcla y empieza a sonar; false
-  /// si alguna falta (se queda en una voz).
-  Future<bool> _startMix() async {
+  /// Carga todas las voces en el motor de mezcla y, con [autoplay], empieza a
+  /// sonar; false si alguna falta (se queda en una voz).
+  Future<bool> _startMix({required bool autoplay}) async {
     final engine = engineFactory();
     try {
       await engine.load([for (final t in song.tracks) RehearsalVoice(ChoralMixLevels.idOf(t), localPathOf?.call(t.song))]);
@@ -211,7 +222,7 @@ extension ChoralTransport on ChoralPracticeModel {
     if (_mixSpeed != 1.0) await engine.setSpeed(_mixSpeed);
     if (_semitones != 0) await _applyPitch(_semitones);
     _mixSub = engine.snapshots.listen((s) => _onPosition(s.position, s.playing, s.completed));
-    await engine.play();
+    if (autoplay) await engine.play();
     return true;
   }
 }

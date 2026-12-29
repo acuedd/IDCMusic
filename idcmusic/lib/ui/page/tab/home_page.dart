@@ -5,6 +5,7 @@ import 'package:church_of_christ/model/catalog_cache.dart';
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
+import 'package:church_of_christ/model/home_notices_model.dart';
 import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/provider/view_state_widget.dart';
 import 'package:church_of_christ/service/base_repository.dart';
@@ -19,6 +20,7 @@ import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/daily_message_card.dart';
 import 'package:church_of_christ/ui/widgets/skeleton.dart';
 import 'package:church_of_christ/ui/widgets/dialog_presentation.dart';
+import 'package:church_of_christ/ui/widgets/home_notice_card.dart';
 import 'package:church_of_christ/ui/widgets/home_sections.dart';
 import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
@@ -27,7 +29,6 @@ import 'package:church_of_christ/ui/widgets/quick_access.dart';
 import 'package:church_of_christ/ui/widgets/recently_songs.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/ui/widgets/streak_pill.dart';
-import 'package:church_of_christ/ui/widgets/support_reminder.dart';
 import 'package:church_of_christ/ui/widgets/platforms_notice.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
@@ -66,8 +67,9 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<HomeModel>().ensureLoaded();
-      // Cuenta el día de uso para el recordatorio de apoyo (ver SupportModel).
+      // Cuenta el día de uso para el recordatorio de apoyo y los demás avisos.
       if (mounted) context.read<SupportModel?>()?.recordUsage();
+      if (mounted) context.read<HomeNoticesModel?>()?.recordUsage();
     });
     // Guía de novedades, una vez por versión. Con retraso para no pisar el
     // aviso inicial ni el permiso de notificaciones del arranque.
@@ -300,33 +302,16 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
             )
           else
             const DailyMessageCard(),
-          if (AppFeatures.support && SupportReminder.due(context)) const SupportReminder(),
+          const HomeNotices(),
           if (!sideBySide) ...[
             const SizedBox(height: 8),
             QuickAccess(catalog: catalog),
           ],
           const MostPlayedSection(),
-          if (themes.isNotEmpty) ...[
-            HomeSectionTitle(title: 'Temas'),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: GlassSurface(
-                blur: false,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    for (final t in themes)
-                      ActionChip(
-                        label: Text(t),
-                        onPressed: () => SongListPage.open(context, title: t, songs: catalog.songsWithTag(t)),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+          HomeThemesSection(
+            themes: themes,
+            onTheme: (t) => SongListPage.open(context, title: t, songs: catalog.songsWithTag(t)),
+          ),
           if (novedades.isNotEmpty) ...[
             HomeSectionTitle(
                 title: 'Novedades', action: 'Ver todo', onAction: () => LibraryPage.open(context, initialTab: 0)),

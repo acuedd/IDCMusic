@@ -19,7 +19,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Información de la app: cabecera con logo y versión, y grupos al estilo de Ajustes.
 class AboutScreen extends StatefulWidget {
-  const AboutScreen({super.key});
+  /// Abre un enlace; los tests lo sustituyen.
+  final Future<void> Function(Uri uri)? open;
+  const AboutScreen({super.key, this.open});
 
   @override
   State<AboutScreen> createState() => _AboutScreenState();
@@ -41,7 +43,8 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 
   Future<void> _openUrl(String url) async {
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    final uri = Uri.parse(url);
+    await (widget.open?.call(uri) ?? launchUrl(uri, mode: LaunchMode.externalApplication));
   }
 
   @override
@@ -70,7 +73,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       ListTile(
                       leading: const LeadIcon(Icons.star_outline, Color(0xFFE2B93B)),
                       title: const Text('Calificar en la tienda'),
-                      subtitle: const Text('Cuéntanos tu experiencia'),
+                      subtitle: const Text('¿Te gusta la app? Regálanos 5 estrellas'),
                       trailing: Icon(Icons.chevron_right, color: muted),
                       onTap: () async {
                         await InAppReview.instance.openStoreListing(appStoreId: Url.appStoreID);
@@ -93,6 +96,14 @@ class _AboutScreenState extends State<AboutScreen> {
                       trailing: Icon(Icons.chevron_right, color: muted),
                       onTap: () => _openUrl(AppPlatform.isIOS ? Url.authorAppStore : Url.authorStore),
                     ),
+                    if (AppFeatures.hymnalLink)
+                      ListTile(
+                        leading: const LeadIcon(Icons.menu_book_outlined, Color(0xFFE8C98A)),
+                        title: const Text('¿Necesitas un himnario?'),
+                        subtitle: const Text('Ve con EnUnisono'),
+                        trailing: Icon(Icons.chevron_right, color: muted),
+                        onTap: () => _openUrl(Url.enUnisono),
+                      ),
                     ListTile(
                       leading: const LeadIcon(Icons.forum_outlined, Color(0xFF26A69A)),
                       title: const Text('Grupo de Telegram'),

@@ -2,7 +2,8 @@ import 'package:church_of_christ/service/offline_bridge.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
 
 /// Qué funciones se pueden ofrecer en la plataforma actual. Las pantallas
-/// preguntan aquí y no por la plataforma. En web solo [downloads] puede ser verdadera.
+/// preguntan aquí y no por la plataforma. En web solo [downloads] y
+/// [hymnalLink] pueden ser verdaderas.
 class AppFeatures {
   AppFeatures._();
 
@@ -30,4 +31,17 @@ class AppFeatures {
   static bool get dailyNotification => _native;
   static bool get homeWidget => AppPlatform.isAndroid;
   static bool get rehearsal => _native;
+
+  /// Monitor vocal: necesita el micrófono y un isolate para analizarlo.
+  static bool get pitchMonitor => _native;
+
+  /// Vibración como aviso: un navegador no la ofrece.
+  static bool get haptics => _native;
+
+  /// Sugerencia de EnUnisono en Inicio: en web ya está `PlatformsNotice` y en
+  /// iOS el enlace sería de Google Play.
+  static bool get hymnalNotice => AppPlatform.isAndroid;
+
+  /// Fila de EnUnisono en Información.
+  static bool get hymnalLink => !AppPlatform.isIOS;
 }
