@@ -127,6 +127,7 @@ void main() {
       providers: [
         ChangeNotifierProvider<HomeModel>(create: (_) => _LoadedHomeModel(Catalog(songs: songs))),
         ChangeNotifierProvider<DownloadModel>.value(value: _Downloads({})),
+        ChangeNotifierProvider<SongModel>.value(value: songModel),
         ChangeNotifierProvider<RehearsalProgressModel>.value(value: progress),
         ChangeNotifierProvider<RehearsalPlansModel>(
             create: (_) => RehearsalPlansModel(prefs: StorageManager.sharedPreferences)),

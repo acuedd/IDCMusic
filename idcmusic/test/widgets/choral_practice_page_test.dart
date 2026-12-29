@@ -340,7 +340,7 @@ void main() {
     expect(find.byType(InteractiveViewer), findsOneWidget);
     expect(opener.calls, isEmpty);
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Atrás').last);
     await tester.pumpAndSettle();
     sheets.sheet = sheetOf(SheetKind.pdf);
     sheets.notifyListeners();
