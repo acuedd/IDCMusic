@@ -3,17 +3,21 @@ import 'dart:async';
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/listening_stats.dart';
 import 'package:church_of_christ/ui/page/stats_page.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/streak_parts.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 /// «Tu racha» en Inicio: días seguidos con escucha, la semana en curso y si
-/// falta escuchar hoy. Sin historial no se muestra; tocarla abre Estadísticas.
+/// falta escuchar hoy. Sin historial no se muestra; tocarla abre Estadísticas,
+/// donde la misma tarjeta va sin enlace ni márgenes ([linked] falso).
 class StreakCard extends StatefulWidget {
   /// Reloj inyectable para los tests.
   final DateTime Function()? now;
-  const StreakCard({super.key, this.now});
+  final bool linked;
+  const StreakCard({super.key, this.now, this.linked = true});
 
   @override
   State<StreakCard> createState() => _StreakCardState();
@@ -73,13 +77,12 @@ class _StreakCardState extends State<StreakCard> with WidgetsBindingObserver {
             : 'Hoy aún no has escuchado. Un canto antes de medianoche mantiene la racha';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
-      child: Material(
-        color: AppPalette.surface2Of(context),
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
+      padding: widget.linked ? const EdgeInsets.fromLTRB(20, 10, 20, 2) : EdgeInsets.zero,
+      child: GlassSurface(
+        // En Clásico, la capa base es el color que la tarjeta ya tenía.
+        layer: isGlass(context) ? GlassLayer.raised : GlassLayer.base,
         child: InkWell(
-          onTap: () => StatsPage.open(context),
+          onTap: widget.linked ? () => StatsPage.open(context) : null,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -98,14 +101,16 @@ class _StreakCardState extends State<StreakCard> with WidgetsBindingObserver {
                             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: muted)),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text('Ver estadísticas ›', style: TextStyle(fontSize: 12, color: muted)),
+                    if (widget.linked) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text('Ver estadísticas ›', style: TextStyle(fontSize: 12, color: muted)),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -171,7 +176,11 @@ class _WeekDay extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: done ? scheme.secondary : scheme.onSurface.withValues(alpha: 0.08),
-            border: isToday ? streakTodayBorder(context) : null,
+            border: isToday
+                ? streakTodayBorder(context)
+                : done
+                    ? null
+                    : streakIdleBorder(context),
           ),
           child: done ? Icon(Icons.check, size: 18, color: streakOnFill(context)) : null,
         ),

@@ -17,3 +17,8 @@ Color streakOnFill(BuildContext context) =>
 Border streakTodayBorder(BuildContext context) => Border.all(
     width: 2,
     color: AppPalette.isDark(context) ? AppPalette.accentOnOf(context) : Theme.of(context).colorScheme.onSurface);
+
+/// Borde de un día sin escucha: el relleno tenue no basta para verlo ni en
+/// claro ni en oscuro.
+Border streakIdleBorder(BuildContext context) =>
+    Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5));

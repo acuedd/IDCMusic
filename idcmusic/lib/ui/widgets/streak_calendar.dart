@@ -1,12 +1,13 @@
 import 'package:church_of_christ/model/daily_message_model.dart' show dayKey;
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/listening_stats.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/streak_parts.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 
-/// «Tu racha» en Estadísticas: calendario de los últimos [days] días, que
-/// termina hoy, con los días escuchados rellenos.
+/// Calendario de Estadísticas con los últimos [days] días, que termina hoy, con
+/// los días escuchados rellenos.
 class StreakCalendar extends StatelessWidget {
   static const days = 35;
 
@@ -18,7 +19,6 @@ class StreakCalendar extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = this.now ?? DateTime.now();
     final active = ListeningStats.activeDays(entries, now, days: days).toSet();
-    final best = ListeningStats.streak(entries, now).best;
     final muted = AppPalette.mutedOf(context);
     final scheme = Theme.of(context).colorScheme;
     final idle = scheme.onSurface.withValues(alpha: 0.08);
@@ -30,16 +30,15 @@ class StreakCalendar extends StatelessWidget {
         _cell(context, DateTime(now.year, now.month, now.day - i), active, idle, outside: i >= days, isToday: i == 0),
     ];
 
-    return Container(
+    return GlassSurface(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppPalette.surface2Of(context), borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Icon(Icons.local_fire_department, size: 18, color: AppPalette.accentOnOf(context)),
+            Icon(Icons.calendar_month_outlined, size: 18, color: AppPalette.accentOnOf(context)),
             const SizedBox(width: 6),
-            Expanded(child: Text('Tu racha', style: Theme.of(context).textTheme.titleSmall)),
+            Expanded(child: Text('Últimas cinco semanas', style: Theme.of(context).textTheme.titleSmall)),
           ]),
           const SizedBox(height: 10),
           Row(children: [
@@ -58,11 +57,9 @@ class StreakCalendar extends StatelessWidget {
           Wrap(spacing: 14, runSpacing: 4, children: [
             _Legend('Escuchaste', color: scheme.secondary),
             _Legend('Hoy', border: streakTodayBorder(context)),
-            _Legend('Sin escuchar', color: idle),
+            _Legend('Sin escuchar', color: idle, border: streakIdleBorder(context)),
           ]),
           const SizedBox(height: 12),
-          Text('Mejor racha: ${streakDaysLabel(best)}', style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 2),
           Text('Días con escucha: ${active.length} de $days', style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           Text(
@@ -91,7 +88,11 @@ class StreakCalendar extends StatelessWidget {
         decoration: BoxDecoration(
           color: outside ? null : (done ? scheme.secondary : idle),
           borderRadius: BorderRadius.circular(8),
-          border: isToday ? streakTodayBorder(context) : null,
+          border: isToday
+              ? streakTodayBorder(context)
+              : outside || done
+                  ? null
+                  : streakIdleBorder(context),
         ),
         child: Text('${day.day}',
             style: TextStyle(
