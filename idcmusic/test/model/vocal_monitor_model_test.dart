@@ -345,7 +345,15 @@ void main() {
     test('dos arranques seguidos leen una sola vez', () async {
       final model = build();
       addTearDown(model.dispose);
-      await Future.wait([model.start(), model.start()]);
+      final gate = Completer<void>();
+      tracker.starting = gate.future;
+      final first = model.start();
+      await pumpEventQueue();
+      final second = model.start();
+      await pumpEventQueue();
+      gate.complete();
+      await Future.wait([first, second]);
+      expect(model.state, MonitorState.listening);
       tracker.emit(440, 0);
       expect(model.history, hasLength(1));
     });

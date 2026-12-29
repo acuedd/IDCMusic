@@ -16,7 +16,7 @@ class FakePitchTracker implements PitchTracker {
   Object? startError;
 
   /// Mientras no se complete, el arranque sigue en curso.
-  Future<void> starting = Future.value();
+  Future<void>? starting;
   StreamController<PitchReading>? _out;
 
   StreamController<PitchReading> get _output => _out ??= StreamController.broadcast(sync: true);
@@ -39,7 +39,7 @@ class FakePitchTracker implements PitchTracker {
   Future<MicStatus> start() async {
     calls.add('start');
     log?.add('start');
-    await starting;
+    if (starting case final starting?) await starting;
     if (startError case final error?) throw error;
     return answer;
   }
