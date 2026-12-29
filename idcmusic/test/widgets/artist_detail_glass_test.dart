@@ -1,12 +1,18 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/collections_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/page/artist_detail_page.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'catalog_pages_harness.dart';
@@ -69,6 +75,81 @@ void main() {
     await pages.pump(tester, page);
     expect(find.text('No hay canciones de este artista'), findsOneWidget);
     expect(find.byType(AmbientBackground), findsOneWidget);
+    await pages.close(tester);
+  });
+
+  final back = find.byTooltip('Atrás');
+
+  for (final dark in [true, false]) {
+    testWidgets('TC-003: con Vidrio «Atrás» es un círculo de vidrio que se lee sobre el mosaico (oscuro: $dark)',
+        (tester) async {
+      await StorageManager.sharedPreferences.setBool(ThemeModel.kThemeUserDarkMode, dark);
+      await pages.pump(tester, page, catalog: withSongs(8));
+      final surface = find.ancestor(of: back, matching: find.byType(GlassSurface));
+      expect(surface, findsOneWidget);
+      expect(tester.getSize(surface), const Size.square(44));
+      expect(tester.widget<GlassSurface>(surface).borderRadius, BorderRadius.circular(22));
+      // Relleno compuesto sobre la peor portada: blanca en oscuro, negra en claro.
+      final glass = tester.widget<GlassSurface>(surface);
+      final fill = Color.alphaBlend(GlassTokens.of(glass.layer, dark: dark).fill, dark ? Colors.white : Colors.black);
+      final icon = tester.widget<Icon>(find.descendant(of: back, matching: find.byType(Icon)));
+      expect(contrastRatio(icon.color!, fill), greaterThanOrEqualTo(3));
+      await pages.close(tester);
+    });
+
+    testWidgets('TC-003: el mosaico termina en el fondo del estilo, sin corte (oscuro: $dark)', (tester) async {
+      await StorageManager.sharedPreferences.setBool(ThemeModel.kThemeUserDarkMode, dark);
+      await pages.pump(tester, page, catalog: withSongs(8));
+      final bottom = tester.getRect(find.byType(ShaderMask)).bottom.round();
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.ancestor(of: find.byType(ArtistDetailPage), matching: find.byType(RepaintBoundary)).first);
+      late ByteData bytes;
+      late int width;
+      await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        width = image.width;
+        bytes = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        image.dispose();
+      });
+      int channel(int x, int y, int c) => bytes.getUint8((y * width + x) * 4 + c);
+      // Última fila del mosaico contra la primera de fondo, lejos de los textos.
+      for (final x in [4, 385]) {
+        for (var c = 0; c < 3; c++) {
+          expect(channel(x, bottom - 1, c), closeTo(channel(x, bottom + 1, c), 4), reason: 'x $x, canal $c');
+        }
+      }
+      await pages.close(tester);
+    });
+  }
+
+  testWidgets('TC-003: «Atrás» cierra la página', (tester) async {
+    await pages.pump(
+      tester,
+      Builder(builder: (c) => TextButton(onPressed: () => ArtistDetailPage.open(c, 'Coro Alfa'), child: const Text('abrir'))),
+      catalog: withSongs(8),
+    );
+    await tester.tap(find.text('abrir'));
+    await pages.settle(tester);
+    expect(find.byType(ArtistDetailPage), findsOneWidget);
+    await tester.tap(back);
+    await pages.settle(tester);
+    expect(find.byType(ArtistDetailPage), findsNothing);
+    await pages.close(tester);
+  });
+
+  testWidgets('en Clásico «Atrás» conserva su círculo oscuro sobre el mosaico', (tester) async {
+    await pages.pump(tester, page, catalog: withSongs(8), style: VisualStyle.classic);
+    expect(find.ancestor(of: back, matching: find.byType(GlassSurface)), findsNothing);
+    final button = tester.widget<IconButton>(find.ancestor(of: find.byIcon(Icons.arrow_back), matching: find.byType(IconButton)));
+    expect(button.style!.backgroundColor!.resolve({}), Colors.black38);
+    await pages.close(tester);
+  });
+
+  testWidgets('con una canción cargada no hay más de tres desenfoques', (tester) async {
+    await pages.pump(tester, page, catalog: withSongs(8), size: const Size(390, 1600));
+    await tester.tap(find.text('Canto 1'));
+    await pages.settle(tester);
+    expect(find.byType(BackdropFilter).evaluate().length, inInclusiveRange(1, 3));
     await pages.close(tester);
   });
 }
