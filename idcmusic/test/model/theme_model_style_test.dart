@@ -1,5 +1,7 @@
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,4 +50,65 @@ void main() {
       expect(ThemeModel().coverStyle, CoverStyle.immersive);
     });
   }
+
+  group('estilo por defecto según el teléfono', () {
+    Future<PerformanceModel> performance({required bool lowEnd, Map<String, Object> saved = const {}}) async {
+      await prefs(saved);
+      return PerformanceModel(
+          signals: DeviceSignals(lowRam: lowEnd, totalMemMb: lowEnd ? 2048 : 8192, processors: 8),
+          clearImages: () {});
+    }
+
+    test('en gama baja, sin haber elegido estilo, se usa Clásico', () async {
+      final theme = ThemeModel(performance: await performance(lowEnd: true));
+      expect(theme.visualStyle, VisualStyle.classic);
+    });
+
+    test('en gama alta, sin haber elegido estilo, sigue siendo Vidrio', () async {
+      final theme = ThemeModel(performance: await performance(lowEnd: false));
+      expect(theme.visualStyle, VisualStyle.glass);
+    });
+
+    test('quien elige Vidrio en gama baja lo conserva al reabrir', () async {
+      final low = await performance(lowEnd: true);
+      ThemeModel(performance: low).setVisualStyle(VisualStyle.glass);
+      expect(ThemeModel(performance: low).visualStyle, VisualStyle.glass);
+    });
+
+    test('un estilo guardado manda sobre el nivel del teléfono', () async {
+      final low = await performance(lowEnd: true, saved: {ThemeModel.kVisualStyle: VisualStyle.glass.index});
+      expect(ThemeModel(performance: low).visualStyle, VisualStyle.glass);
+    });
+
+    test('pasar a modo ligero o completo cambia el estilo por defecto y avisa', () async {
+      final high = await performance(lowEnd: false);
+      final theme = ThemeModel(performance: high);
+      var notified = 0;
+      theme.addListener(() => notified++);
+
+      high.setMode(PerformanceMode.light);
+      expect(theme.visualStyle, VisualStyle.classic);
+      expect(notified, 1);
+
+      high.setMode(PerformanceMode.auto);
+      expect(theme.visualStyle, VisualStyle.glass);
+      expect(notified, 2);
+    });
+
+    test('el modo completo en gama baja deja Vidrio por defecto', () async {
+      final low = await performance(lowEnd: true);
+      low.setMode(PerformanceMode.full);
+      expect(ThemeModel(performance: low).visualStyle, VisualStyle.glass);
+    });
+
+    test('con un estilo elegido, cambiar de modo no avisa ni lo toca', () async {
+      final high = await performance(lowEnd: false, saved: {ThemeModel.kVisualStyle: VisualStyle.glass.index});
+      final theme = ThemeModel(performance: high);
+      var notified = 0;
+      theme.addListener(() => notified++);
+      high.setMode(PerformanceMode.light);
+      expect(theme.visualStyle, VisualStyle.glass);
+      expect(notified, 0);
+    });
+  });
 }
