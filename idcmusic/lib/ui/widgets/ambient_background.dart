@@ -5,6 +5,12 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+/// Texto secundario escrito directamente sobre [AmbientBackground]. En Vidrio
+/// claro el gris de siempre no llega a 4,5:1 y se usa el color principal.
+Color mutedOnAmbientOf(BuildContext context) => isGlass(context) && !AppPalette.isDark(context)
+    ? Theme.of(context).colorScheme.onSurface
+    : AppPalette.mutedOf(context);
+
 /// Fondo de pantalla completa. En Vidrio, tres luces de color sobre el fondo
 /// del estilo (solo degradados, sin filtros); en Clásico, el fondo del tema.
 /// Ocupa todo el espacio: no va dentro de una lista sin alto fijo.
