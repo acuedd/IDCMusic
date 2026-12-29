@@ -1,145 +1,95 @@
-
-
 import 'package:church_of_christ/model/artist_model.dart';
+import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/song_model.dart';
-import 'package:church_of_christ/ui/widgets/app_bar.dart';
-import 'package:church_of_christ/ui/widgets/artist_carousel.dart';
-import 'package:church_of_christ/ui/widgets/player_widget.dart';
-import 'package:church_of_christ/utils/colors.dart';
+import 'package:church_of_christ/provider/provider_widget.dart';
+import 'package:church_of_christ/provider/view_state_widget.dart';
+import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_page.dart';
+import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
+import 'package:church_of_christ/ui/widgets/play_shuffle_row.dart';
+import 'package:church_of_christ/ui/widgets/result_section.dart';
+import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
-class ArtistPage extends StatefulWidget{
+/// Página de un autor con las canciones que devuelve el servidor para él.
+class ArtistPage extends StatelessWidget {
   final Author author;
+
+  /// Portada ya cargada en la pantalla anterior.
   final Widget? image;
 
   const ArtistPage(this.author, {super.key, this.image});
 
-  @override
-  State<ArtistPage> createState() => _ArtistPageState();
-}
-
-class _ArtistPageState extends State<ArtistPage>{
-  @override
-  void initState() {
-    super.initState();
-  }
+  static const _portrait = 132.0;
 
   @override
   Widget build(BuildContext context) {
-    double width = MediaQuery.of(context).size.width;
-    double height = MediaQuery.of(context).size.height;
-
-    SongModel songModel = Provider.of<SongModel>(context);
-    return Scaffold(
-      body: SafeArea( 
-        child: Column(  
-          children: [
-            AppBarCarrousel(title: "",), 
-            Expanded( 
-              child: ListView(  
-                children: <Widget>[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-                    child:Container( 
-                        height: height * 0.35,
-                        width: width,                        
-                        child: LayoutBuilder( 
-                          builder: (context, constraints){
-                            double innerHeight = constraints.maxHeight;
-                            double innerWidth = constraints.maxWidth;
-                            return Stack( 
-                              fit: StackFit.expand,                              
-                              children: [
-                                Positioned(
-                                  bottom: 0,
-                                  left: 0,
-                                  right: 0,
-                                  child: Container( 
-                                    height: innerHeight * 0.72,
-                                    width: innerWidth,
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [secondColor, Color(0xff64B6FF)],
-                                        begin: Alignment.centerLeft,
-                                        end: Alignment.centerRight,
-                                      ),
-                                      borderRadius: BorderRadius.circular(30),
-                                      color: (Brightness.dark == Theme.of(context).brightness)
-                                        ? secondColor
-                                        : Colors.black45,
-                                    ),
-                                    child: Column( 
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        SizedBox(
-                                          height: 120,
-                                        ),
-                                        Text(
-                                          widget.author.fullname ?? '',
-                                          style: GetTextStyle.LXL(context),
-                                        ),
-                                        SizedBox(
-                                          height: 5,
-                                        ),
-                                        Row( 
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-
-                                          ],
-                                        )
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                /*Positioned(
-                                  top: 110,
-                                  right: 20,
-                                  child: Icon(
-                                    AntDesign.setting,
-                                    color: Colors.grey[700],
-                                    size: 30,
-                                  ),
-                                ),*/
-                                Positioned(
-                                  top: 0,
-                                  left: 0,
-                                  right: 0,
-                                  child: Center(
-                                    child: Container( 
-                                      width: MediaQuery.of(context).size.width * 0.5,
-                                      height: MediaQuery.of(context).size.width * 0.5,
-                                      child: ClipRRect( 
-                                        borderRadius: BorderRadius.circular(30.0),
-                                        child: (widget.image != null)
-                                        ? widget.image
-                                        : Container(
-                                            child: Utils.image(widget.author.path_image,
-                                                cacheWidth: Utils.coverCachePx(
-                                                    context, MediaQuery.of(context).size.width * 0.5)),
-                                          ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              
-                            );
-                          },
-                        ),
-                      ),
-                  ),                  
-                  ArtistCarousel(input: widget.author.id?.toString()),
-                ]
-              ),
-            ),
-          ],
+    return AmbientPage(
+      child: Column(children: [
+        const GlassTitleBar(title: ''),
+        Expanded(
+          child: ProviderWidget<AuthorsListModel>(
+            model: AuthorsListModel(input: author.id?.toString()),
+            onModelReady: (model) => model.initData(),
+            builder: (context, model, _) =>
+                _content(context, model, withoutChoral(convertResponseToListSong(model.list["resources"] ?? []))),
+          ),
         ),
-      ),
-      bottomNavigationBar: BottomAppBar( 
-        child: PlayerWidget(songModel),
-      )
+      ]),
+    );
+  }
+
+  Widget _content(BuildContext context, AuthorsListModel model, List<Song> songs) {
+    final error = model.viewStateError;
+    return NestedScrollView(
+      headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: _header(context, songs))],
+      body: model.busy
+          ? const ViewStateBusyWidget()
+          : songs.isEmpty
+              ? model.error && error != null
+                  ? ViewStateErrorWidget(error: error, onPressed: model.initData)
+                  : ViewStateEmptyWidget(message: 'No hay canciones de este artista', onPressed: model.initData)
+              : ListPanel(
+                  child: ListView.builder(
+                    padding: EdgeInsets.only(top: 6, bottom: AmbientPage.bottomPadding(context)),
+                    itemCount: songs.length,
+                    itemBuilder: (context, i) =>
+                        SongItem(song: songs[i], index: i, songs: songs, notShowImage: true),
+                  ),
+                ),
+    );
+  }
+
+  Widget _header(BuildContext context, List<Song> songs) {
+    final name = author.fullname?.toString() ?? '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Column(children: [
+        SizedBox.square(
+          dimension: _portrait,
+          child: image == null
+              ? CoverArt(imageUrl: author.path_image, label: name, seed: author.id, size: _portrait, circle: true)
+              : ClipOval(child: FittedBox(fit: BoxFit.cover, child: image)),
+        ),
+        const SizedBox(height: 10),
+        Semantics(
+          header: true,
+          child: Text(name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 22, height: 1.2, fontWeight: FontWeight.w800)),
+        ),
+        if (songs.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          PlayShuffleRow(
+            onPlay: () => SongListPage.play(context, songs),
+            onShuffle: songs.length > 1 ? () => SongListPage.play(context, songs, shuffle: true) : null,
+          ),
+        ],
+      ]),
     );
   }
 }
