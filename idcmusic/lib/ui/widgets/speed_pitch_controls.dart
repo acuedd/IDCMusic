@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:church_of_christ/model/song_model.dart' show SongModel;
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -59,11 +61,6 @@ class SpeedPitchControls extends StatelessWidget {
       onSpeed(_round(v));
     }
 
-    void setPitch(int v) {
-      Haptics.select();
-      onPitch(v);
-    }
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -116,30 +113,7 @@ class SpeedPitchControls extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Row(children: [
-          const Text('Tono', style: TextStyle(fontWeight: FontWeight.w700)),
-          IconButton(
-            tooltip: 'Bajar tono',
-            onPressed: !pitchAvailable || semitones <= minSemitones ? null : () => setPitch(semitones - 1),
-            icon: const Icon(Icons.remove),
-          ),
-          Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: Text(pitchLabel(semitones),
-                  textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Subir tono',
-            onPressed: !pitchAvailable || semitones >= maxSemitones ? null : () => setPitch(semitones + 1),
-            icon: const Icon(Icons.add),
-          ),
-          if (semitones != 0 && pitchAvailable)
-            TextButton(onPressed: () => setPitch(0), child: const Text('Original'))
-          else
-            const SizedBox(width: 80),
-        ]),
+        LayoutBuilder(builder: (context, box) => _pitch(context, box.maxWidth)),
         const SizedBox(height: 8),
         Text(
           pitchAvailable
@@ -149,5 +123,69 @@ class SpeedPitchControls extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  static const _bold = TextStyle(fontWeight: FontWeight.w700);
+
+  /// El tono en una fila; con el texto tan grande que «semitonos» se partiría,
+  /// el rótulo y «Original» bajan a su propia línea.
+  Widget _pitch(BuildContext context, double width) {
+    void setPitch(int v) {
+      Haptics.select();
+      onPitch(v);
+    }
+
+    final title = const Text('Tono', style: _bold);
+    final down = IconButton(
+      tooltip: 'Bajar tono',
+      onPressed: !pitchAvailable || semitones <= minSemitones ? null : () => setPitch(semitones - 1),
+      icon: const Icon(Icons.remove),
+    );
+    final up = IconButton(
+      tooltip: 'Subir tono',
+      onPressed: !pitchAvailable || semitones >= maxSemitones ? null : () => setPitch(semitones + 1),
+      icon: const Icon(Icons.add),
+    );
+    final label = Semantics(
+      liveRegion: true,
+      child: Text(pitchLabel(semitones), textAlign: TextAlign.center, style: _bold),
+    );
+    final reset = semitones != 0 && pitchAvailable
+        ? TextButton(onPressed: () => setPitch(0), child: const Text('Original'))
+        : null;
+
+    if (_fitsInRow(context, width)) {
+      return Row(children: [title, down, Expanded(child: label), up, reset ?? const SizedBox(width: 80)]);
+    }
+    return Column(children: [
+      Row(children: [title, const Spacer(), down, up]),
+      Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [label, if (reset != null) reset],
+      ),
+    ]);
+  }
+
+  /// Se mide siempre con los textos más anchos, no con el tono actual: así los
+  /// botones no cambian de sitio al pulsarlos.
+  static bool _fitsInRow(BuildContext context, double width) {
+    final bold = DefaultTextStyle.of(context).style.merge(_bold);
+    final button = Theme.of(context).textTheme.labelLarge;
+    double widthOf(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
+    }
+
+    const icons = kMinInteractiveDimension * 2;
+    final reset = math.max(64.0, widthOf('Original', button) + 16); // mínimo y relleno de TextButton
+    return widthOf('Tono', bold) + icons + widthOf('semitonos', bold) + reset <= width;
   }
 }
