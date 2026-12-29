@@ -5,6 +5,7 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/repertoires_model.dart';
+import 'package:church_of_christ/model/song_music_data_model.dart';
 import 'package:church_of_christ/model/song_notes_model.dart';
 import 'package:church_of_christ/service/backup_service.dart';
 import 'package:file_picker/file_picker.dart';
@@ -28,6 +29,7 @@ class BackupFlow {
     final notes = context.read<SongNotesModel>();
     final daily = context.read<DailyMessageModel?>();
     final repertoires = context.read<RepertoiresModel?>();
+    final musicData = context.read<SongMusicDataModel?>();
     final messenger = ScaffoldMessenger.of(context);
     try {
       await favorites.load();
@@ -35,6 +37,7 @@ class BackupFlow {
       if (!playlists.isLoaded) await playlists.load();
       if (!notes.isLoaded) await notes.load();
       if (repertoires != null && !repertoires.isLoaded) await repertoires.load();
+      await musicData?.ready;
       final now = DateTime.now();
       final json = BackupService.encode(
         favorites: favorites.favoriteSong,
@@ -42,6 +45,7 @@ class BackupFlow {
         notes: notes.notes,
         messages: daily?.saved ?? const [],
         repertoires: repertoires?.repertoires ?? const [],
+        musicData: musicData?.toBackupJson(),
         now: now,
       );
       final dir = await getTemporaryDirectory();
@@ -69,6 +73,7 @@ class BackupFlow {
     final notes = context.read<SongNotesModel>();
     final daily = context.read<DailyMessageModel?>();
     final repertoires = context.read<RepertoiresModel?>();
+    final musicData = context.read<SongMusicDataModel?>();
     final messenger = ScaffoldMessenger.of(context);
     void toast(String msg) => messenger
       ..hideCurrentSnackBar()
@@ -105,6 +110,7 @@ class BackupFlow {
     if (!playlists.isLoaded) await playlists.load();
     if (!notes.isLoaded) await notes.load();
     if (repertoires != null && !repertoires.isLoaded) await repertoires.load();
+    await musicData?.ready;
 
     if (mode == _ImportMode.replace) {
       if (!context.mounted || !await _confirmReplace(context)) return;
@@ -115,6 +121,8 @@ class BackupFlow {
       if (data.notes.isNotEmpty) await notes.replaceAll(data.notes);
       if (data.messages.isNotEmpty) await daily?.replaceSaved(data.messages);
       if (data.repertoires.isNotEmpty) await repertoires?.replaceAll(data.repertoires);
+      final music = data.musicData;
+      if (music != null && music.isNotEmpty) await musicData?.replaceWithBackup(music);
       toast('Restauradas ${_count(data.favorites.length, 'favorita', 'favoritas')}, '
           '${_count(data.playlists.length, 'lista', 'listas')} '
           'y ${_count(data.notes.length, 'nota', 'notas')}');
@@ -127,6 +135,7 @@ class BackupFlow {
       notes: notes.notes,
       messages: daily?.saved ?? const [],
       repertoires: repertoires?.repertoires ?? const [],
+      musicData: musicData?.toBackupJson() ?? const {},
       incoming: data,
     );
     favorites.setFavorites(r.favorites);
@@ -135,17 +144,20 @@ class BackupFlow {
     if (r.importedNotes > 0) await notes.replaceAll(r.notes);
     if (r.importedMessages > 0) await daily?.replaceSaved(r.messages);
     if (r.importedRepertoires > 0) await repertoires?.replaceAll(r.repertoires);
+    if (r.importedMusicData > 0) await musicData?.mergeBackup(r.musicData);
     toast(r.addedFavorites == 0 &&
             r.importedPlaylists == 0 &&
             r.importedNotes == 0 &&
             r.importedMessages == 0 &&
-            r.importedRepertoires == 0
+            r.importedRepertoires == 0 &&
+            r.importedMusicData == 0
         ? 'Ya tenías todo lo que trae el respaldo'
         : 'Importadas ${_count(r.addedFavorites, 'favorita', 'favoritas')}, '
             '${_count(r.importedPlaylists, 'lista', 'listas')} '
             'y ${_count(r.importedNotes, 'nota', 'notas')}'
             '${r.importedMessages == 0 ? '' : ' (más ${_count(r.importedMessages, 'mensaje guardado', 'mensajes guardados')})'}'
-            '${r.importedRepertoires == 0 ? '' : ' y ${_count(r.importedRepertoires, 'repertorio', 'repertorios')}'}');
+            '${r.importedRepertoires == 0 ? '' : ' y ${_count(r.importedRepertoires, 'repertorio', 'repertorios')}'}'
+            '${r.importedMusicData == 0 ? '' : ' y datos musicales de ${_count(r.importedMusicData, 'canto', 'cantos')}'}');
   }
 
   static Future<_ImportMode?> _askMode(BuildContext context, BackupData data) {

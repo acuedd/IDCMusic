@@ -4,6 +4,8 @@ import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/playlists_model.dart';
 import 'package:church_of_christ/model/repertoires_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/song_music_data.dart';
+import 'package:church_of_christ/model/song_music_data_model.dart';
 import 'package:church_of_christ/model/song_notes_model.dart';
 
 /// El archivo no es un respaldo de Acaplayer válido.
@@ -26,6 +28,9 @@ class BackupData {
 
   /// Repertorios del modo ensayo (vacío en respaldos anteriores).
   final List<Repertoire> repertoires;
+
+  /// Datos musicales por canto, en su forma JSON; null si el respaldo no los trae.
+  final Map<String, dynamic>? musicData;
   final DateTime? exportedAt;
 
   const BackupData({
@@ -34,11 +39,17 @@ class BackupData {
     this.notes = const [],
     this.messages = const [],
     this.repertoires = const [],
+    this.musicData,
     this.exportedAt,
   });
 
   bool get isEmpty =>
-      favorites.isEmpty && playlists.isEmpty && notes.isEmpty && messages.isEmpty && repertoires.isEmpty;
+      favorites.isEmpty &&
+      playlists.isEmpty &&
+      notes.isEmpty &&
+      messages.isEmpty &&
+      repertoires.isEmpty &&
+      (musicData?.isEmpty ?? true);
 }
 
 /// Resultado de combinar un respaldo con los datos del teléfono.
@@ -48,6 +59,7 @@ class BackupMerge {
   final List<SongNote> notes;
   final List<SavedMessage> messages;
   final List<Repertoire> repertoires;
+  final Map<String, dynamic> musicData;
 
   /// Favoritas que no estaban.
   final int addedFavorites;
@@ -64,17 +76,22 @@ class BackupMerge {
   /// Repertorios que no estaban (por id).
   final int importedRepertoires;
 
+  /// Cantos cuyos datos musicales son nuevos o cambian.
+  final int importedMusicData;
+
   const BackupMerge({
     required this.favorites,
     required this.playlists,
     this.notes = const [],
     this.messages = const [],
     this.repertoires = const [],
+    this.musicData = const {},
     required this.addedFavorites,
     required this.importedPlaylists,
     this.importedNotes = 0,
     this.importedMessages = 0,
     this.importedRepertoires = 0,
+    this.importedMusicData = 0,
   });
 }
 
@@ -98,6 +115,7 @@ class BackupService {
     List<SongNote> notes = const [],
     List<SavedMessage> messages = const [],
     List<Repertoire> repertoires = const [],
+    Map<String, dynamic>? musicData,
     DateTime? now,
   }) {
     return const JsonEncoder.withIndent('  ').convert({
@@ -109,6 +127,7 @@ class BackupService {
       'notes': notes.map((n) => n.toJson()).toList(),
       'messages': messages.map((m) => m.toJson()).toList(),
       'repertoires': repertoires.map((r) => r.toJson()).toList(),
+      if (musicData != null && musicData.isNotEmpty) 'musicData': musicData,
     });
   }
 
@@ -188,12 +207,21 @@ class BackupService {
         } catch (_) {}
       }
     }
+    // Respaldos anteriores no traen datos musicales: queda null.
+    final rawMusic = json['musicData'];
+    Map<String, dynamic>? musicData;
+    if (rawMusic is Map) {
+      try {
+        musicData = SongMusicDataModel.decodeAll(rawMusic).map((k, d) => MapEntry(k, d.toJson()));
+      } catch (_) {}
+    }
     return BackupData(
       favorites: favorites,
       playlists: playlists,
       notes: notes,
       messages: messages,
       repertoires: repertoires,
+      musicData: musicData,
       exportedAt: DateTime.tryParse('${json['exportedAt'] ?? ''}'),
     );
   }
@@ -202,13 +230,15 @@ class BackupService {
   /// del respaldo; las notas se fusionan por canción y gana la más reciente.
   /// Una lista con el mismo id y nombre se completa con las
   /// canciones que le faltan; cualquier otra entra como lista nueva (con
-  /// nombre libre si choca con una existente).
+  /// nombre libre si choca con una existente). En los datos musicales de un
+  /// canto presente en ambos gana el respaldo.
   static BackupMerge merge({
     required List<Song> favorites,
     required List<Playlist> playlists,
     List<SongNote> notes = const [],
     List<SavedMessage> messages = const [],
     List<Repertoire> repertoires = const [],
+    Map<String, dynamic> musicData = const {},
     required BackupData incoming,
     String Function()? newId,
   }) {
@@ -265,6 +295,10 @@ class BackupService {
         addedReps++;
       }
     }
+    final incomingMusic = incoming.musicData ?? const <String, dynamic>{};
+    final changedMusic = incomingMusic.entries
+        .where((e) => SongMusicData.fromJson(e.value) != SongMusicData.fromJson(musicData[e.key]))
+        .length;
     return BackupMerge(
       favorites: favs,
       playlists: lists,
@@ -272,6 +306,8 @@ class BackupService {
       messages: msgs,
       repertoires: reps,
       importedRepertoires: addedReps,
+      musicData: {...musicData, ...incomingMusic},
+      importedMusicData: changedMusic,
       importedMessages: addedMsgs,
       addedFavorites: addedFavs,
       importedPlaylists: imported,
