@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/ui/helper/theme_helper.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,10 @@ class ThemeModel with ChangeNotifier {
   /// Animaciones de la interfaz; apagarlas deja el teléfono más ligero.
   static const kAnimations = 'kAnimations';
 
+  /// Estilo de las superficies y portada del reproductor: índice de su enum.
+  static const kVisualStyle = 'kVisualStyle';
+  static const kPlayerCover = 'kPlayerCover';
+
   /// Índice 0 = fuente del sistema; el resto, fuentes incluidas en assets.
   /// Todas con cobertura completa del español (acentos, ñ, ¿ ¡) y licencia
   /// abierta (Lato y Nunito: SIL OFL).
@@ -24,9 +29,13 @@ class ThemeModel with ChangeNotifier {
   MaterialColor _themeColor;
   int _fontIndex;
   bool _animations;
+  VisualStyle _visualStyle;
+  CoverStyle _coverStyle;
 
   ThemeModel()
       : _animations = StorageManager.sharedPreferences.getBool(kAnimations) ?? true,
+        _visualStyle = _saved(kVisualStyle, VisualStyle.values, VisualStyle.classic),
+        _coverStyle = _saved(kPlayerCover, CoverStyle.values, CoverStyle.immersive),
         _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? true,
         _themeColor = _colorFromIndex(StorageManager.sharedPreferences.getInt(kThemeColorIndex) ?? -1),
         _fontIndex = _fontIndexFrom(StorageManager.sharedPreferences.getInt(kFontIndex));
@@ -34,6 +43,12 @@ class ThemeModel with ChangeNotifier {
   /// Un índice guardado que ya no existe en [fontValueList] vuelve a Lato.
   static int _fontIndexFrom(int? saved) =>
       saved == null || saved < 0 || saved >= fontValueList.length ? 1 : saved;
+
+  /// Un índice ausente o que ya no existe en [values] vuelve a [fallback].
+  static T _saved<T extends Enum>(String key, List<T> values, T fallback) {
+    final index = StorageManager.sharedPreferences.getInt(key);
+    return index == null || index < 0 || index >= values.length ? fallback : values[index];
+  }
 
   static MaterialColor _colorFromIndex(int index) =>
       index < 0 || index >= Colors.primaries.length ? AppPalette.brandSwatch : Colors.primaries[index];
@@ -56,6 +71,26 @@ class ThemeModel with ChangeNotifier {
     _animations = value;
     notifyListeners();
     StorageManager.sharedPreferences.setBool(kAnimations, value);
+  }
+
+  /// Clásico (por defecto) o Vidrio; no toca modo oscuro, acento ni tipografía.
+  VisualStyle get visualStyle => _visualStyle;
+
+  void setVisualStyle(VisualStyle value) {
+    if (value == _visualStyle) return;
+    _visualStyle = value;
+    notifyListeners();
+    StorageManager.sharedPreferences.setInt(kVisualStyle, value.index);
+  }
+
+  /// Portada del reproductor; vale para los dos estilos.
+  CoverStyle get coverStyle => _coverStyle;
+
+  void setCoverStyle(CoverStyle value) {
+    if (value == _coverStyle) return;
+    _coverStyle = value;
+    notifyListeners();
+    StorageManager.sharedPreferences.setInt(kPlayerCover, value.index);
   }
 
   void switchTheme({bool? useDarkMode, MaterialColor? color}) {
