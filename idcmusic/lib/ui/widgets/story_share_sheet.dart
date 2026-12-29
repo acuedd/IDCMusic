@@ -11,6 +11,7 @@ import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
 import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
+import 'package:church_of_christ/ui/widgets/story_playback_pause.dart';
 import 'package:church_of_christ/ui/widgets/story_scroll_fill.dart';
 import 'package:church_of_christ/ui/widgets/story_share_deps.dart';
 import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
@@ -142,6 +143,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   bool _withAudio = false;
   StoryVideoChoices _choices = const StoryVideoChoices();
   Duration _start = Duration.zero;
+  late final StoryPlaybackPause _playback;
   StoryPreviewPlayer? _preview;
   bool _previewing = false;
   bool _sawPlaying = false;
@@ -197,6 +199,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   @override
   void initState() {
     super.initState();
+    _playback = StoryPlaybackPause(context);
     _loadLyrics();
     _loadCover();
     if (widget.video != null) _loadPrefs();
@@ -250,6 +253,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     _positionSub?.cancel();
     _playingSub?.cancel();
     _preview?.dispose();
+    _playback.release(); // después de callar la preescucha
     _cover?.dispose();
     super.dispose();
   }
@@ -367,6 +371,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
       } else {
         await _shareImage();
       }
+      _playback.keepPaused();
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       debugPrint('StoryShareSheet: $e');
