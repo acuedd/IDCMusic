@@ -5,6 +5,8 @@ import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/ambient_color.dart';
 import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,6 +21,7 @@ void main() {
   late FakeEngine engine;
   late SongModel songs;
   late PerformanceModel performance;
+  late ThemeModel theme;
   late List<String> asked;
 
   setUp(() async {
@@ -32,6 +35,7 @@ void main() {
           Song(songid: id, title: id, url: 'http://x/$id.mp3', pic: pic),
       ]);
     performance = PerformanceModel()..setMode(PerformanceMode.full);
+    theme = ThemeModel()..setVisualStyle(VisualStyle.glass);
     asked = [];
   });
   tearDown(() => songs.dispose());
@@ -49,6 +53,7 @@ void main() {
     final model = AmbientColor(
       songs: songs,
       performance: performance,
+      theme: theme,
       extractor: (url) {
         asked.add(url);
         return extractor == null ? Future.value(url == _coverA ? _red : _blue) : extractor(url);
@@ -123,7 +128,7 @@ void main() {
 
   test('cerrar el modelo con un cálculo en curso no lanza', () async {
     final slow = Completer<Color?>();
-    final model = AmbientColor(songs: songs, performance: performance, extractor: (_) => slow.future);
+    final model = AmbientColor(songs: songs, performance: performance, theme: theme, extractor: (_) => slow.future);
     await start(0);
     model.dispose();
     slow.complete(_red);
@@ -149,5 +154,37 @@ void main() {
     await settle();
     expect(model.color, _blue);
     expect(asked, [_coverA, _coverB]);
+  });
+
+  test('en Clásico no se lee la portada y al pasar a Vidrio se calcula una vez', () async {
+    theme.setVisualStyle(VisualStyle.classic);
+    final model = ambient();
+    await start(0);
+    await start(2);
+    expect(asked, isEmpty);
+    expect(model.color, isNull);
+
+    theme.setVisualStyle(VisualStyle.glass);
+    await settle();
+    expect(asked, [_coverB], reason: 'sin esperar a la siguiente canción');
+    expect(model.color, _blue);
+
+    theme.setVisualStyle(VisualStyle.classic);
+    expect(model.color, isNull);
+    theme.setVisualStyle(VisualStyle.glass);
+    await settle();
+    expect(model.color, _blue);
+    expect(asked, [_coverB]);
+  });
+
+  test('en gama baja pasar a Vidrio tampoco calcula', () async {
+    performance.setMode(PerformanceMode.light);
+    theme.setVisualStyle(VisualStyle.classic);
+    final model = ambient();
+    await start(0);
+    theme.setVisualStyle(VisualStyle.glass);
+    await settle();
+    expect(asked, isEmpty);
+    expect(model.color, isNull);
   });
 }

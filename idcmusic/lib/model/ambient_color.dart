@@ -2,14 +2,18 @@ import 'dart:async';
 
 import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter/material.dart';
 
 /// Color dominante de la portada que suena, para la luz ambiental del estilo
-/// Vidrio. Se calcula fuera del `build` y una vez por portada.
+/// Vidrio. Se calcula fuera del `build` y una vez por portada; en Clásico o en
+/// gama baja ni se lee la portada.
 class AmbientColor extends ChangeNotifier {
   final PerformanceModel _performance;
+  final ThemeModel _theme;
   final Future<Color?> Function(String url) _extractor;
 
   /// Colores ya calculados en esta sesión. Los fallos no se guardan: la misma
@@ -24,18 +28,21 @@ class AmbientColor extends ChangeNotifier {
   /// Último color resuelto. El de la portada anterior sigue hasta que llega el
   /// nuevo, para que la luz no parpadee al acento entre canciones.
   Color? _color;
-  late bool _low;
+  late bool _active;
   bool _disposed = false;
 
   AmbientColor({
     required SongModel songs,
     required PerformanceModel performance,
+    required ThemeModel theme,
     Future<Color?> Function(String url)? extractor,
   })  : _performance = performance,
+        _theme = theme,
         _extractor = extractor ?? _fromCover {
     _sub = songs.songStarted.listen(_onSong);
-    _performance.addListener(_onPerformance);
-    _low = _isLow;
+    _performance.addListener(_onSettings);
+    _theme.addListener(_onSettings);
+    _active = _shouldRun;
   }
 
   static Future<Color?> _fromCover(String url) async {
@@ -44,9 +51,10 @@ class AmbientColor extends ChangeNotifier {
   }
 
   /// `null`: usar el color de acento.
-  Color? get color => _low ? null : _color;
+  Color? get color => _active ? _color : null;
 
-  bool get _isLow => _performance.tier == PerformanceTier.low;
+  bool get _shouldRun =>
+      _theme.visualStyle == VisualStyle.glass && _performance.tier != PerformanceTier.low;
 
   void _onSong(Song song) {
     final pic = song.pic;
@@ -54,15 +62,15 @@ class AmbientColor extends ChangeNotifier {
     _resolve();
   }
 
-  void _onPerformance() {
-    if (_isLow == _low) return;
-    _low = _isLow;
+  void _onSettings() {
+    if (_shouldRun == _active) return;
+    _active = _shouldRun;
     if (_color != null) notifyListeners();
     _resolve();
   }
 
   Future<void> _resolve() async {
-    if (_low) return;
+    if (!_active) return;
     final cover = _cover;
     if (cover == null) return _show(null);
     final known = _byCover[cover];
@@ -90,7 +98,8 @@ class AmbientColor extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _sub.cancel();
-    _performance.removeListener(_onPerformance);
+    _performance.removeListener(_onSettings);
+    _theme.removeListener(_onSettings);
     super.dispose();
   }
 }

@@ -14,7 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../model/song_model_test.dart' show FakeEngine;
 
 class _FixedAmbient extends AmbientColor {
-  _FixedAmbient(this.color, SongModel songs) : super(songs: songs, performance: PerformanceModel());
+  _FixedAmbient(this.color, SongModel songs, ThemeModel theme)
+      : super(songs: songs, performance: PerformanceModel(), theme: theme);
   @override
   final Color? color;
 }
@@ -34,7 +35,7 @@ void main() {
     await tester.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider<ThemeModel>.value(value: theme),
-        if (cover != null) ChangeNotifierProvider<AmbientColor>(create: (_) => _FixedAmbient(cover, songs)),
+        if (cover != null) ChangeNotifierProvider<AmbientColor>(create: (_) => _FixedAmbient(cover, songs, theme)),
       ],
       child: MaterialApp(
         theme: theme.themeData(),

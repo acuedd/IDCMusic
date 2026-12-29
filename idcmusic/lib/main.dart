@@ -324,7 +324,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         // arranque: al abrir una pantalla el color ya está calculado.
         ChangeNotifierProvider<AmbientColor>(
           lazy: false,
-          create: (context) => AmbientColor(songs: context.read<SongModel>(), performance: widget.performance),
+          create: (context) => AmbientColor(
+              songs: context.read<SongModel>(),
+              performance: widget.performance,
+              theme: context.read<ThemeModel>()),
         ),
         // Mensaje del día (Inicio y notificación diaria local). La canción
         // sugerida sale del catálogo ya cargado.
