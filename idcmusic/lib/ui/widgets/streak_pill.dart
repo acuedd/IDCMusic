@@ -7,22 +7,19 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Días seguidos con escucha, en una píldora; tocarla abre Estadísticas.
-class StreakPill extends StatefulWidget {
-  /// Solo la llama y el número.
-  final bool compact;
-
+/// Construye con los días seguidos de escucha. Sigue a la vista de un día para
+/// otro: se recalcula a medianoche y al volver a la app.
+class StreakBuilder extends StatefulWidget {
   /// Reloj inyectable para los tests.
   final DateTime Function() now;
-  const StreakPill({super.key, this.compact = false, this.now = DateTime.now});
+  final Widget Function(BuildContext context, int days) builder;
+  const StreakBuilder({super.key, this.now = DateTime.now, required this.builder});
 
   @override
-  State<StreakPill> createState() => _StreakPillState();
+  State<StreakBuilder> createState() => _StreakBuilderState();
 }
 
-/// Sigue a la vista de un día para otro: se recalcula a medianoche y al volver
-/// a la app.
-class _StreakPillState extends State<StreakPill> with WidgetsBindingObserver {
+class _StreakBuilderState extends State<StreakBuilder> with WidgetsBindingObserver {
   Timer? _midnight;
 
   @override
@@ -56,8 +53,25 @@ class _StreakPillState extends State<StreakPill> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final days = context.select<HistoryModel, int>((m) => ListeningStats.streak(m.entries, widget.now()).current);
+  Widget build(BuildContext context) => widget.builder(
+      context,
+      context.select<HistoryModel?, int>(
+          (m) => m == null ? 0 : ListeningStats.streak(m.entries, widget.now()).current));
+}
+
+/// Días seguidos con escucha, en una píldora; tocarla abre Estadísticas.
+class StreakPill extends StatelessWidget {
+  /// Solo la llama y el número.
+  final bool compact;
+
+  /// Reloj inyectable para los tests.
+  final DateTime Function() now;
+  const StreakPill({super.key, this.compact = false, this.now = DateTime.now});
+
+  @override
+  Widget build(BuildContext context) => StreakBuilder(now: now, builder: _pill);
+
+  Widget _pill(BuildContext context, int days) {
     final label = switch (days) {
       0 => 'Empieza tu racha',
       1 => '1 día de racha',
@@ -90,7 +104,7 @@ class _StreakPillState extends State<StreakPill> with WidgetsBindingObserver {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        widget.compact ? '$days' : label,
+                        compact ? '$days' : label,
                         maxLines: 1,
                         style: Theme.of(context)
                             .textTheme
