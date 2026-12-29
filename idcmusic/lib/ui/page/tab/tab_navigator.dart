@@ -23,6 +23,7 @@ import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/repertoire_import.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
+import 'package:church_of_christ/ui/widgets/app_bottom_bar.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/platforms_notice.dart';
 import 'package:church_of_christ/ui/widgets/tab_switcher.dart';
@@ -32,9 +33,6 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:provider/provider.dart';
-
-/// Icono, icono activo y etiqueta de una pestaña.
-typedef _Destination = ({IconData icon, IconData active, String label});
 
 class Tabnavigator extends StatefulWidget {
   const Tabnavigator({super.key});
@@ -260,14 +258,14 @@ class _TabNavigatorState extends State<Tabnavigator> {
         const SettingsPage(),
       ];
 
-  static List<_Destination> _destinations(AppMode mode) => [
+  static List<NavDestination> _destinations(AppMode mode) => [
         mode == AppMode.rehearsal
-            ? (icon: Icons.mic_none, active: Icons.mic, label: 'Ensayo')
-            : (icon: Icons.home_outlined, active: Icons.home, label: 'Inicio'),
-        (icon: Icons.library_music_outlined, active: Icons.library_music, label: 'Biblioteca'),
-        (icon: Icons.favorite, active: Icons.favorite, label: 'Favoritas'),
-        (icon: Icons.queue_music, active: Icons.queue_music, label: 'Listas'),
-        (icon: Icons.settings, active: Icons.settings, label: 'General'),
+            ? NavDestination(icon: Icons.mic_none, selectedIcon: Icons.mic, label: 'Ensayo')
+            : NavDestination(icon: Icons.home_outlined, selectedIcon: Icons.home, label: 'Inicio'),
+        NavDestination(icon: Icons.library_music_outlined, selectedIcon: Icons.library_music, label: 'Biblioteca'),
+        NavDestination(icon: Icons.favorite, label: 'Favoritas'),
+        NavDestination(icon: Icons.queue_music, label: 'Listas'),
+        NavDestination(icon: Icons.settings, label: 'General'),
       ];
 
   @override
@@ -314,7 +312,10 @@ class _TabNavigatorState extends State<Tabnavigator> {
             ),
           ],
         ),
-        bottomNavigationBar: compact ? _bottomBar(context, destinations) : null,
+        bottomNavigationBar: compact
+            ? AppBottomBar(
+                destinations: destinations, selectedIndex: _selectedIndex, onSelected: _pageController.jumpToPage)
+            : null,
       ),
     );
   }
@@ -353,42 +354,15 @@ class _TabNavigatorState extends State<Tabnavigator> {
             );
           });
 
-  static Color _navColor(BuildContext context) =>
-      AppPalette.isDark(context) ? AppPalette.nav : AppPalette.surfaceLight;
-
   static Color _dividerColor(BuildContext context) =>
       AppPalette.isDark(context) ? AppPalette.divider : AppPalette.dividerLight;
 
   static Color _selectedColor(BuildContext context) =>
       AppPalette.isDark(context) ? AppPalette.text : Theme.of(context).colorScheme.secondary;
 
-  /// Teléfono: barra inferior.
-  Widget _bottomBar(BuildContext context, List<_Destination> destinations) => Container(
-        padding: const EdgeInsets.only(top: 6.0, bottom: 2.0),
-        decoration: BoxDecoration(
-          color: _navColor(context),
-          border: Border(top: BorderSide(color: _dividerColor(context))),
-        ),
-        child: BottomNavigationBar(
-          type: BottomNavigationBarType.fixed,
-          currentIndex: _selectedIndex,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          selectedItemColor: _selectedColor(context),
-          unselectedItemColor: AppPalette.mutedOf(context),
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          onTap: _pageController.jumpToPage,
-          items: [
-            for (final d in destinations)
-              BottomNavigationBarItem(icon: Icon(d.icon, size: 25.0), activeIcon: _Pill(d.active), label: d.label),
-          ],
-        ),
-      );
-
   /// Tableta: riel de iconos ([WindowClass.medium]) o barra lateral con
   /// textos ([WindowClass.expanded]).
-  Widget _rail(BuildContext context, WindowClass wc, List<_Destination> destinations) {
+  Widget _rail(BuildContext context, WindowClass wc, List<NavDestination> destinations) {
     final extended = wc == WindowClass.expanded;
     final muted = AppPalette.mutedOf(context);
     // Parte del tema: el riel no hereda la fuente de la app por sí solo.
@@ -405,7 +379,7 @@ class _TabNavigatorState extends State<Tabnavigator> {
       labelType: extended ? NavigationRailLabelType.none : NavigationRailLabelType.all,
       // En ventanas bajas o con letra grande, los destinos se desplazan.
       scrollable: true,
-      backgroundColor: _navColor(context),
+      backgroundColor: navColorOf(context),
       // El destino activo lleva la misma píldora que la barra inferior.
       useIndicator: false,
       unselectedIconTheme: IconThemeData(color: muted, opacity: 1, size: 25),
@@ -419,7 +393,7 @@ class _TabNavigatorState extends State<Tabnavigator> {
       ),
       destinations: [
         for (final d in destinations)
-          NavigationRailDestination(icon: Icon(d.icon), selectedIcon: _Pill(d.active), label: Text(d.label)),
+          NavigationRailDestination(icon: Icon(d.icon), selectedIcon: NavCapsule(icon: d.selectedIcon ?? d.icon, active: true), label: Text(d.label)),
       ],
     );
   }
@@ -468,30 +442,4 @@ class _TabNavigatorState extends State<Tabnavigator> {
           ),
         ),
       );
-}
-
-/// Icono activo con "píldora" de acento, como en el mockup.
-class _Pill extends StatelessWidget {
-  final IconData icon;
-  const _Pill(this.icon);
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = AppPalette.isDark(context);
-    return Container(
-      width: 56,
-      height: 30,
-      margin: const EdgeInsets.only(bottom: 2),
-      decoration: BoxDecoration(
-        color: dark
-            ? AppPalette.accent.withAlpha(115)
-            : Theme.of(context).colorScheme.secondary.withAlpha(36),
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Icon(icon,
-          size: 22,
-          color:
-              dark ? AppPalette.text : Theme.of(context).colorScheme.secondary),
-    );
-  }
 }
