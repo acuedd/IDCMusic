@@ -1,12 +1,16 @@
 import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/ui/page/settings/settings_scaffold.dart';
+import 'package:church_of_christ/ui/widgets/radio_cell.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Ajustes › Apariencia: modo oscuro, rendimiento, animaciones, color de acento y tipografía.
+/// Ajustes › Apariencia: modo oscuro, rendimiento, animaciones, color de
+/// acento, tipografía, estilo y portada del reproductor.
 class AppearanceSettingsPage extends StatelessWidget {
   const AppearanceSettingsPage({super.key});
 
@@ -95,8 +99,53 @@ class AppearanceSettingsPage extends StatelessWidget {
           ),
         ),
       ]),
+      SettingsGroup(title: 'Estilo', children: [
+        for (final (value, label) in const [
+          (VisualStyle.classic, 'Clásico'),
+          (VisualStyle.glass, 'Vidrio'),
+        ])
+          RadioCell<VisualStyle>(
+            title: label,
+            value: value,
+            groupValue: theme.visualStyle,
+            onChanged: (v) => theme.setVisualStyle(v!),
+          ),
+        if (performance?.tier == PerformanceTier.low)
+          const _Note(
+              'En teléfonos de gama baja el vidrio se muestra sin desenfoque, para no perder fluidez.'),
+      ]),
+      SettingsGroup(title: 'Portada del reproductor', children: [
+        for (final (value, label, description) in const [
+          (CoverStyle.immersive, 'Inmersiva', 'La portada llena la pantalla y se funde con los controles.'),
+          (CoverStyle.framed, 'En cuadro', 'Portada enmarcada sobre luz ambiental.'),
+        ]) ...[
+          RadioCell<CoverStyle>(
+            title: label,
+            value: value,
+            groupValue: theme.coverStyle,
+            onChanged: (v) => theme.setCoverStyle(v!),
+          ),
+          _Note(description, indent: 72),
+        ],
+      ]),
     ]);
   }
+}
+
+/// Texto secundario bajo una opción; con [indent] 72 queda a ras de su título.
+class _Note extends StatelessWidget {
+  final String text;
+  final double indent;
+  const _Note(this.text, {this.indent = 20});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(indent, 0, 20, 12),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(text, style: TextStyle(fontSize: 12.5, color: AppPalette.mutedOf(context))),
+        ),
+      );
 }
 
 /// Nivel detectado en el teléfono y elección del usuario.
@@ -135,11 +184,7 @@ class _PerformanceSetting extends StatelessWidget {
         ),
       ),
       if (performance.modeChanged)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-          child: Text('Los cambios del motor se aplican al reabrir la app',
-              style: TextStyle(fontSize: 12.5, color: AppPalette.mutedOf(context))),
-        ),
+        const _Note('Los cambios del motor se aplican al reabrir la app'),
     ]);
   }
 }

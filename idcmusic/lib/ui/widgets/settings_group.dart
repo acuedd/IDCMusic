@@ -1,3 +1,4 @@
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 
@@ -23,12 +24,7 @@ class SettingsGroup extends StatelessWidget {
         ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Material(
-          color: AppPalette.surface2Of(context),
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: Column(children: children),
-        ),
+        child: GlassSurface(child: Column(children: children)),
       ),
     ]);
   }
