@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/choral_practice_model.dart';
+import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/player/rehearsal/rehearsal_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,6 +74,17 @@ class FakeRehearsalEngine implements RehearsalEngine {
   Future<void> dispose() async => disposed = true;
 }
 
+/// Descarga al instante todo lo que se le pide.
+class _FillingDownloads extends DownloadModel {
+  bool done = false;
+  _FillingDownloads() : super(connectivityProbe: () async => true);
+  @override
+  Future<DownloadBatchResult> downloadMany(List<Song> songs) async {
+    done = true;
+    return const DownloadBatchResult();
+  }
+}
+
 ChoralSong satb() => ChoralSongs.group([
       for (final (id, voice) in [(1, 'Soprano'), (2, 'Contralto'), (3, 'Tenor'), (4, 'Bajo')])
         Song(songid: id, title: '$voice vox estudio - Un día iré', idCollection: 113, url: 'u'),
@@ -85,6 +99,8 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
+    StorageManager.sharedPreferences = prefs;
+    StorageManager.documentsDirectory = Directory.systemTemp;
     songEngine = ChoralFakeEngine();
     songModel = SongModel(engine: songEngine);
     mixer = FakeRehearsalEngine();
@@ -126,6 +142,56 @@ void main() {
     m.dispose();
     await tick();
     expect(mixer.disposed, isTrue);
+  });
+
+  test('TC-013: start(autoplay: false) prepara la mezcla sin reproducir; start() reproduce', () async {
+    songModel.setQueue([Song(songid: 99, title: 'Otra', url: 'u')]);
+    await songModel.open(startIndex: 0);
+    await tick();
+    for (final autoplay in [false, true]) {
+      mixer = FakeRehearsalEngine();
+      final m = ChoralPracticeModel(
+        songModel: songModel,
+        song: satb(),
+        prefs: prefs,
+        localPathOf: (s) => '/m/${s.songid}',
+        engineFactory: () => mixer,
+      );
+      await (autoplay ? m.start() : m.start(autoplay: false));
+      await tick();
+      expect(m.mixing, isTrue);
+      expect(songModel.isPlaying, isFalse, reason: 'la música anterior se detiene');
+      expect(mixer.loaded, hasLength(4));
+      expect(mixer.calls.contains('play'), autoplay);
+      expect(m.isPlaying, autoplay);
+      m.dispose();
+      await tick();
+    }
+  });
+
+  test('al descargar lo que faltaba, la práctica abierta en pausa sigue en pausa y la que suena sigue sonando', () async {
+    for (final playing in [false, true]) {
+      mixer = FakeRehearsalEngine();
+      final downloads = _FillingDownloads();
+      final m = ChoralPracticeModel(
+        songModel: songModel,
+        song: satb(),
+        prefs: prefs,
+        localPathOf: (s) => downloads.done ? '/m/${s.songid}' : null,
+        engineFactory: () => mixer,
+        downloads: downloads,
+      );
+      await m.start(autoplay: false);
+      await tick();
+      if (playing) await m.playOrPause();
+      await tick();
+      await m.downloadMissing();
+      await tick();
+      expect(m.mixing, isTrue);
+      expect(m.isPlaying, playing);
+      m.dispose();
+      await tick();
+    }
   });
 
   test('TC-006: solo y silenciar', () async {

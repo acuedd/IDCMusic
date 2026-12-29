@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/practice_clock.dart';
@@ -12,6 +11,8 @@ import 'package:church_of_christ/player/rehearsal/rehearsal_engine.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+export 'package:church_of_christ/model/choral_prefs.dart';
 
 part 'choral_mix.dart';
 
@@ -82,6 +83,7 @@ class ChoralPracticeModel extends ChangeNotifier {
   final double _previousSpeed;
   StreamSubscription<EngineSnapshot>? _sub;
   bool _disposed = false;
+  bool _autoplay = true;
 
   RehearsalEngine? _engine;
   StreamSubscription<RehearsalSnapshot>? _mixSub;
@@ -119,11 +121,13 @@ class ChoralPracticeModel extends ChangeNotifier {
   }
 
   /// Mezcla si están todas las voces en el teléfono; si no, carga la voz
-  /// inicial y empieza a sonar (si ya sonaba esa pista, sigue).
-  Future<void> start() async {
+  /// inicial y empieza a sonar (si ya sonaba esa pista, sigue). Con
+  /// `autoplay: false` todo queda cargado, en pausa y desde el principio.
+  Future<void> start({bool autoplay = true}) async {
+    _autoplay = autoplay;
     current = _initialTrack();
     missingVoices = [for (final t in song.tracks) if (localPathOf?.call(t.song) == null) t];
-    if (song.tracks.length >= 2 && missingVoices.isEmpty && await _startMix()) {
+    if (song.tracks.length >= 2 && missingVoices.isEmpty && await _startMix(autoplay: autoplay)) {
       if (!_disposed) notifyListeners();
       return;
     }
@@ -131,9 +135,14 @@ class ChoralPracticeModel extends ChangeNotifier {
     await _sub?.cancel();
     _sub = songModel.snapshots.listen((s) => _onPosition(s.position, s.isPlaying, s.completed));
     final playingSame = songModel.hasSongs && songModel.currentSongOrNull == current.song && songModel.isPlaying;
-    if (!playingSame) {
+    if (!autoplay || !playingSame) {
+      if (!autoplay && songModel.hasSongs) {
+        // El motor sigue sonando al recibir otra cola si no se pausa antes.
+        await songModel.pause();
+        if (_disposed) return;
+      }
       songModel.setQueue([current.song], localPathOf: localPathOf);
-      await songModel.open(startIndex: 0);
+      await songModel.open(startIndex: 0, autoplay: autoplay);
     }
     if (!_disposed) notifyListeners();
   }
@@ -206,12 +215,12 @@ class ChoralPracticeModel extends ChangeNotifier {
   }
 
   /// Descarga las voces que faltan y, al terminar, vuelve a empezar (en
-  /// mezcla si ya están todas).
+  /// mezcla si ya están todas); en pausa si se abrió así y no está sonando.
   Future<DownloadBatchResult?> downloadMissing() async {
     final d = downloads;
     if (d == null || missingVoices.isEmpty) return null;
     final r = await d.downloadMany([for (final t in missingVoices) t.song]);
-    if (!_disposed) await start();
+    if (!_disposed) await start(autoplay: _autoplay || isPlaying);
     return r;
   }
 
@@ -473,24 +482,4 @@ class ChoralPracticeModel extends ChangeNotifier {
     });
     super.dispose();
   }
-}
-
-/// Ajustes del modo práctica guardados en el teléfono.
-class ChoralPrefs {
-  ChoralPrefs._();
-
-  static const kGroupByCanto = 'choral.groupByCanto';
-
-  /// Preferencias de la app, o null si aún no se inicializaron (tests).
-  static SharedPreferences? get prefs {
-    try {
-      return StorageManager.sharedPreferences;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// «Agrupar pistas Vox Estudio por canto» (por defecto sí).
-  static bool get groupByCanto => prefs?.getBool(kGroupByCanto) ?? true;
-  static Future<void> setGroupByCanto(bool value) async => prefs?.setBool(kGroupByCanto, value);
 }

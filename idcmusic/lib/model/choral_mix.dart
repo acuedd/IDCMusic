@@ -178,9 +178,9 @@ extension ChoralTransport on ChoralPracticeModel {
     return seek(d != null && p > d ? d : p);
   }
 
-  /// Carga todas las voces en el motor de mezcla y empieza a sonar; false
-  /// si alguna falta (se queda en una voz).
-  Future<bool> _startMix() async {
+  /// Carga todas las voces en el motor de mezcla y, con [autoplay], empieza a
+  /// sonar; false si alguna falta (se queda en una voz).
+  Future<bool> _startMix({required bool autoplay}) async {
     final engine = engineFactory();
     try {
       await engine.load([for (final t in song.tracks) RehearsalVoice(ChoralMixLevels.idOf(t), localPathOf?.call(t.song))]);
@@ -211,7 +211,7 @@ extension ChoralTransport on ChoralPracticeModel {
     if (_mixSpeed != 1.0) await engine.setSpeed(_mixSpeed);
     if (_semitones != 0) await _applyPitch(_semitones);
     _mixSub = engine.snapshots.listen((s) => _onPosition(s.position, s.playing, s.completed));
-    await engine.play();
+    if (autoplay) await engine.play();
     return true;
   }
 }
