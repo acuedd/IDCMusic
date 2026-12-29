@@ -29,6 +29,8 @@ dependencies:
   just_audio: ^0.10.6
   audio_service: ^0.18.19
   audio_session: ^0.2.4
+  # Micrófono en vivo (PCM) para el monitor vocal; nunca graba a un archivo.
+  record: ^7.2.0
   rxdart: ^0.28.0
 
   # UI

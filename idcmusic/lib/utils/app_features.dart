@@ -30,4 +30,7 @@ class AppFeatures {
   static bool get dailyNotification => _native;
   static bool get homeWidget => AppPlatform.isAndroid;
   static bool get rehearsal => _native;
+
+  /// Monitor vocal: necesita el micrófono y un isolate para analizarlo.
+  static bool get pitchMonitor => _native;
 }

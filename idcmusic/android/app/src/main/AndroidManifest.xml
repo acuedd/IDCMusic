@@ -14,6 +14,10 @@
     <!-- Mensaje del día: reprograma la notificación diaria tras reiniciar el teléfono.
          Sin alarmas exactas (inexactAllowWhileIdle): no hace falta SCHEDULE_EXACT_ALARM. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Monitor vocal: el audio se analiza en memoria y no se guarda. El micrófono no es
+         obligatorio, para que Play siga ofreciendo la app en equipos que no lo tienen. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     
     <application
         android:name="${applicationName}"
