@@ -52,6 +52,8 @@
 	<string>The app need this access to control audio through bluethooth and share music</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>The app need this access to control audio through bluethooth and share music</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Acaplayer usa el micrófono para decirte qué nota cantas. El audio se analiza en tu dispositivo y no se guarda.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

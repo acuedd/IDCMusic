@@ -188,6 +188,31 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('«Salir» en el inicio de Ensayo devuelve la primera pestaña a «Inicio», y «Deshacer» la recupera', (tester) async {
+    setWindow(tester, _phone);
+    final mode = AppModeModel(prefs: StorageManager.sharedPreferences);
+    await mode.setMode(AppMode.rehearsal);
+    await tester.pumpWidget(shell(mode));
+    await tester.pump(const Duration(milliseconds: 100));
+    final bar = find.byType(AppBottomBar);
+
+    await tester.tap(find.text('Salir'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.descendant(of: bar, matching: find.text('Ensayo')), findsNothing);
+    expect(find.byType(RehearsalHomePage), findsNothing);
+    expect(find.byType(HomePage), findsOneWidget);
+
+    // El aviso sobrevive a la página que lo mostró y no queda tapado.
+    expect(find.text('Modo ensayo desactivado'), findsOneWidget);
+    await tester.tap(find.text('Deshacer'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(RehearsalHomePage), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('TC-002/TC-003: en el shell, en ensayo, la cápsula sigue a la pestaña tocada', (tester) async {
     setWindow(tester, _phone);
     final mode = AppModeModel(prefs: StorageManager.sharedPreferences);

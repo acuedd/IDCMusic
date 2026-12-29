@@ -12,6 +12,18 @@ Música cristiana a capela, sin cuenta y sin anuncios.
 ### Información
 * Nueva fila «¿Necesitas un himnario?», que abre EnUnisono (no en iPhone ni iPad).
 
+### Modo ensayo
+* Herramientas nuevas, a un toque desde el inicio de Ensayo y desde «Práctica coral»:
+  * «Metrónomo»: de 40 a 208 BPM, compases 2/4, 3/4, 4/4 y 6/8, «Marcar tempo» y aviso por sonido, por vibración o solo visual.
+  * «Nota de referencia»: elige una nota y escúchala para dar el tono.
+  * «Monitor vocal»: muestra la nota que cantas, cuánto te desvías de la nota objetivo y si la sostienes durante diez segundos. Tu voz se analiza en el teléfono; no se graba ni se envía.
+* «Datos musicales» de cada canto: tonalidad, nota inicial, compás, tempo y la nota con que empieza cada voz. Se anotan en el teléfono, viajan en el respaldo y se muestran transpuestos cuando cambias el «Tono» de la práctica.
+* Desde la ficha se escucha la nota de cada voz o el acorde inicial, se verifica la afinación de una voz y se abre el metrónomo con el tempo y el compás del canto.
+* Botón «Salir» en el inicio de Ensayo para volver al modo normal sin pasar por Ajustes, con «Deshacer».
+* En «Práctica coral», una tarjeta invita a activar el modo ensayo; «Ahora no» la oculta.
+* En modo ensayo, abrir un canto lo deja listo y en pausa: suena cuando tocas reproducir.
+* El monitor vocal pide permiso para usar el micrófono; no está disponible en la versión web.
+
 ## [4.9.1] - 29 de diciembre de 2026
 Al compartir un estado, el canto que suena ya no se mezcla con el fragmento que eliges.
 

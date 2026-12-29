@@ -125,6 +125,58 @@ void main() {
       m.dispose();
     });
 
+    test('TC-011: start(autoplay: false) carga la voz inicial sin reproducir', () async {
+      final m = ChoralPracticeModel(songModel: songModel, song: quieroCantar(), prefs: prefs);
+      await m.start(autoplay: false);
+      await tick();
+      expect(engine.calls, contains('setQueue:785@0'));
+      expect(engine.calls, isNot(contains('play')));
+      expect(songModel.currentSong.songid, 785);
+      expect(songModel.isPlaying, isFalse);
+      expect(songModel.isBuffering, isFalse);
+      m.dispose();
+    });
+
+    test('TC-012: start() reproduce', () async {
+      final m = ChoralPracticeModel(songModel: songModel, song: quieroCantar(), prefs: prefs);
+      await m.start();
+      await tick();
+      expect(songModel.isPlaying, isTrue);
+      m.dispose();
+    });
+
+    test('sin reproducción automática, lo que sonaba se detiene antes de cargar el canto', () async {
+      // El reproductor real sigue sonando al recibir otra cola si no se pausa.
+      for (final before in [Song(songid: 99, title: 'Otra', url: 'u'), quieroCantar().tracks.first.song]) {
+        songModel.setQueue([before]);
+        await songModel.open(startIndex: 0);
+        await tick();
+        expect(songModel.isPlaying, isTrue);
+        engine.calls.clear();
+        final m = ChoralPracticeModel(songModel: songModel, song: quieroCantar(), prefs: prefs);
+        await m.start(autoplay: false);
+        await tick();
+        expect(engine.calls, containsAllInOrder(['pause', 'setQueue:785@0']));
+        expect(engine.calls, isNot(contains('play')));
+        expect(songModel.isPlaying, isFalse);
+        m.dispose();
+        await tick();
+      }
+    });
+
+    test('TC-016: abierta en pausa, elegir otra voz la cambia y sigue en pausa', () async {
+      final m = ChoralPracticeModel(songModel: songModel, song: quieroCantar(), prefs: prefs);
+      await m.start(autoplay: false);
+      await tick();
+      engine.calls.clear();
+      await m.selectVoice(m.song.tracks[1]);
+      await tick();
+      expect(songModel.currentSong.songid, 783);
+      expect(engine.calls, ['setQueue:783@0']);
+      expect(songModel.isPlaying, isFalse);
+      m.dispose();
+    });
+
     test('cambiar de voz mantiene la posición y sigue sonando', () async {
       final m = await started();
       engine.emit(isPlaying: true, at: const Duration(seconds: 42));
@@ -288,6 +340,69 @@ void main() {
       expect(engine.calls, containsAllInOrder(['seek:10', 'play']));
       m.dispose();
       songModel.dispose();
+    });
+  });
+
+  group('dejar la práctica quieta', () {
+    /// Con el bucle de 10 a 20 s puesto y [run] dentro del reloj falso.
+    void practicing(void Function(FakeAsync fa, ChoralPracticeModel m) run) => fakeAsync((fa) {
+          engine = ChoralFakeEngine();
+          songModel = SongModel(engine: engine);
+          late ChoralPracticeModel m;
+          started().then((v) => m = v);
+          fa.elapse(const Duration(milliseconds: 1));
+          m.setA(const Duration(seconds: 10));
+          m.setB(const Duration(seconds: 20));
+          run(fa, m);
+          m.dispose();
+          songModel.dispose();
+        });
+
+    test('en la pausa entre vueltas, no vuelve a sonar al vencer el temporizador', () {
+      practicing((fa, m) {
+        engine.emit(isPlaying: true, at: const Duration(seconds: 21));
+        fa.flushMicrotasks();
+        engine.calls.clear();
+        m.holdStill();
+        fa.elapse(const Duration(seconds: 10));
+        expect(engine.calls, ['seek:10'], reason: 'espera en A, sin sonar');
+        expect(m.isPlaying, isFalse);
+
+        // El bucle sigue puesto: al reproducir, la vuelta pendiente se hace.
+        m.playOrPause();
+        fa.flushMicrotasks();
+        engine.calls.clear();
+        engine.emit(at: const Duration(seconds: 21));
+        fa.elapse(const Duration(seconds: 2));
+        expect(engine.calls, containsAllInOrder(['pause', 'seek:10', 'play']));
+      });
+    });
+
+    test('en la cuenta de entrada, la cancela y no empieza a sonar', () {
+      practicing((fa, m) {
+        m.countIn();
+        fa.flushMicrotasks();
+        engine.calls.clear();
+        var notified = 0;
+        m.addListener(() => notified++);
+        m.holdStill();
+        expect(m.countdown, isNull);
+        expect(notified, 1);
+        fa.elapse(const Duration(seconds: 30));
+        expect(engine.calls, isEmpty);
+      });
+    });
+
+    test('si suena la pausa; si ya estaba quieta no hace nada', () {
+      practicing((fa, m) {
+        engine.calls.clear();
+        m.holdStill();
+        fa.flushMicrotasks();
+        expect(engine.calls, ['pause']);
+        m.holdStill();
+        fa.flushMicrotasks();
+        expect(engine.calls, ['pause']);
+      });
     });
   });
 

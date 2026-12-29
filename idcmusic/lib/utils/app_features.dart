@@ -32,6 +32,12 @@ class AppFeatures {
   static bool get homeWidget => AppPlatform.isAndroid;
   static bool get rehearsal => _native;
 
+  /// Monitor vocal: necesita el micrófono y un isolate para analizarlo.
+  static bool get pitchMonitor => _native;
+
+  /// Vibración como aviso: un navegador no la ofrece.
+  static bool get haptics => _native;
+
   /// Sugerencia de EnUnisono en Inicio: en web ya está `PlatformsNotice` y en
   /// iOS el enlace sería de Google Play.
   static bool get hymnalNotice => AppPlatform.isAndroid;

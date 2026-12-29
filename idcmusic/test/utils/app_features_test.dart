@@ -58,6 +58,13 @@ void main() {
     }
   });
 
+  test('la vibración se ofrece en el teléfono y no en un navegador', () {
+    expect(AppFeatures.haptics, isTrue);
+    AppPlatform.debugIsWeb = true;
+    addTearDown(() => AppPlatform.debugIsWeb = null);
+    expect(AppFeatures.haptics, isFalse);
+  });
+
   test('fuera de web cada capacidad conserva su regla', () {
     expect(AppFeatures.backup, isTrue);
     expect(AppFeatures.storyShare, isTrue);

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/home_model.dart';
@@ -9,15 +10,22 @@ import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/rehearsal_plans_model.dart';
 import 'package:church_of_christ/model/rehearsal_progress_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/song_music_data.dart';
+import 'package:church_of_christ/model/song_music_data_model.dart';
+import 'package:church_of_christ/player/tone/tone_player.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
+import 'package:church_of_christ/ui/page/rehearsal/metronome_page.dart';
+import 'package:church_of_christ/ui/page/rehearsal/reference_note_page.dart';
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_home_page.dart';
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_plans_page.dart';
+import 'package:church_of_christ/utils/music_theory.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/choral_practice_model_test.dart' show ChoralFakeEngine;
+import 'fake_tone_player.dart';
 
 class _LoadedHomeModel extends HomeModel {
   _LoadedHomeModel(this.catalog);
@@ -142,5 +150,173 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RehearsalPlansPage), findsOneWidget);
     songModel.dispose();
+  });
+
+  group('salir del modo ensayo', () {
+    late AppModeModel mode;
+
+    Future<void> pump(WidgetTester tester, {Size size = const Size(390, 844), double textScale = 1}) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      mode = AppModeModel(prefs: StorageManager.sharedPreferences);
+      await mode.setMode(AppMode.rehearsal);
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppModeModel>.value(value: mode),
+          ChangeNotifierProvider<HomeModel>(
+              create: (_) => _LoadedHomeModel(Catalog(songs: canto('Abres caminos', 10)))),
+          ChangeNotifierProvider<DownloadModel>.value(value: _Downloads({})),
+        ],
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: const RehearsalHomePage(),
+        ),
+      ));
+      await tester.pump();
+      songModel.dispose();
+    }
+
+    testWidgets('TC-001: la cabecera lleva «Planes» y «Salir», que se anuncia completo', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester);
+      expect(find.byTooltip('Planes'), findsOneWidget);
+      expect(find.text('Salir'), findsOneWidget);
+      expect(
+          tester.getSemantics(find.bySemanticsLabel('Salir del modo ensayo')),
+          isSemantics(label: 'Salir del modo ensayo', isButton: true, hasTapAction: true));
+      expect(tester.getSize(find.widgetWithText(TextButton, 'Salir')).height, greaterThanOrEqualTo(48));
+      semantics.dispose();
+    });
+
+    testWidgets('TC-002: «Salir» pasa a clásico y lo guarda', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Salir'));
+      await tester.pump();
+      expect(mode.mode, AppMode.classic);
+      expect(StorageManager.sharedPreferences.getString(AppModeModel.kAppMode), 'classic');
+    });
+
+    testWidgets('TC-003: el aviso ofrece «Deshacer», que devuelve al modo ensayo', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Salir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Modo ensayo desactivado'), findsOneWidget);
+      await tester.tap(find.text('Deshacer'));
+      await tester.pump();
+      expect(mode.mode, AppMode.rehearsal);
+    });
+
+    testWidgets('el aviso se va solo', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Salir'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Modo ensayo desactivado'), findsNothing);
+    });
+
+    testWidgets('TC-005: con 320 pt y texto ×1,3 la cabecera no desborda', (tester) async {
+      await pump(tester, size: const Size(320, 640), textScale: 1.3);
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.widgetWithText(TextButton, 'Salir')).right, lessThanOrEqualTo(320));
+    });
+  });
+
+  testWidgets('sin AppModeModel en el árbol no hay «Salir»', (tester) async {
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<HomeModel>(create: (_) => _LoadedHomeModel(Catalog.empty)),
+        ChangeNotifierProvider<DownloadModel>.value(value: _Downloads({})),
+      ],
+      child: const MaterialApp(home: RehearsalHomePage()),
+    ));
+    await tester.pump();
+    expect(find.text('Salir'), findsNothing);
+    songModel.dispose();
+  });
+
+  group('herramientas y datos musicales', () {
+    Future<void> pump(WidgetTester tester, List<Song> songs, {SongMusicDataModel? data}) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 1400);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MultiProvider(
+        key: UniqueKey(),
+        providers: [
+          ChangeNotifierProvider<HomeModel>(create: (_) => _LoadedHomeModel(Catalog(songs: songs))),
+          ChangeNotifierProvider<DownloadModel>.value(value: _Downloads({})),
+          ChangeNotifierProvider<SongModel>.value(value: songModel),
+          Provider<TonePlayer>(create: (_) => FakeTonePlayer()),
+          if (data != null) ChangeNotifierProvider<SongMusicDataModel>.value(value: data),
+        ],
+        child: const MaterialApp(home: RehearsalHomePage()),
+      ));
+      await tester.pump();
+    }
+
+    tearDown(() => songModel.dispose());
+
+    final alba = canto('Alba', 10);
+    final key = ChoralSongs.group(alba).single.key;
+    Rect cardOf(WidgetTester tester, String title) =>
+        tester.getRect(find.ancestor(of: find.text(title), matching: find.byType(InkWell)).first);
+
+    testWidgets('«Herramientas» va antes del primer canto', (tester) async {
+      await pump(tester, [...alba, ...canto('Bondad', 20), ...canto('Cerca', 30)]);
+      final first = cardOf(tester, 'Alba').top;
+      for (final text in ['Herramientas', 'Metrónomo', 'Nota de referencia']) {
+        expect(tester.getRect(find.text(text)).bottom, lessThan(first), reason: text);
+      }
+      expect(find.text('Cerca'), findsOneWidget);
+    });
+
+    for (final (name, page) in [('Metrónomo', MetronomePage), ('Nota de referencia', ReferenceNotePage)]) {
+      testWidgets('tocar «$name» abre su pantalla', (tester) async {
+        await pump(tester, alba);
+        await tester.tap(find.text(name));
+        await tester.pumpAndSettle();
+        expect(find.byType(page), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+
+    testWidgets('sin cantos siguen las herramientas, encima del aviso', (tester) async {
+      await pump(tester, const []);
+      expect(find.text('Metrónomo'), findsOneWidget);
+      expect(find.text('Nota de referencia'), findsOneWidget);
+      expect(tester.getRect(find.text('Herramientas')).bottom,
+          lessThan(tester.getRect(find.text('Aún no hay cantos con voces separadas')).top));
+    });
+
+    testWidgets('la fila del canto muestra su tonalidad y su compás', (tester) async {
+      final data = SongMusicDataModel(prefs: StorageManager.sharedPreferences);
+      Future<void> save(SongMusicData value) => tester.runAsync(() => data.save(key, value));
+      await save(const SongMusicData(key: MusicalKey(7), meter: TimeSignature.threeFour));
+      await pump(tester, [...alba, ...canto('Bondad', 20)], data: data);
+      final albaCard = find.ancestor(of: find.text('Alba'), matching: find.byType(InkWell)).first;
+      expect(find.descendant(of: albaCard, matching: find.text('Sol mayor · 3/4')), findsOneWidget);
+      expect(find.text('Sol mayor · 3/4'), findsOneWidget);
+
+      await save(const SongMusicData(key: MusicalKey(7)));
+      await tester.pump();
+      expect(find.text('Sol mayor'), findsOneWidget);
+      expect(find.textContaining('3/4'), findsNothing);
+    });
+
+    testWidgets('un canto sin tonalidad ni compás no gana ninguna línea', (tester) async {
+      await pump(tester, alba);
+      final before = cardOf(tester, 'Alba').height;
+
+      final data = SongMusicDataModel(prefs: StorageManager.sharedPreferences);
+      await tester.runAsync(() => data.save(key, const SongMusicData(bpm: 80)));
+      await pump(tester, alba, data: data);
+      expect(find.textContaining(RegExp(r'mayor|menor|\d/\d (?!voces)|^\d/\d$')), findsNothing);
+      expect(cardOf(tester, 'Alba').height, before);
+    });
   });
 }

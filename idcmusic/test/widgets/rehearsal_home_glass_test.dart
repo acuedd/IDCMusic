@@ -9,6 +9,7 @@ import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_home_page.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/rehearsal_tools_row.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -88,7 +89,17 @@ void main() {
 
   testWidgets('cada canto va en su tarjeta de vidrio sobre el fondo ambiental', (tester) async {
     await pump(tester, [...canto('Abres caminos', 10), ...canto('Cerca de ti', 20)], _Downloads({}));
-    expect(find.descendant(of: find.byType(AmbientBackground), matching: find.byType(GlassSurface)), findsNWidgets(2));
+    for (final title in ['Abres caminos', 'Cerca de ti']) {
+      final card = find.ancestor(of: find.text(title), matching: find.byType(GlassSurface));
+      expect(card, findsOneWidget);
+      expect(find.ancestor(of: card, matching: find.byType(AmbientBackground)), findsOneWidget);
+    }
+    final inTools = find
+        .descendant(of: find.byType(RehearsalToolsRow), matching: find.byType(GlassSurface))
+        .evaluate()
+        .toSet();
+    final others = find.byType(GlassSurface).evaluate().where((e) => !inTools.contains(e));
+    expect(others.length, 2, reason: 'una tarjeta por canto y nada más');
   });
 
   testWidgets('TC-005 sin cantos con voces separadas lo dice', (tester) async {

@@ -1,3 +1,4 @@
+import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/choral_practice_model.dart';
 import 'package:church_of_christ/model/download_model.dart';
@@ -10,6 +11,7 @@ import 'package:church_of_christ/perf/performance_tier.dart';
 import 'package:church_of_christ/player/rehearsal/just_audio_rehearsal_engine.dart';
 import 'package:church_of_christ/player/rehearsal/rehearsal_engine.dart';
 import 'package:church_of_christ/service/file_opener.dart';
+import 'package:church_of_christ/ui/page/rehearsal/music_data_page.dart';
 import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/choral_mix_section.dart';
 import 'package:church_of_christ/ui/widgets/choral_section_chips.dart';
@@ -48,11 +50,20 @@ class ChoralPracticePage extends StatefulWidget {
   /// Abre las partituras en PDF (tests); por defecto el canal nativo.
   final FileOpener fileOpener;
 
-  const ChoralPracticePage(
-      {super.key, required this.song, this.initial, this.engineFactory, this.fileOpener = const MethodChannelFileOpener()});
+  /// Si suena al abrirse; null: solo si la app no está en modo ensayo.
+  final bool? autoplay;
 
-  static Future<void> open(BuildContext context, ChoralSong song, {ChoralTrack? initial}) =>
-      Navigator.of(context).push(SlideLeftRouteBuilder(ChoralPracticePage(song: song, initial: initial)));
+  const ChoralPracticePage(
+      {super.key,
+      required this.song,
+      this.initial,
+      this.engineFactory,
+      this.fileOpener = const MethodChannelFileOpener(),
+      this.autoplay});
+
+  static Future<void> open(BuildContext context, ChoralSong song, {ChoralTrack? initial, bool? autoplay}) =>
+      Navigator.of(context)
+          .push(SlideLeftRouteBuilder(ChoralPracticePage(song: song, initial: initial, autoplay: autoplay)));
 
   @override
   State<ChoralPracticePage> createState() => _ChoralPracticePageState();
@@ -95,9 +106,10 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
       _model.onSessionEnd =
           (voice, practiced) => Future.microtask(() => progress.recordSession(widget.song.key, voice, practiced));
     }
+    final autoplay = widget.autoplay ?? !(context.read<AppModeModel?>()?.rehearsal ?? false);
     // Fuera del build: start() toca la cola de SongModel y notifica.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _model.start();
+      if (mounted) _model.start(autoplay: autoplay);
     });
   }
 
@@ -128,8 +140,14 @@ class _ChoralPracticePageState extends State<ChoralPracticePage> {
               title: m.song.title,
               subtitle: 'Práctica coral · ${m.song.tracks.length} voces',
               actions: [
-                if (AppFeatures.rehearsal)
+                if (AppFeatures.rehearsal) ...[
                   SheetMusicActions(songKey: m.song.key, title: m.song.title, opener: widget.fileOpener),
+                  IconButton(
+                    tooltip: 'Datos musicales',
+                    icon: const Icon(Icons.music_note_rounded),
+                    onPressed: () => MusicDataPage.open(context, m.song),
+                  ),
+                ],
                 IconButton(
                   tooltip: 'Mis notas',
                   icon: const Icon(Icons.edit_note_rounded),
