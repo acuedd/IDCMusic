@@ -1,5 +1,6 @@
 import 'package:church_of_christ/model/ambient_color.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +32,47 @@ class AmbientBackground extends StatelessWidget {
       // tapado por el fondo.
       Material(type: MaterialType.transparency, child: child),
     ]);
+  }
+}
+
+/// Fondo de una pantalla que puede vivir en una pestaña: dentro del shell no
+/// pinta nada, porque [ShellBackground] ya cubre la ventana.
+class PageBackground extends StatelessWidget {
+  final Widget child;
+  const PageBackground({super.key, required this.child});
+
+  /// Color del `Scaffold` y de la barra de título de esa pantalla: transparente
+  /// si detrás está el fondo del shell; `null`, el del tema.
+  static Color? clearColorOf(BuildContext context) => isGlass(context) && ShellScope.maybeOf(context) != null
+      // No `Colors.transparent`: de este color sale el brillo de los iconos de
+      // la barra de estado.
+      ? (AppPalette.isDark(context) ? glassBgDark : glassBgLight).withValues(alpha: 0)
+      : null;
+
+  @override
+  Widget build(BuildContext context) => ShellScope.maybeOf(context) != null
+      ? Material(type: MaterialType.transparency, child: child)
+      : AmbientBackground(child: child);
+}
+
+/// Con Vidrio, un solo [AmbientBackground] detrás de todo el shell: navegación,
+/// pestañas y mini reproductor. En Clásico no añade nada.
+class ShellBackground extends StatefulWidget {
+  final Widget child;
+  const ShellBackground({super.key, required this.child});
+
+  @override
+  State<ShellBackground> createState() => _ShellBackgroundState();
+}
+
+class _ShellBackgroundState extends State<ShellBackground> {
+  /// Cambiar de estilo pone o quita el fondo sin reiniciar las pestañas.
+  final _content = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final child = KeyedSubtree(key: _content, child: widget.child);
+    return isGlass(context) ? AmbientBackground(child: child) : child;
   }
 }
 

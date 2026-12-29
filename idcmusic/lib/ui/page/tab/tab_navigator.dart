@@ -24,15 +24,14 @@ import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/repertoire_import.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/app_bottom_bar.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/app_side_nav.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
-import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/ui/widgets/tab_switcher.dart';
 import 'package:church_of_christ/ui/widgets/update_banner.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
-import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:provider/provider.dart';
@@ -291,55 +290,57 @@ class _TabNavigatorState extends State<Tabnavigator> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _pageController.jumpToPage(0);
       },
-      child: Scaffold(
-        // El PageView ocupa el mismo lugar del árbol en los tres anchos: al
-        // girar o entrar en Split View conserva la pestaña y su estado.
-        // El contenido pasa por detrás de la barra flotante. En la web no: el
-        // aviso de versión nueva va justo encima de ella.
-        extendBody: glass && !AppPlatform.isWeb,
-        backgroundColor: glass ? (AppPalette.isDark(context) ? glassBgDark : glassBgLight) : null,
-        body: Theme(
-          // El mini reproductor pone su propio vidrio: sin otra barra detrás.
-          data: glass
-              ? theme.copyWith(
-                  bottomAppBarTheme: theme.bottomAppBarTheme.copyWith(color: Colors.transparent, elevation: 0))
-              : theme,
-          child: _BarInset(
-            child: Row(
-              children: [
-                if (!compact) ...[
-                  AppSideNav(
-                    destinations: destinations,
-                    selectedIndex: _selectedIndex,
-                    onSelected: _pageController.jumpToPage,
-                    extended: wc == WindowClass.expanded,
-                    onSearch: _openSearch,
-                  ),
-                  if (!glass) VerticalDivider(width: 1, thickness: 1, color: theme.dividerColor),
-                ],
-                Expanded(
-                  key: const ValueKey('tabs'),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: ShellScope(
-                          hostsMiniPlayer: !compact,
-                          child: _tabs(pages, besideRail: !compact, abovePlayer: playerHere),
+      child: ShellBackground(
+        child: Scaffold(
+          // El PageView ocupa el mismo lugar del árbol en los tres anchos: al
+          // girar o entrar en Split View conserva la pestaña y su estado.
+          // El contenido pasa por detrás de la barra flotante. En la web no: el
+          // aviso de versión nueva va justo encima de ella.
+          extendBody: glass && !AppPlatform.isWeb,
+          backgroundColor: glass ? Colors.transparent : null,
+          body: Theme(
+            // El mini reproductor pone su propio vidrio: sin otra barra detrás.
+            data: glass
+                ? theme.copyWith(
+                    bottomAppBarTheme: theme.bottomAppBarTheme.copyWith(color: Colors.transparent, elevation: 0))
+                : theme,
+            child: _BarInset(
+              child: Row(
+                children: [
+                  if (!compact) ...[
+                    AppSideNav(
+                      destinations: destinations,
+                      selectedIndex: _selectedIndex,
+                      onSelected: _pageController.jumpToPage,
+                      extended: wc == WindowClass.expanded,
+                      onSearch: _openSearch,
+                    ),
+                    if (!glass) VerticalDivider(width: 1, thickness: 1, color: theme.dividerColor),
+                  ],
+                  Expanded(
+                    key: const ValueKey('tabs'),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: ShellScope(
+                            hostsMiniPlayer: !compact,
+                            child: _tabs(pages, besideRail: !compact, abovePlayer: playerHere),
+                          ),
                         ),
-                      ),
-                      if (AppPlatform.isWeb) const UpdateBanner(),
-                      if (playerHere) BottomAppBar(child: PlayerWidget(context.read<SongModel>())),
-                    ],
+                        if (AppPlatform.isWeb) const UpdateBanner(),
+                        if (playerHere) BottomAppBar(child: PlayerWidget(context.read<SongModel>())),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
+          bottomNavigationBar: compact
+              ? AppBottomBar(
+                  destinations: destinations, selectedIndex: _selectedIndex, onSelected: _pageController.jumpToPage)
+              : null,
         ),
-        bottomNavigationBar: compact
-            ? AppBottomBar(
-                destinations: destinations, selectedIndex: _selectedIndex, onSelected: _pageController.jumpToPage)
-            : null,
       ),
     );
   }

@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 /// Pestaña, o página que se abre encima de una: fondo ambiental a toda la
-/// ventana, contenido al ancho de lectura y el mini reproductor flotando al
+/// ventana (en una pestaña, el del shell), contenido al ancho de lectura y el mini reproductor flotando al
 /// pie, si no lo pone ya el shell. El contenido pasa por debajo de él: lo que se desplace debe terminar
 /// con [bottomPadding].
 class AmbientPage extends StatelessWidget {
@@ -27,9 +27,10 @@ class AmbientPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final showPlayer = context.select<SongModel, bool>((m) => m.hasSongs) && !ShellScope.hostsPlayer(context);
     return Scaffold(
+      backgroundColor: PageBackground.clearColorOf(context),
       extendBody: true,
       floatingActionButton: floatingActionButton,
-      body: AmbientBackground(child: ReadableWidth(maxWidth: maxWidth, child: child)),
+      body: PageBackground(child: ReadableWidth(maxWidth: maxWidth, child: child)),
       bottomNavigationBar: showPlayer
           ? BottomAppBar(
               color: isGlass(context) ? Colors.transparent : null,

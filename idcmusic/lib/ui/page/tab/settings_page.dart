@@ -49,10 +49,11 @@ class _SettingsPageState extends State<SettingsPage>
     final hasSongs = context.select<SongModel, bool>((m) => m.hasSongs);
 
     return Scaffold(
+      backgroundColor: PageBackground.clearColorOf(context),
       bottomNavigationBar: hasSongs && !ShellScope.hostsPlayer(context)
           ? BottomAppBar(child: PlayerWidget(context.read<SongModel>()))
           : null,
-      body: AmbientBackground(
+      body: PageBackground(
         child: SafeArea(
           child: ListView(
             padding: const EdgeInsets.only(bottom: 24),

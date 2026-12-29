@@ -49,13 +49,18 @@ class _RehearsalHomePageState extends State<RehearsalHomePage> {
     final catalog = context.select<HomeModel, Catalog>((h) => h.catalog);
     final songs = _grouped(catalog);
     final muted = AppPalette.mutedOf(context);
+    // En el shell, la barra de título deja ver el fondo como el resto.
+    final clear = PageBackground.clearColorOf(context);
     return Scaffold(
+      backgroundColor: clear,
       appBar: AppBar(
+        backgroundColor: clear,
+        foregroundColor: clear == null ? null : Theme.of(context).colorScheme.onSurface,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Ensayo'),
           if (songs.isNotEmpty)
             Text('${songs.length} ${songs.length == 1 ? 'canto' : 'cantos'} con voces separadas',
-                style: TextStyle(fontSize: 12, color: muted)),
+                style: TextStyle(fontSize: 12, color: clear == null ? muted : mutedOnAmbientOf(context))),
         ]),
         actions: [
           IconButton(
@@ -65,7 +70,7 @@ class _RehearsalHomePageState extends State<RehearsalHomePage> {
           ),
         ],
       ),
-      body: AmbientBackground(
+      body: PageBackground(
         child: songs.isEmpty
             ? Center(
                 child: Padding(
