@@ -18,6 +18,7 @@ import 'package:church_of_christ/ui/page/library/library_page.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/tab_navigator.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -62,7 +63,8 @@ void main() {
     await appMode.setMode(mode);
     await tester.pumpWidget(MultiProvider(
       providers: [
-        ChangeNotifierProvider<ThemeModel>(create: (_) => ThemeModel()),
+        ChangeNotifierProvider<ThemeModel>(
+            create: (_) => ThemeModel()..setVisualStyle(VisualStyle.classic)),
         ChangeNotifierProvider<AppModeModel>.value(value: appMode),
         ChangeNotifierProvider<SongModel>.value(value: songModel),
         ChangeNotifierProvider<FavoriteModel>(create: (_) => FavoriteModel()),

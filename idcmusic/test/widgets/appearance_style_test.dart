@@ -25,7 +25,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     StorageManager.sharedPreferences = await SharedPreferences.getInstance();
-    theme = ThemeModel();
+    theme = ThemeModel()..setVisualStyle(VisualStyle.classic);
     performance = PerformanceModel()..setMode(PerformanceMode.full);
   });
 

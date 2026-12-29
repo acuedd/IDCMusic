@@ -34,7 +34,7 @@ class ThemeModel with ChangeNotifier {
 
   ThemeModel()
       : _animations = StorageManager.sharedPreferences.getBool(kAnimations) ?? true,
-        _visualStyle = _saved(kVisualStyle, VisualStyle.values, VisualStyle.classic),
+        _visualStyle = _saved(kVisualStyle, VisualStyle.values, VisualStyle.glass),
         _coverStyle = _saved(kPlayerCover, CoverStyle.values, CoverStyle.immersive),
         _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? true,
         _themeColor = _colorFromIndex(StorageManager.sharedPreferences.getInt(kThemeColorIndex) ?? -1),
@@ -73,7 +73,7 @@ class ThemeModel with ChangeNotifier {
     StorageManager.sharedPreferences.setBool(kAnimations, value);
   }
 
-  /// Clásico (por defecto) o Vidrio; no toca modo oscuro, acento ni tipografía.
+  /// Vidrio (por defecto) o Clásico; no toca modo oscuro, acento ni tipografía.
   VisualStyle get visualStyle => _visualStyle;
 
   void setVisualStyle(VisualStyle value) {
@@ -149,6 +149,10 @@ class ThemeModel with ChangeNotifier {
         : (brand ? AppPalette.accentLight : themeColor);
     final scaffoldBackgroundColor = isDark ? AppPalette.bg : AppPalette.bgLight;
     final onBackground = isDark ? AppPalette.text : AppPalette.textLight;
+    final glass = _visualStyle == VisualStyle.glass;
+    final muted = isDark
+        ? (glass ? AppPalette.mutedGlass : AppPalette.muted)
+        : (glass ? AppPalette.mutedGlassLight : AppPalette.mutedLight);
     final accentOn = isDark ? (brand ? AppPalette.accentOn : themeColor[200]!) : accentColor;
 
     final colorScheme = ColorScheme(
@@ -182,8 +186,8 @@ class ThemeModel with ChangeNotifier {
       ),
       cardColor: isDark ? AppPalette.surface2 : AppPalette.surfaceLight,
       dividerColor: isDark ? AppPalette.divider : AppPalette.dividerLight,
-      hintColor: isDark ? AppPalette.muted : AppPalette.mutedLight,
-      iconTheme: themeData.iconTheme.copyWith(color: isDark ? AppPalette.muted : null),
+      hintColor: muted,
+      iconTheme: themeData.iconTheme.copyWith(color: isDark ? muted : null),
       chipTheme: themeData.chipTheme.copyWith(
         pressElevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -198,14 +202,14 @@ class ThemeModel with ChangeNotifier {
       ),
       tabBarTheme: themeData.tabBarTheme.copyWith(
         labelColor: accentOn,
-        unselectedLabelColor: isDark ? AppPalette.muted : AppPalette.mutedLight,
+        unselectedLabelColor: muted,
         indicatorColor: accentOn,
         dividerColor: isDark ? AppPalette.divider : AppPalette.dividerLight,
       ),
       // La barra solo lleva el mini reproductor, que con Vidrio pone su
       // propia superficie: sin otra opaca detrás.
       bottomAppBarTheme: themeData.bottomAppBarTheme.copyWith(
-        color: _visualStyle == VisualStyle.glass
+        color: glass
             ? Colors.transparent
             : (isDark ? AppPalette.mini : AppPalette.surfaceLight),
         elevation: 0,

@@ -10,13 +10,13 @@ void main() {
     StorageManager.sharedPreferences = await SharedPreferences.getInstance();
   }
 
-  test('base-vidrio TC-001: sin nada guardado el estilo es Clásico', () async {
-    await prefs({});
+  test('base-vidrio TC-001: con Clásico guardado el estilo es Clásico', () async {
+    await prefs({ThemeModel.kVisualStyle: VisualStyle.classic.index});
     expect(ThemeModel().visualStyle, VisualStyle.classic);
   });
 
   test('base-vidrio TC-002: elegir Vidrio avisa una vez, se recuerda y no toca lo demás', () async {
-    await prefs({});
+    await prefs({ThemeModel.kVisualStyle: VisualStyle.classic.index});
     final theme = ThemeModel();
     final before = (theme.userDarkMode, theme.themeColor, theme.fontIndex);
     var notified = 0;
@@ -29,7 +29,7 @@ void main() {
   });
 
   test('base-vidrio TC-004: la portada es inmersiva salvo que se elija «En cuadro»', () async {
-    await prefs({});
+    await prefs({ThemeModel.kVisualStyle: VisualStyle.classic.index});
     final theme = ThemeModel();
     expect(theme.coverStyle, CoverStyle.immersive);
     var notified = 0;
@@ -44,7 +44,7 @@ void main() {
   for (final index in [-1, 2, 99]) {
     test('base-vidrio TC-003 y TC-005: el índice $index cae al valor por defecto', () async {
       await prefs({ThemeModel.kVisualStyle: index, ThemeModel.kPlayerCover: index});
-      expect(ThemeModel().visualStyle, VisualStyle.classic);
+      expect(ThemeModel().visualStyle, VisualStyle.glass);
       expect(ThemeModel().coverStyle, CoverStyle.immersive);
     });
   }

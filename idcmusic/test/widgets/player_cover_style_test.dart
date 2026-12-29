@@ -86,7 +86,7 @@ void main() {
   });
 
   testWidgets('TC-012 en tema claro, sobre la portada inmersiva los iconos siguen claros', (tester) async {
-    final player = PlayerHarness();
+    final player = PlayerHarness()..theme.setVisualStyle(VisualStyle.classic);
     player.theme.switchTheme(useDarkMode: false);
     await player.show(tester);
     expect(Theme.of(tester.element(find.byType(PlayerControlsPanel))).brightness, Brightness.dark);
@@ -123,7 +123,9 @@ void main() {
 
   testWidgets('en dos columnas y tema claro, los mandos van fuera de la portada con los colores del tema',
       (tester) async {
-    final player = PlayerHarness()..theme.switchTheme(useDarkMode: false);
+    final player = PlayerHarness()
+      ..theme.setVisualStyle(VisualStyle.classic)
+      ..theme.switchTheme(useDarkMode: false);
     await player.show(tester, size: const Size(960, 600));
     expect(find.byType(PlayerHero), findsOneWidget);
     expect(iconColor(tester, Icons.share), AppPalette.mutedLight);
@@ -132,7 +134,9 @@ void main() {
   });
 
   testWidgets('TC-012 en tema claro y en cuadro, los textos e iconos son oscuros', (tester) async {
-    final player = PlayerHarness()..theme.setCoverStyle(CoverStyle.framed);
+    final player = PlayerHarness()
+      ..theme.setVisualStyle(VisualStyle.classic)
+      ..theme.setCoverStyle(CoverStyle.framed);
     player.theme.switchTheme(useDarkMode: false);
     await player.show(tester);
     expect(iconColor(tester, Icons.share), AppPalette.mutedLight);
