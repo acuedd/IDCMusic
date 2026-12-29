@@ -16,8 +16,6 @@ const _exceptions = {
   // El reproductor inmersivo lleva la portada a pantalla completa; el
   // enmarcado sí usa el fondo ambiental.
   'player_page.dart',
-  // Sin uso: ninguna pantalla la abre.
-  'tab/download_page.dart',
   // Visor de partituras a pantalla completa: fondo oscuro fijo en ambos temas.
   'rehearsal/sheet_music_page.dart',
 };

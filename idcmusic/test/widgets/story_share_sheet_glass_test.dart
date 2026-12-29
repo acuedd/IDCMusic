@@ -142,6 +142,20 @@ void main() {
     }
   });
 
+  testWidgets('al girar con la hoja abierta el alto sigue a la pantalla', (tester) async {
+    await open(tester, video: true);
+    final sheet = find.ancestor(of: find.byType(StoryShareSheet), matching: find.byType(GlassSurface));
+    expect(tester.getSize(sheet).height, closeTo(680, 0.5));
+    for (final (size, height) in [(const Size(891, 411), 411 * 0.88), (const Size(411, 891), 680.0)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(sheet).height, closeTo(height, 0.5), reason: '$size');
+      expect(tester.getRect(sheet).bottom, size.height);
+      expect(button.hitTestable(), findsOneWidget);
+    }
+  });
+
   testWidgets('cabe a 320×568 con la letra a 1,3, y tirar del asa la cierra', (tester) async {
     for (final video in [false, true]) {
       await tester.pumpWidget(const SizedBox());
@@ -162,6 +176,20 @@ void main() {
     await open(tester, style: VisualStyle.classic);
     expect(surfaces(tester), hasLength(1));
     expect(find.byType(BackdropFilter), findsNothing);
+  });
+
+  testWidgets('en Clásico la hoja conserva su fondo y su radio; en Vidrio, los comunes', (tester) async {
+    for (final (dark, color) in [(true, AppPalette.surface), (false, AppPalette.surfaceLight)]) {
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, style: VisualStyle.classic, dark: dark);
+      final sheet = find.ancestor(of: find.byType(StoryShareSheet), matching: find.byType(GlassSurface));
+      final material = tester.widget<Material>(find.descendant(of: sheet, matching: find.byType(Material)).first);
+      expect(material.color, color);
+      expect(material.borderRadius, const BorderRadius.vertical(top: Radius.circular(20)));
+    }
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    expect(surfaces(tester).single.borderRadius, const BorderRadius.vertical(top: Radius.circular(28)));
   });
 
   testWidgets('TC-004 con una generación en curso un segundo toque no empieza otra', (tester) async {

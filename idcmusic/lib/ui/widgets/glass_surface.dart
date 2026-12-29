@@ -27,6 +27,9 @@ class GlassSurface extends StatefulWidget {
   /// fondo ambiental sin nada que se mueva detrás: ahí el desenfoque no se
   /// nota y encarece cada fotograma del desplazamiento.
   final bool blur;
+
+  /// Color en Clásico; el de la capa si no se indica.
+  final Color? classicColor;
   final Widget child;
 
   const GlassSurface(
@@ -35,6 +38,7 @@ class GlassSurface extends StatefulWidget {
       this.borderRadius,
       this.padding,
       this.blur = true,
+      this.classicColor,
       required this.child});
 
   @override
@@ -55,7 +59,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
     );
     if (!isGlass(context)) {
       return Material(
-        color: _classicColor(context),
+        color: widget.classicColor ?? _classicColor(context),
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: child,
