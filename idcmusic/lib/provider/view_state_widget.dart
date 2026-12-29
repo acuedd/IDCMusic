@@ -1,5 +1,6 @@
 import 'package:church_of_christ/provider/view_state.dart';
 import 'package:church_of_christ/ui/widgets/loader.dart';
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 
@@ -53,7 +54,7 @@ class ViewStateWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = AppPalette.accentOnOf(context);
-    final muted = AppPalette.mutedOf(context);
+    final muted = mutedOnAmbientOf(context);
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final text = message?.trim() ?? '';
     return Center(

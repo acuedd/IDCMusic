@@ -1,9 +1,12 @@
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/widgets/next_cover_precacher.dart';
+import 'package:church_of_christ/ui/widgets/player_framed_cover.dart';
 import 'package:church_of_christ/ui/widgets/player_hero.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -33,7 +36,7 @@ void main() {
 
   final abc = [_song('A'), _song('B'), _song('C')];
 
-  Future<void> mount(WidgetTester tester, {Widget child = const SizedBox()}) async {
+  Future<void> mount(WidgetTester tester, {Widget child = const SizedBox(), ThemeModel? theme}) async {
     tester.view
       ..devicePixelRatio = 2
       ..physicalSize = const Size(780, 1688);
@@ -42,6 +45,7 @@ void main() {
       providers: [
         ChangeNotifierProvider(create: (_) => songs),
         ChangeNotifierProvider.value(value: performance),
+        if (theme != null) ChangeNotifierProvider.value(value: theme),
       ],
       child: MaterialApp(
         builder: (_, page) => NextCoverPrecacher(
@@ -92,6 +96,21 @@ void main() {
     final painted = tester.widget<Image>(find.descendant(of: find.byType(PlayerHero), matching: find.byType(Image)));
     expect(await precached.single.obtainKey(ImageConfiguration.empty),
         await painted.image.obtainKey(ImageConfiguration.empty));
+  });
+
+  testWidgets('en cuadro precarga la misma entrada que pinta PlayerFramedCover, y sigue al ajuste', (tester) async {
+    queue(abc);
+    final theme = ThemeModel()..setCoverStyle(CoverStyle.framed);
+    await mount(tester, theme: theme, child: PlayerFramedCover(song: songs.songs[1]));
+    await start(tester, 0);
+    final painted =
+        tester.widget<Image>(find.descendant(of: find.byType(PlayerFramedCover), matching: find.byType(Image)));
+    expect(await precached.single.obtainKey(ImageConfiguration.empty),
+        await painted.image.obtainKey(ImageConfiguration.empty));
+    theme.setCoverStyle(CoverStyle.immersive);
+    await start(tester, 0);
+    expect((precached.last as ResizeImage).width, 780);
+    expect(precached, hasLength(2));
   });
 
   testWidgets('precarga-siguiente TC-010: en ligero no precarga, y sigue al modo si cambia', (tester) async {

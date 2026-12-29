@@ -138,13 +138,14 @@ class StoryVideoOptions extends StatelessWidget {
                 ),
             ]),
           ),
-          if (pickCorner) ...[const SizedBox(width: 8), _cornerGrid(c)],
+          if (pickCorner) ...[const SizedBox(width: 8), _cornerGrid(context, c)],
         ]),
     ]);
   }
 
   /// Marco con un punto por esquina: el lleno es donde va la mascota.
-  Widget _cornerGrid(StoryVideoChoices c) {
+  Widget _cornerGrid(BuildContext context, StoryVideoChoices c) {
+    final color = Theme.of(context).colorScheme.onSurface;
     Widget cell(MascotCorner corner) {
       final on = c.corner == corner;
       return Tooltip(
@@ -160,7 +161,7 @@ class StoryVideoOptions extends StatelessWidget {
                 duration: const Duration(milliseconds: 150),
                 width: on ? 12 : 7,
                 height: on ? 12 : 7,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: on ? Colors.white : Colors.white38),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: on ? color : color.withValues(alpha: 0.38)),
               ),
             ),
           ),
@@ -171,7 +172,7 @@ class StoryVideoOptions extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Container(
         decoration: BoxDecoration(
-          border: Border.all(color: Colors.white30),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -180,7 +181,7 @@ class StoryVideoOptions extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 2),
-      const Text('Esquina', style: TextStyle(fontSize: 10, color: Colors.white70)),
+      Text('Esquina', style: TextStyle(fontSize: 10, color: AppPalette.mutedOf(context))),
     ]);
   }
 }

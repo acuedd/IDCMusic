@@ -11,6 +11,7 @@ import 'package:church_of_christ/model/support_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
 import 'package:church_of_christ/ui/page/tab/settings_page.dart';
 import 'package:church_of_christ/ui/widgets/support_card.dart';
+import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -116,7 +117,7 @@ void main() {
     await tester.pump();
     expect(theme.animations, isFalse);
     expect(find.text('Sin movimiento: las pantallas cambian al instante'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Atrás'));
     await tester.pumpAndSettle();
     expect(find.text('Claro · Lato · Sin animaciones'), findsOneWidget);
   });
@@ -147,7 +148,7 @@ void main() {
     await tester.pump();
     expect(mode.mode, AppMode.rehearsal);
     expect(tester.widget<SwitchListTile>(tile).value, isTrue);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Atrás'));
     await tester.pumpAndSettle();
     expect(find.text('Activado'), findsOneWidget);
   });
@@ -266,12 +267,12 @@ void main() {
     };
     for (final MapEntry(key: slug, value: title) in topics.entries) {
       await openTopic(tester, slug);
-      expect(find.widgetWithText(AppBar, title), findsOneWidget, reason: slug);
+      expect(find.widgetWithText(GlassTitleBar, title), findsOneWidget, reason: slug);
       for (final row in rows[slug]!) {
         expect(find.text(row), findsOneWidget, reason: '$slug: $row');
       }
       expect(tester.takeException(), isNull, reason: slug);
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Atrás'));
       await tester.pumpAndSettle();
       expect(find.text('Invítame un café'), findsOneWidget);
     }

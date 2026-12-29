@@ -56,7 +56,12 @@ class QuickAccess extends StatelessWidget {
         subtitle: recent.isEmpty ? 'Aún nada' : plural(recent.length, 'canción', 'canciones'),
         onTap: recent.isEmpty
             ? null
-            : () => SongListPage.open(context, title: 'Nuevas', subtitle: 'Lo último que se publicó', songs: List<Song>.from(recent)),
+            : () => SongListPage.open(context,
+                title: 'Nuevas',
+                subtitle: 'Lo último que se publicó',
+                songs: List<Song>.from(recent),
+                smart: true,
+                plays: SongListPage.playsOf(history)),
       ),
       if (!history.isEmpty) const HistoryQuickCard(),
     ];

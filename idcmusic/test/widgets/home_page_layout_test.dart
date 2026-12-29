@@ -16,6 +16,7 @@ import 'package:church_of_christ/service/deep_link_service.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/tab_navigator.dart';
 import 'package:church_of_christ/ui/widgets/daily_message_card.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/home_sections.dart';
 import 'package:church_of_christ/ui/widgets/quick_access.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
@@ -142,7 +143,7 @@ void main() {
     expect(q.left, greaterThanOrEqualTo(m.right));
     expect(m.width / q.width, closeTo(1.5, 0.01));
     // También a la vista: la tarjeta lleva su propio margen superior.
-    final surface = find.descendant(of: message, matching: find.byType(DecoratedBox)).first;
+    final surface = find.descendant(of: message, matching: find.byType(GlassSurface));
     expect(tester.getTopLeft(cards.first).dy, tester.getTopLeft(surface).dy);
     // Accesos en rejilla de 2×2.
     final t = tops(tester);

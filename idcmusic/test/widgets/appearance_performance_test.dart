@@ -89,7 +89,7 @@ void main() {
     expect(animations(tester).value, isTrue);
     expect(find.text('Los cambios del motor se aplican al reabrir la app'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Atrás'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Modo ligero'), findsNothing);
   });

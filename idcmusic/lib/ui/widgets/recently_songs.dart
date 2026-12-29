@@ -5,6 +5,7 @@ import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/page/songs_all_page.dart';
+import 'package:church_of_christ/ui/widgets/result_section.dart';
 import 'package:church_of_christ/ui/widgets/songItem.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
@@ -45,16 +46,10 @@ class _RecentlySongsState extends State<RecentlySongs>{
               )
         ]),
       ),
-      ListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        scrollDirection: Axis.vertical,
-        itemCount: widget.songs.length < intLimitShowRecently ? widget.songs.length : intLimitShowRecently,
-        itemBuilder: (BuildContext context, int index){
-          Song data = widget.songs[index];
-          return SongItem(song: data, songs: List<Song>.from(widget.songs),index: index);
-        },
-      ),
+      ResultPanel(children: [
+        for (final (i, song) in widget.songs.take(intLimitShowRecently).indexed)
+          SongItem(song: song, songs: List<Song>.from(widget.songs), index: i),
+      ]),
     ]);
   }
 }

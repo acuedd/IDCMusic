@@ -47,7 +47,7 @@ void main() {
   test('formatHz', () {
     expect(formatHz(60), '60 Hz');
     expect(formatHz(910), '910 Hz');
-    expect(formatHz(3600), '3.6 kHz');
+    expect(formatHz(3600), '3,6 kHz');
     expect(formatHz(14000), '14 kHz');
     expect(formatHz(1000), '1 kHz');
   });

@@ -2,14 +2,15 @@ import 'dart:async';
 
 import 'package:church_of_christ/model/history_model.dart';
 import 'package:church_of_christ/model/listening_stats.dart';
-import 'package:church_of_christ/ui/page/stats_page.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/streak_parts.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// «Tu racha» en Inicio: días seguidos con escucha, la semana en curso y si
-/// falta escuchar hoy. Sin historial no se muestra; tocarla abre Estadísticas.
+/// «Tu racha» en Estadísticas: días seguidos con escucha, la semana en curso y
+/// si falta escuchar hoy. Sin historial no se muestra.
 class StreakCard extends StatefulWidget {
   /// Reloj inyectable para los tests.
   final DateTime Function()? now;
@@ -19,8 +20,8 @@ class StreakCard extends StatefulWidget {
   State<StreakCard> createState() => _StreakCardState();
 }
 
-/// Inicio sigue vivo de un día para otro: el aviso de hoy se recalcula a
-/// medianoche y al volver a la app.
+/// La pantalla puede seguir abierta de un día para otro: el aviso de hoy se
+/// recalcula a medianoche y al volver a la app.
 class _StreakCardState extends State<StreakCard> with WidgetsBindingObserver {
   Timer? _midnight;
 
@@ -72,76 +73,58 @@ class _StreakCardState extends State<StreakCard> with WidgetsBindingObserver {
             ? 'Hoy ya escuchaste. Vuelve mañana para sumar otro día'
             : 'Hoy aún no has escuchado. Un canto antes de medianoche mantiene la racha';
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
-      child: Material(
-        color: AppPalette.surface2Of(context),
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => StatsPage.open(context),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return GlassSurface(
+      // En Clásico, la capa base es el color que la tarjeta ya tenía.
+      layer: isGlass(context) ? GlassLayer.raised : GlassLayer.base,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.local_fire_department, size: 16, color: accent),
+              const SizedBox(width: 6),
+              // Encoge con letra grande, como en el mensaje del día.
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text('TU RACHA',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: muted)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Text('${streak.current}',
+                  style: TextStyle(fontSize: 44, height: 1.1, fontWeight: FontWeight.w800, color: accent)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.local_fire_department, size: 16, color: accent),
-                    const SizedBox(width: 6),
-                    // Encogen con letra grande, como en el mensaje del día.
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text('TU RACHA',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: muted)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text('Ver estadísticas ›', style: TextStyle(fontSize: 12, color: muted)),
-                      ),
-                    ),
+                    Text(streak.current == 1 ? 'día seguido' : 'días seguidos',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    Text('Mejor racha: ${streakDaysLabel(streak.best)}', style: TextStyle(fontSize: 12, color: muted)),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Text('${streak.current}',
-                        style: TextStyle(fontSize: 44, height: 1.1, fontWeight: FontWeight.w800, color: accent)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(streak.current == 1 ? 'día seguido' : 'días seguidos',
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                          Text('Mejor racha: ${streakDaysLabel(streak.best)}',
-                              style: TextStyle(fontSize: 12, color: muted)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Semantics(
-                  label: 'Días con escucha esta semana: ${week.where((d) => d).length}',
-                  excludeSemantics: true,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [for (var i = 0; i < 7; i++) _WeekDay(index: i, done: week[i], isToday: i == today)],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(status, style: TextStyle(fontSize: 13, color: muted)),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Semantics(
+            label: 'Días con escucha esta semana: ${week.where((d) => d).length}',
+            excludeSemantics: true,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [for (var i = 0; i < 7; i++) _WeekDay(index: i, done: week[i], isToday: i == today)],
             ),
           ),
-        ),
+          const SizedBox(height: 10),
+          Text(status, style: TextStyle(fontSize: 13, color: muted)),
+        ],
       ),
     );
   }
@@ -171,7 +154,11 @@ class _WeekDay extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: done ? scheme.secondary : scheme.onSurface.withValues(alpha: 0.08),
-            border: isToday ? streakTodayBorder(context) : null,
+            border: isToday
+                ? streakTodayBorder(context)
+                : done
+                    ? null
+                    : streakIdleBorder(context),
           ),
           child: done ? Icon(Icons.check, size: 18, color: streakOnFill(context)) : null,
         ),

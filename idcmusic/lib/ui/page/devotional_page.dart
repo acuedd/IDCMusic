@@ -6,28 +6,36 @@ import 'package:church_of_christ/model/home_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/saved_messages_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/devotional_day_strip.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:church_of_christ/utils/daily_messages.dart';
 import 'package:church_of_christ/utils/devotionals.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/app_features.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-const _weekdays = ['LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO', 'DOMINGO'];
 const _months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
 
-/// Texto sobre el degradado, igual en tema claro y oscuro (el fondo ahí
-/// siempre es oscuro).
+/// Texto sobre el degradado de Clásico, igual en tema claro y oscuro (el fondo
+/// ahí siempre es oscuro). En Vidrio no hay degradado: se usa el del tema.
 const _onHero = Color(0xFFFFF8F0);
 
-/// Días que muestra la tira: hoy y los seis anteriores.
-const _stripDays = 7;
+/// Tema de lo que va sobre ese degradado: oscuro, con [_onHero] como texto.
+ThemeData _heroTheme(BuildContext context) {
+  final theme = Theme.of(context);
+  return theme.copyWith(
+      brightness: Brightness.dark,
+      colorScheme: theme.colorScheme.copyWith(brightness: Brightness.dark, onSurface: _onHero));
+}
 
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -142,13 +150,15 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
     context.watch<HomeModel?>();
     final model = context.watch<DailyMessageModel?>();
     final ready = model != null && model.isLoaded;
-    final dark = AppPalette.isDark(context);
-    final background = dark ? AppPalette.bg : AppPalette.bgLight;
+    final glass = isGlass(context);
     if (!ready) {
-      return Scaffold(
-        backgroundColor: background,
-        appBar: AppBar(title: const Text('Devocional')),
-        body: const Center(child: CircularProgressIndicator()),
+      return const Scaffold(
+        body: AmbientBackground(
+          child: Column(children: [
+            GlassTitleBar(title: 'Devocional'),
+            Expanded(child: Center(child: CircularProgressIndicator())),
+          ]),
+        ),
       );
     }
 
@@ -162,31 +172,21 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
     final bottom = Color.lerp(colors.last, Colors.black, 0.15)!;
     final devotional = message.devotional;
 
-    return Scaffold(
-      backgroundColor: background,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
-        iconTheme: const IconThemeData(color: _onHero),
-        actionsIconTheme: const IconThemeData(color: _onHero),
-        title: const Text('Devocional', style: TextStyle(color: _onHero)),
-        actions: [
-          IconButton(
-            tooltip: 'Mis devocionales',
-            icon: const Icon(Icons.bookmarks_outlined),
-            onPressed: () => SavedMessagesPage.open(context),
-          ),
-        ],
+    final bar = GlassTitleBar(title: 'Devocional', actions: [
+      IconButton(
+        tooltip: 'Mis devocionales',
+        icon: const Icon(Icons.bookmarks_outlined),
+        onPressed: () => SavedMessagesPage.open(context),
       ),
-      body: Builder(
+    ]);
+
+    return Scaffold(
+      body: AmbientBackground(child: Builder(
         builder: (context) => Column(
           children: [
-            // Fondo de la barra: el texto que se desliza no pasa por debajo.
-            Container(height: MediaQuery.paddingOf(context).top, color: top),
+            // El texto que se desliza no pasa por debajo de la barra. En
+            // Clásico va sobre el degradado, oscuro también en tema claro.
+            if (glass) bar else ColoredBox(color: top, child: Theme(data: _heroTheme(context), child: bar)),
             Expanded(
               child: SingleChildScrollView(
                 padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24),
@@ -195,13 +195,16 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
                   children: [
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                            colors: [top, bottom], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                        gradient: glass
+                            ? null
+                            : LinearGradient(
+                                colors: [top, bottom], begin: Alignment.topCenter, end: Alignment.bottomCenter),
                       ),
                       child: ReadableWidth(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _DayStrip(
+                          DevotionalDayStrip(
+                            onGradient: _onHero,
                             today: _today,
                             selected: _day,
                             onSelected: (d) {
@@ -210,6 +213,7 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
                             },
                           ),
                           _Hero(
+                            light: colors.first,
                             day: _day,
                             message: message,
                             song: song,
@@ -229,13 +233,18 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
                         ],
                       )),
                     ),
-                    Container(
-                      height: 48,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                            colors: [bottom, background], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                    if (glass)
+                      const SizedBox(height: 24)
+                    else
+                      Container(
+                        height: 48,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                              colors: [bottom, Theme.of(context).scaffoldBackgroundColor],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter),
+                        ),
                       ),
-                    ),
                     ReadableWidth(child: _Reflection(devotional: devotional)),
                   ],
                 ),
@@ -243,73 +252,14 @@ class _DevotionalPageState extends State<DevotionalPage> with WidgetsBindingObse
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _DayStrip extends StatelessWidget {
-  final DateTime today;
-  final DateTime selected;
-  final ValueChanged<DateTime> onSelected;
-
-  const _DayStrip({required this.today, required this.selected, required this.onSelected});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: Row(
-        children: [
-          for (var i = _stripDays - 1; i >= 0; i--)
-            Expanded(child: _chip(DateTime(today.year, today.month, today.day - i))),
-        ],
-      ),
-    );
-  }
-
-  Widget _chip(DateTime day) {
-    final active = day == selected;
-    final color = active ? AppPalette.textLight : _onHero;
-    final weekday = _weekdays[day.weekday - 1].substring(0, 3);
-    final date = '${day.day.toString().padLeft(2, '0')}/${day.month.toString().padLeft(2, '0')}';
-    return Padding(
-      key: ValueKey('day-${dayKey(day)}'),
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Semantics(
-        button: true,
-        selected: active,
-        child: Material(
-          color: active ? _onHero : Colors.white.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => onSelected(day),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(weekday, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color)),
-                  ),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(date, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      )),
     );
   }
 }
 
 class _Hero extends StatelessWidget {
+  /// Color de la portada: tiñe el panel en Vidrio.
+  final Color light;
   final DateTime day;
   final DailyMessage message;
   final Song? song;
@@ -322,6 +272,7 @@ class _Hero extends StatelessWidget {
   final VoidCallback onSave;
 
   const _Hero({
+    required this.light,
     required this.day,
     required this.message,
     required this.song,
@@ -334,50 +285,45 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final soft = _onHero.withValues(alpha: 0.85);
+    final glass = isGlass(context);
+    final color = glass ? Theme.of(context).colorScheme.onSurface : _onHero;
+    final soft = color.withValues(alpha: 0.85);
+    final rowTokens = GlassTokens.of(GlassLayer.base, dark: AppPalette.isDark(context));
     final size = message.text.length < 80 ? 30.0 : (message.text.length < 130 ? 28.0 : 26.0);
     final song = this.song;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+    final content = Padding(
+      padding: glass ? const EdgeInsets.fromLTRB(20, 24, 20, 12) : const EdgeInsets.fromLTRB(24, 24, 24, 8),
       child: Column(
         children: [
-          Text('${_weekdays[day.weekday - 1]} · ${_shortDate(day)}',
+          Text('${kDevotionalWeekdays[day.weekday - 1]} · ${_shortDate(day)}',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 2, color: soft)),
           const SizedBox(height: 18),
           Text(message.text,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: size, height: 1.3, fontWeight: FontWeight.w700, color: _onHero)),
+              style: TextStyle(fontSize: size, height: 1.3, fontWeight: FontWeight.w700, color: color)),
           const SizedBox(height: 14),
           Text(message.isVerse ? message.source.toUpperCase() : '— ${message.source.toUpperCase()}',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 3, color: soft)),
           if (song != null) ...[
             const SizedBox(height: 28),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CoverArt(imageUrl: song.pic, label: song.title ?? '', seed: song.songid, size: 48, radius: 10),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(song.title ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _onHero)),
-                      Text(song.author ?? '',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: soft)),
-                    ],
-                  ),
+            if (glass)
+              // Solo el relleno: el panel que la contiene ya desenfoca.
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: rowTokens.fill,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: rowTokens.border),
                 ),
-              ],
-            ),
+                child: Padding(padding: const EdgeInsets.all(10), child: _songRow(song, color, soft)),
+              )
+            else
+              _songRow(song, color, soft),
             const SizedBox(height: 18),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: _onHero,
-                foregroundColor: AppPalette.textLight,
+                backgroundColor: glass ? null : _onHero,
+                foregroundColor: glass ? null : AppPalette.textLight,
                 padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
               ),
               onPressed: onPlay,
@@ -391,7 +337,7 @@ class _Hero extends StatelessWidget {
             children: [
               IconButton(
                 tooltip: 'Compartir mensaje',
-                color: _onHero,
+                color: color,
                 iconSize: 28,
                 icon: const Icon(Icons.share_outlined),
                 onPressed: onShare,
@@ -400,7 +346,7 @@ class _Hero extends StatelessWidget {
                 const SizedBox(width: 24),
                 IconButton(
                   tooltip: 'Como estado',
-                  color: _onHero,
+                  color: color,
                   iconSize: 28,
                   icon: const Icon(Icons.smartphone_outlined),
                   onPressed: onShareStory,
@@ -409,7 +355,7 @@ class _Hero extends StatelessWidget {
               const SizedBox(width: 24),
               IconButton(
                 tooltip: saved ? 'Quitar de guardados' : 'Guardar devocional',
-                color: _onHero,
+                color: color,
                 iconSize: 28,
                 icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
                 onPressed: onSave,
@@ -419,7 +365,46 @@ class _Hero extends StatelessWidget {
         ],
       ),
     );
+    if (!glass) return content;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: GlassSurface(
+        layer: GlassLayer.raised,
+        borderRadius: BorderRadius.circular(24),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [light.withValues(alpha: 0.24), light.withValues(alpha: 0)],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          ),
+          child: content,
+        ),
+      ),
+    );
   }
+
+  static Widget _songRow(Song song, Color color, Color soft) => Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CoverArt(imageUrl: song.pic, label: song.title ?? '', seed: song.songid, size: 48, radius: 10),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(song.title ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
+                Text(song.author ?? '',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: soft)),
+              ],
+            ),
+          ),
+        ],
+      );
 }
 
 class _Reflection extends StatelessWidget {
@@ -430,7 +415,10 @@ class _Reflection extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = AppPalette.isDark(context) ? AppPalette.text : AppPalette.textLight;
     final label = TextStyle(
-        fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 2, color: AppPalette.mutedOf(context));
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 2,
+        color: isGlass(context) ? text : AppPalette.mutedOf(context));
     final body = TextStyle(fontSize: 17, height: 1.55, color: text);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
@@ -442,9 +430,14 @@ class _Reflection extends StatelessWidget {
           Text(devotional.reflection, style: body),
           if (devotional.prayer.isNotEmpty) ...[
             const SizedBox(height: 26),
-            Text('PARA ORAR', style: label),
-            const SizedBox(height: 10),
-            Text(devotional.prayer, style: body.copyWith(fontStyle: FontStyle.italic)),
+            GlassSurface(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('PARA ORAR', style: label),
+                const SizedBox(height: 10),
+                Text(devotional.prayer, style: body.copyWith(fontStyle: FontStyle.italic)),
+              ]),
+            ),
           ],
         ],
       ),

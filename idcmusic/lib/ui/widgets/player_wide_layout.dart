@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter/material.dart';
 
 /// Reproductor en pantallas anchas y apaisadas: la portada con los mandos a la
-/// izquierda y [panel] a la derecha, cada lado con su propio desplazamiento.
+/// izquierda y [panel] a la derecha sobre vidrio, cada lado con su propio desplazamiento.
 class PlayerWideLayout extends StatelessWidget {
   static const double _coverShare = 0.52;
   static const double _maxCoverWidth = 640;
@@ -24,7 +26,19 @@ class PlayerWideLayout extends StatelessWidget {
           width: math.min(_maxCoverWidth, width * _coverShare),
           child: SingleChildScrollView(controller: scroll, child: cover),
         ),
-        Expanded(child: SafeArea(left: false, child: panel)),
+        Expanded(
+          child: SafeArea(
+            left: false,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: GlassSurface(
+                layer: GlassLayer.raised,
+                borderRadius: BorderRadius.circular(36),
+                child: panel,
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }

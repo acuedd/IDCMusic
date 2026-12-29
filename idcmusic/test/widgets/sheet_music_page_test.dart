@@ -14,7 +14,7 @@ void main() {
     final viewer = tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
     expect(viewer.maxScale, 5);
     expect(find.text('Quiero Cantar'), findsOneWidget);
-    expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, Colors.black);
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, const Color(0xFF0E0C11));
     expect(find.text('No se pudo abrir la imagen'), findsOneWidget, reason: 'archivo borrado: aviso, no pantalla rota');
   });
 }

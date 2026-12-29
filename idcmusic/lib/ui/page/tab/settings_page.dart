@@ -15,6 +15,7 @@ import 'package:church_of_christ/ui/page/settings/home_settings_page.dart';
 import 'package:church_of_christ/ui/page/settings/playback_settings_page.dart';
 import 'package:church_of_christ/ui/page/settings/rehearsal_settings_page.dart';
 import 'package:church_of_christ/ui/page/settings/storage_settings_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/install_tile.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
@@ -46,76 +47,84 @@ class _SettingsPageState extends State<SettingsPage>
   Widget build(BuildContext context) {
     super.build(context);
     final hasSongs = context.select<SongModel, bool>((m) => m.hasSongs);
-    final muted = AppPalette.mutedOf(context);
 
     return Scaffold(
+      backgroundColor: PageBackground.clearColorOf(context),
       bottomNavigationBar: hasSongs && !ShellScope.hostsPlayer(context)
           ? BottomAppBar(child: PlayerWidget(context.read<SongModel>()))
           : null,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-              child: Text('General', style: GetTextStyle.XL(context)),
-            ),
-            if (AppFeatures.support) ...[
+      body: PageBackground(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
-                child: Text('APOYA ACAPLAYER',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                        color: muted)),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                child: Text('General', style: GetTextStyle.XL(context)),
               ),
-              const SupportCard(),
+              if (AppFeatures.support) ...const [
+                SettingsGroupTitle('Apoya Acaplayer'),
+                SupportCard(),
+              ],
+              if (windowClassFor(context) == WindowClass.expanded)
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: _topics()),
+                  Expanded(child: _about(context)),
+                ])
+              else ...[
+                _topics(),
+                _about(context),
+              ],
             ],
-            SettingsGroup(title: 'Ajustes', children: [
-              const _Entry('appearance', 'Apariencia', Icons.palette_outlined,
-                  AppPalette.accent, _appearance, AppearanceSettingsPage()),
-              const _Entry('playback', 'Reproducción', Icons.play_circle_outline,
-                  Color(0xFF42A5F5), _playback, PlaybackSettingsPage()),
-              if (AppFeatures.rehearsal)
-                const _Entry('rehearsal', 'Modo ensayo', Icons.mic, Color(0xFF00897B),
-                  _rehearsal, RehearsalSettingsPage()),
-              _Entry('home', HomeSettingsPage.title, Icons.wb_twilight_outlined,
-                  const Color(0xFFE08A3C), _home, const HomeSettingsPage()),
-              if (kDownloadsEnabled)
-                _Entry('storage', StorageSettingsPage.title,
-                  Icons.cloud_done_outlined, AppPalette.success, _storage,
-                  const StorageSettingsPage()),
-              _Entry('data', DataSettingsPage.title, Icons.history,
-                  const Color(0xFF7E57C2), _data, const DataSettingsPage()),
-            ]),
-            // Sin página intermedia: cada fila ya abre otra pantalla.
-            SettingsGroup(title: 'Acerca de', children: [
-              if (AppPlatform.isWeb) const InstallTile(),
-              ListTile(
-                leading: const LeadIcon(Icons.info_outline, Color(0xFF42A5F5)),
-                title: const Text('Información de la app'),
-                trailing: Icon(Icons.chevron_right, color: muted),
-                onTap: () => Navigator.of(context).pushNamed('/about'),
-              ),
-              ListTile(
-                leading: const LeadIcon(Icons.explore_outlined, Color(0xFFFFA726)),
-                title: const Text('Guía de novedades'),
-                subtitle: const Text('Qué hay de nuevo y cómo llegar a cada función'),
-                trailing: Icon(Icons.chevron_right, color: muted),
-                onTap: () => FeatureTourPage.open(context),
-              ),
-              ListTile(
-                leading: const LeadIcon(Icons.new_releases_outlined, Color(0xFFEF5350)),
-                title: const Text('Novedades de esta versión'),
-                trailing: Icon(Icons.chevron_right, color: muted),
-                onTap: () => Navigator.of(context).pushNamed('/changelog'),
-              ),
-            ]),
-          ],
+          ),
         ),
       ),
     );
+  }
+
+  Widget _topics() => SettingsGroup(title: 'Ajustes', children: [
+        const _Entry('appearance', 'Apariencia', Icons.palette_outlined,
+            AppPalette.accent, _appearance, AppearanceSettingsPage()),
+        const _Entry('playback', 'Reproducción', Icons.play_circle_outline,
+            Color(0xFF42A5F5), _playback, PlaybackSettingsPage()),
+        if (AppFeatures.rehearsal)
+          const _Entry('rehearsal', 'Modo ensayo', Icons.mic, Color(0xFF00897B),
+            _rehearsal, RehearsalSettingsPage()),
+        _Entry('home', HomeSettingsPage.title, Icons.wb_twilight_outlined,
+            const Color(0xFFE08A3C), _home, const HomeSettingsPage()),
+        if (kDownloadsEnabled)
+          _Entry('storage', StorageSettingsPage.title,
+            Icons.cloud_done_outlined, AppPalette.success, _storage,
+            const StorageSettingsPage()),
+        _Entry('data', DataSettingsPage.title, Icons.history,
+            const Color(0xFF7E57C2), _data, const DataSettingsPage()),
+      ]);
+
+  // Sin página intermedia: cada fila ya abre otra pantalla.
+  Widget _about(BuildContext context) {
+    final muted = AppPalette.mutedOf(context);
+    return SettingsGroup(title: 'Acerca de', children: [
+      if (AppPlatform.isWeb) const InstallTile(),
+      ListTile(
+        leading: const LeadIcon(Icons.info_outline, Color(0xFF42A5F5)),
+        title: const Text('Información de la app'),
+        trailing: Icon(Icons.chevron_right, color: muted),
+        onTap: () => Navigator.of(context).pushNamed('/about'),
+      ),
+      ListTile(
+        leading: const LeadIcon(Icons.explore_outlined, Color(0xFFFFA726)),
+        title: const Text('Guía de novedades'),
+        subtitle: const Text('Qué hay de nuevo y cómo llegar a cada función'),
+        trailing: Icon(Icons.chevron_right, color: muted),
+        onTap: () => FeatureTourPage.open(context),
+      ),
+      ListTile(
+        leading: const LeadIcon(Icons.new_releases_outlined, Color(0xFFEF5350)),
+        title: const Text('Novedades de esta versión'),
+        trailing: Icon(Icons.chevron_right, color: muted),
+        onTap: () => Navigator.of(context).pushNamed('/changelog'),
+      ),
+    ]);
   }
 }
 

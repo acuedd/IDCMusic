@@ -7,6 +7,7 @@ import 'package:church_of_christ/utils/app_scroll_behavior.dart';
 import 'package:church_of_christ/config/rehearsal_providers.dart';
 import 'package:church_of_christ/config/routes.dart';
 import 'package:church_of_christ/config/storage_manager.dart';
+import 'package:church_of_christ/model/ambient_color.dart';
 import 'package:church_of_christ/model/app_mode_model.dart';
 import 'package:church_of_christ/model/changelog_model.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
@@ -318,6 +319,15 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               downloads: context.read<DownloadModel>(),
               policy: widget.performance.profile.nextLyricsPolicy),
           dispose: (_, prefetcher) => prefetcher.dispose(),
+        ),
+        // Color de la portada para el fondo del estilo Vidrio. Observa desde el
+        // arranque: al abrir una pantalla el color ya está calculado.
+        ChangeNotifierProvider<AmbientColor>(
+          lazy: false,
+          create: (context) => AmbientColor(
+              songs: context.read<SongModel>(),
+              performance: widget.performance,
+              theme: context.read<ThemeModel>()),
         ),
         // Mensaje del día (Inicio y notificación diaria local). La canción
         // sugerida sale del catálogo ya cargado.

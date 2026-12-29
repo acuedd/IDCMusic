@@ -97,7 +97,7 @@ void main() {
     await tester.pumpWidget(wrap(PlaylistPage(playlistId: p.id)));
     expect(find.text('Uno'), findsOneWidget);
     expect(find.text('Dos'), findsOneWidget);
-    expect(find.text('Aleatorio'), findsOneWidget);
+    expect(find.byTooltip('Aleatorio'), findsOneWidget);
     await tester.tap(find.text('Reproducir'));
     await tester.pump();
     expect(songModel.songs.map((s) => s.songid), [1, 2]);

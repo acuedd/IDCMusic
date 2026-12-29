@@ -78,12 +78,15 @@ void main() {
 
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pumpAndSettle();
+    // Con una canción cargada el mini reproductor anima en bucle.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ChoralPracticePage), findsNothing);
     final after = plans.byId(plan.id)!;
     expect(after.items[0].done, isTrue);
     expect(after.items[1].done, isFalse);
-    expect(find.textContaining('Siguiente: Cerca de ti'), findsOneWidget);
+    expect(find.descendant(of: find.byType(SnackBar), matching: find.textContaining('Siguiente: Cerca de ti')),
+        findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
@@ -99,7 +102,7 @@ void main() {
     await tester.pumpWidget(app(const RehearsalPlansPage()));
     await tester.pump();
     expect(find.text('Sábado'), findsOneWidget);
-    expect(find.textContaining('1/2 hechos'), findsOneWidget);
+    expect(find.textContaining('1 de 2 hechos'), findsOneWidget);
 
     await tester.tap(find.text('Nuevo plan'));
     await tester.pumpAndSettle();

@@ -26,9 +26,9 @@ void main() {
       expect(s.color.a, 1, reason: '${s.title}: color opaco');
       expect(s.title.trim(), isNotEmpty);
     }
-    expect(kFeatureTour.first.title, 'Tu racha');
+    expect(kFeatureTour.first.title, 'Nuevo estilo: Vidrio');
     expect(kFeatureTour.map((s) => s.title),
-        containsAll(['Tu racha', 'En iPad y tablets', 'Devocional musical', 'Empezar es más fácil', 'Invítame un café']));
+        containsAll(['Nuevo estilo: Vidrio', 'Tu racha', 'En iPad y tablets', 'Devocional musical', 'Empezar es más fácil', 'Invítame un café']));
     expect(kFeatureTour.map((s) => s.title).toSet().length, kFeatureTour.length);
   });
 
@@ -145,7 +145,7 @@ void main() {
           ChangeNotifierProvider<SongModel>.value(value: songs),
           ChangeNotifierProvider<SupportModel>(create: (_) => SupportModel(store: FakeCoffeeStore())),
         ],
-        child: MaterialApp(home: FeatureTourPage(stops: [kFeatureTour.singleWhere((s) => s.action == action)])),
+        child: MaterialApp(home: FeatureTourPage(stops: [kFeatureTour.firstWhere((s) => s.action == action)])),
       ));
       await tester.ensureVisible(find.text('Abrir ahora'));
       await tester.pumpAndSettle();

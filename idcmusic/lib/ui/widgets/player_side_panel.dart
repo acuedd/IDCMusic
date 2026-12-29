@@ -1,8 +1,11 @@
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
 import 'package:church_of_christ/ui/widgets/queue_list.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/haptics.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 
 enum _PanelTab { lyrics, queue, notes }
@@ -64,24 +67,28 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: SegmentedButton<_PanelTab>(
-          expandedInsets: EdgeInsets.zero,
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(
-              value: _PanelTab.lyrics,
-              label: _label('Letra'),
-              enabled: !noLyrics,
-              tooltip: noLyrics ? 'Sin letra' : null,
-            ),
-            ButtonSegment(value: _PanelTab.queue, label: _label('Cola')),
-            ButtonSegment(value: _PanelTab.notes, label: _label('Mis notas')),
-          ],
-          selected: {_tab},
-          onSelectionChanged: (selection) {
-            Haptics.select();
-            setState(() => _tab = selection.first);
-          },
+        child: GlassSurface(
+          borderRadius: BorderRadius.circular(24),
+          child: SegmentedButton<_PanelTab>(
+            expandedInsets: EdgeInsets.zero,
+            showSelectedIcon: false,
+            style: isGlass(context) ? _glassStyle(context) : null,
+            segments: [
+              ButtonSegment(
+                value: _PanelTab.lyrics,
+                label: _label('Letra', _PanelTab.lyrics),
+                enabled: !noLyrics,
+                tooltip: noLyrics ? 'Sin letra' : null,
+              ),
+              ButtonSegment(value: _PanelTab.queue, label: _label('Cola', _PanelTab.queue)),
+              ButtonSegment(value: _PanelTab.notes, label: _label('Mis notas', _PanelTab.notes)),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (selection) {
+              Haptics.select();
+              setState(() => _tab = selection.first);
+            },
+          ),
         ),
       ),
       Expanded(
@@ -89,7 +96,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
           _PanelTab.lyrics => _hasLyrics == null
               ? const Center(child: CircularProgressIndicator())
               : LyricsCard(song: widget.song, future: widget.lyrics, flat: true),
-          _PanelTab.queue => const QueueList(),
+          _PanelTab.queue => const QueueList(title: null),
           _PanelTab.notes => SingleChildScrollView(
               padding: const EdgeInsets.only(bottom: 16),
               child: SongNotesCard(song: widget.song),
@@ -99,5 +106,24 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     ]);
   }
 
-  Widget _label(String text) => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
+  /// En Vidrio, la activa lleva la superficie elevada en vez del color del tema.
+  ButtonStyle _glassStyle(BuildContext context) {
+    final raised = GlassTokens.of(GlassLayer.raised, dark: AppPalette.isDark(context)).fill;
+    final colors = Theme.of(context).colorScheme;
+    return ButtonStyle(
+      side: const WidgetStatePropertyAll(BorderSide.none),
+      backgroundColor:
+          WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? raised : Colors.transparent),
+      foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled)
+          ? colors.onSurface.withAlpha(97)
+          : s.contains(WidgetState.selected)
+              ? colors.onSurface
+              : AppPalette.mutedOf(context)),
+    );
+  }
+
+  Widget _label(String text, _PanelTab tab) => Text(text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: tab == _tab ? const TextStyle(fontWeight: FontWeight.w700) : null);
 }

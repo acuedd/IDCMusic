@@ -1,9 +1,11 @@
-import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/model/choral_practice.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
+import 'package:church_of_christ/ui/widgets/result_section.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -24,28 +26,34 @@ class ChoralSongsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final groups = ChoralSongs.group(songs);
-    final muted = AppPalette.mutedOf(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title),
-          Text('${groups.length} ${groups.length == 1 ? 'canto' : 'cantos'} · ${songs.length} pistas',
-              style: TextStyle(fontSize: 12, color: muted)),
-        ]),
-        actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Más opciones',
-            onSelected: (_) => SongListPage.open(context, title: title, subtitle: subtitle, songs: List.of(songs)),
-            itemBuilder: (_) => const [PopupMenuItem(value: 'flat', child: Text('Ver pistas sueltas'))],
+    return AmbientPage(
+      child: Column(children: [
+        GlassTitleBar(
+          title: title,
+          subtitle: '${groups.length} ${groups.length == 1 ? 'canto' : 'cantos'}'
+              ' · ${songs.length} ${songs.length == 1 ? 'pista' : 'pistas'}',
+          actions: [
+            PopupMenuButton<String>(
+              tooltip: 'Más opciones',
+              onSelected: (_) => SongListPage.open(context,
+                  title: title, subtitle: subtitle, songs: List.of(songs), smart: true),
+              itemBuilder: (_) => const [PopupMenuItem(value: 'flat', child: Text('Ver pistas sueltas'))],
+            ),
+          ],
+        ),
+        Expanded(
+          child: ListPanel(
+            child: Builder(
+              builder: (context) => ListView.separated(
+                padding: EdgeInsets.only(top: 6, bottom: AmbientPage.bottomPadding(context)),
+                itemCount: groups.length,
+                separatorBuilder: (_, __) => const Divider(height: 1, indent: 20, endIndent: 20),
+                itemBuilder: (context, i) => _ChoralRow(song: groups[i]),
+              ),
+            ),
           ),
-        ],
-      ),
-      body: ReadableWidth(child: ListView.separated(
-        padding: const EdgeInsets.only(bottom: 24),
-        itemCount: groups.length,
-        separatorBuilder: (_, __) => const Divider(height: 1, indent: 20, endIndent: 20),
-        itemBuilder: (context, i) => _ChoralRow(song: groups[i]),
-      )),
+        ),
+      ]),
     );
   }
 }
