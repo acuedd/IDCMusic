@@ -91,8 +91,6 @@ void main() {
         body: Builder(
           builder: (context) => PlayerOverlay(
             song: song,
-            songModel: songModel,
-            downloadModel: context.read<DownloadModel>(),
             favouriteModel: context.read<FavoriteModel>(),
             nowPlay: false,
           ),
@@ -169,7 +167,7 @@ void main() {
     testWidgets('la guía de novedades salta lo que no existe', (tester) async {
       onWeb();
       await show(tester, const FeatureTourPage());
-      expect(find.textContaining('· 1 DE 7'), findsOneWidget);
+      expect(find.textContaining('· 1 DE 8'), findsOneWidget);
       await unmount(tester);
     });
 

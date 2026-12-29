@@ -214,7 +214,9 @@ void main() {
     setUp(() => pushes = _Pushes());
 
     Future<void> tapAndSettle(WidgetTester tester, Finder target) async {
-      await tester.ensureVisible(target);
+      // Solo si hace falta: `ensureVisible` también arrastra el `TabBarView`
+      // los 12 pt de margen del panel y asoma la pestaña vecina.
+      if (target.hitTestable().evaluate().isEmpty) await tester.ensureVisible(target);
       await tester.pump();
       await tester.tap(target);
       await settle(tester);

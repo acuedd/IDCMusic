@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../model/song_model_test.dart' show FakeEngine;
+
 class _LoadedHomeModel extends HomeModel {
   _LoadedHomeModel(this.catalog);
 
@@ -32,6 +34,7 @@ void main() {
       providers: [
         ChangeNotifierProvider<DailyMessageModel>.value(value: model),
         ChangeNotifierProvider<HomeModel>(create: (_) => _LoadedHomeModel(catalog)),
+        ChangeNotifierProvider<SongModel>(create: (_) => SongModel(engine: FakeEngine())),
       ],
       child: const MaterialApp(home: SavedMessagesPage()),
     ));

@@ -12,6 +12,21 @@ Acaplayer también se abre en el navegador, en acaplayer.info/app.
 * Los cantos se descargan al navegador y suenan sin red; en Ajustes → Almacenamiento se ve el espacio usado y se pueden borrar.
 * Cuando hay una versión nueva aparece el aviso «Actualizar».
 
+### Diseño
+* Estilo nuevo «Vidrio»: superficies translúcidas en capas y una luz de fondo que toma el color de la portada del canto que suena. Llega a Inicio, el reproductor, el catálogo, la biblioteca, el devocional, el modo ensayo, Ajustes y todas las hojas.
+* En Ajustes → Apariencia se elige entre «Vidrio» (por defecto) y «Clásico». En teléfonos de gama baja el vidrio se simplifica solo para que la app siga fluida.
+* «Portada del reproductor»: «Inmersiva» (por defecto) o «En cuadro».
+* Las listas inteligentes muestran cuántas veces has escuchado cada canto, y la racha aparece también en tablet.
+
+### Reproductor
+* En práctica coral, «Velocidad y tono» es el mismo control que en el reproductor: deslizador, accesos rápidos y el tono indicado en semitonos.
+
+### Corregido
+* «Velocidad y tono» ya no se desborda con el texto del sistema muy grande.
+* Las frecuencias del ecualizador y las velocidades usan coma decimal.
+* El doble toque también amplía las partituras pequeñas.
+* La hoja «Compartir como estado» se acomoda al girar el dispositivo.
+
 ## [4.8.2] - 28 de diciembre de 2026
 Los controles de la notificación, de los auriculares y de Android Auto ya no dejan de responder.
 

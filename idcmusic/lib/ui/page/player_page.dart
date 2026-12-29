@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/lyrics_card.dart';
+import 'package:church_of_christ/ui/widgets/player_framed_cover.dart';
 import 'package:church_of_christ/ui/widgets/player_hero.dart';
 import 'package:church_of_christ/ui/widgets/player_overlay.dart';
 import 'package:church_of_christ/ui/widgets/player_side_panel.dart';
@@ -15,7 +16,9 @@ import 'package:church_of_christ/ui/widgets/player_top_bar.dart';
 import 'package:church_of_christ/ui/widgets/player_wide_layout.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/haptics.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -28,8 +31,8 @@ class PlayPage extends StatefulWidget {
   State<PlayPage> createState() => _PlayPageState();
 }
 
-/// Reproductor inmersivo: la portada llena la pantalla y, sobre un degradado
-/// en la parte baja, van el título, la barra de progreso y los controles.
+/// Reproductor: según el ajuste, la portada llena la pantalla con los
+/// controles sobre un degradado, o va en un cuadro encima de ellos.
 /// Debajo asoma el borde de la primera tarjeta (letra o notas) para que se
 /// vea que hay más al bajar.
 class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
@@ -39,6 +42,9 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
   /// La portada nunca se encoge por debajo de esto: en pantallas bajas el
   /// bloque de controles necesita sitio.
   static const double _minHero = 560;
+
+  /// Alcance del desenfoque del panel de mandos.
+  static const double _bleed = 84;
 
   final _scroll = ScrollController();
   Future<Map<dynamic, dynamic>>? _annotations;
@@ -165,16 +171,17 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final songModel = Provider.of<SongModel>(context);
-    final downloadModel = Provider.of<DownloadModel>(context);
     final favouriteModel = Provider.of<FavoriteModel>(context);
     final song = songModel.currentSongOrNull;
     if (song == null) {
       return Scaffold(
-        body: SafeArea(
-          child: Column(children: [
-            AppBarCarrousel(title: "", iconBottom: true, trailing: const PlayerMenu()),
-            const Expanded(child: Center(child: Text('No hay nada en reproducción'))),
-          ]),
+        body: AmbientBackground(
+          child: SafeArea(
+            child: Column(children: [
+              AppBarCarrousel(title: "", iconBottom: true, trailing: const PlayerMenu()),
+              const Expanded(child: Center(child: Text('No hay nada en reproducción'))),
+            ]),
+          ),
         ),
       );
     }
@@ -185,8 +192,9 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
     // En pantallas anchas y apaisadas la letra, la cola y las notas van al lado.
     final panel = windowClassFor(context) == WindowClass.expanded && landscape;
     final wide = !panel && isTablet(size) && landscape;
-    final heroHeight = math.max(_minHero, panel ? size.height : size.height - _peek);
+    final heroHeight = math.max(_minHero, panel ? size.height : size.height - _peek - media.padding.bottom);
     final isFav = favouriteModel.isCollect(song);
+    final framed = context.select<ThemeModel?, CoverStyle?>((m) => m?.coverStyle) == CoverStyle.framed;
 
     // Solo el arrastre vertical va aquí: un reconocedor de doble toque sobre
     // los botones retrasaría cada pulsación 300 ms.
@@ -196,76 +204,119 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
       onVerticalDragEnd: _onDragEnd,
       child: SizedBox(
         height: heroHeight,
-        child: Theme(
-          data: _overlayTheme(context),
-          child: Builder(builder: (context) {
-            final controls = PlayerOverlay(
-              song: song,
-              songModel: songModel,
-              downloadModel: downloadModel,
-              favouriteModel: favouriteModel,
-              nowPlay: widget.nowPlay,
-            );
-            final hero = PlayerHero(
-              song: song,
-              heart: _heart,
-              isFav: isFav,
-              topPadding: media.padding.top,
-              onSwipe: (d) => _onCoverSwipe(songModel, d),
-              onDoubleTap: () => _onCoverDoubleTap(favouriteModel, song),
-              child: wide
-                  ? const SizedBox.shrink()
-                  : panel
-                      ? Padding(
-                          padding: EdgeInsets.only(left: media.padding.left, bottom: media.padding.bottom),
-                          child: ReadableWidth(maxWidth: 560, child: controls),
-                        )
-                      : ReadableWidth(maxWidth: 640, child: controls),
-            );
-            if (!wide) return hero;
-            return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(child: hero),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(top: media.padding.top, bottom: 8),
-                  child: ReadableWidth(maxWidth: 560, child: controls),
-                ),
-              ),
-            ]);
-          }),
-        ),
+        child: framed
+            ? _framed(songModel, favouriteModel, song, isFav, panel: panel, wide: wide)
+            : _immersive(songModel, favouriteModel, song, isFav, panel: panel, wide: wide),
       ),
     );
 
+    final page = panel
+        ? PlayerWideLayout(
+            scroll: _scroll,
+            cover: cover,
+            panel: PlayerSidePanel(song: song, lyrics: _annotationsOf(song)),
+          )
+        : SingleChildScrollView(
+            controller: _scroll,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                cover,
+                // Lo que asoma bajo la portada: letra (si la hay) y notas.
+                ColoredBox(
+                  color: framed ? Colors.transparent : Theme.of(context).scaffoldBackgroundColor,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 8, bottom: media.padding.bottom + 16),
+                    child: ReadableWidth(
+                      child: Column(children: [
+                        LyricsCard(song: song, future: _annotationsOf(song)),
+                        SongNotesCard(song: song),
+                      ]),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
     return Transform.translate(
       offset: Offset(0, _dragY),
-      child: Scaffold(
-        body: panel
-            ? PlayerWideLayout(
-                scroll: _scroll,
-                cover: cover,
-                panel: PlayerSidePanel(song: song, lyrics: _annotationsOf(song)),
-              )
-            : SingleChildScrollView(
-                controller: _scroll,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    cover,
-                    // Lo que asoma bajo la portada: letra (si la hay) y notas.
-                    Padding(
-                      padding: EdgeInsets.only(top: 8, bottom: media.padding.bottom + 16),
-                      child: ReadableWidth(
-                        child: Column(children: [
-                          LyricsCard(song: song, future: _annotationsOf(song)),
-                          SongNotesCard(song: song),
-                        ]),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-      ),
+      child: Scaffold(body: framed ? AmbientBackground(child: page) : page),
     );
   }
+
+  /// La portada a sangre, con los mandos encima (o al lado, si es [wide]). El
+  /// fundido es oscuro en los dos temas: lo que va sobre él usa el oscuro.
+  ///
+  /// En teléfono el oscuro sigue [_bleed] por debajo, tapado después por el
+  /// fondo de las tarjetas: así el desenfoque del panel no recoge ese fondo,
+  /// que en tema claro le quitaría contraste a los iconos.
+  Widget _immersive(SongModel songs, FavoriteModel favorites, Song song, bool isFav,
+      {required bool panel, required bool wide}) {
+    final padding = MediaQuery.paddingOf(context);
+    final controls = _controls(favorites, song, panel: panel);
+    final hero = PlayerHero(
+      song: song,
+      heart: _heart,
+      isFav: isFav,
+      topPadding: padding.top,
+      onSwipe: (d) => _onCoverSwipe(songs, d),
+      onDoubleTap: () => _onCoverDoubleTap(favorites, song),
+      child: wide
+          ? const SizedBox.shrink()
+          : panel
+              ? Padding(
+                  padding: EdgeInsets.only(left: padding.left, bottom: padding.bottom),
+                  child: ReadableWidth(maxWidth: 560, child: controls),
+                )
+              : ReadableWidth(maxWidth: 640, child: controls),
+    );
+    if (wide) return _twoColumns(hero, controls);
+    return Theme(
+      data: _overlayTheme(context),
+      child: Stack(clipBehavior: Clip.none, children: [
+        if (!panel)
+          const Positioned(left: 0, right: 0, bottom: -_bleed, height: _bleed, child: ColoredBox(color: AppPalette.bg)),
+        Positioned.fill(child: hero),
+      ]),
+    );
+  }
+
+  /// La portada en un cuadro sobre la luz ambiental, con los colores del tema.
+  Widget _framed(SongModel songs, FavoriteModel favorites, Song song, bool isFav,
+      {required bool panel, required bool wide}) {
+    final padding = MediaQuery.paddingOf(context);
+    final art = PlayerFramedCover(
+      song: song,
+      heart: _heart,
+      isFav: isFav,
+      onSwipe: (d) => _onCoverSwipe(songs, d),
+      onDoubleTap: () => _onCoverDoubleTap(favorites, song),
+    );
+    if (wide) return _twoColumns(SafeArea(child: art), _controls(favorites, song, panel: false));
+    return Padding(
+      padding: EdgeInsets.only(
+          top: padding.top, left: panel ? padding.left : 0, bottom: panel ? padding.bottom : 0),
+      child: ReadableWidth(maxWidth: panel ? 560 : 640, child: _controls(favorites, song, panel: panel, cover: art)),
+    );
+  }
+
+  Widget _controls(FavoriteModel favorites, Song song, {required bool panel, Widget? cover}) => PlayerOverlay(
+        song: song,
+        favouriteModel: favorites,
+        nowPlay: widget.nowPlay,
+        sidePanel: panel,
+        cover: cover,
+      );
+
+  Widget _twoColumns(Widget left, Widget controls) =>
+      Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: left),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: 8),
+            child: ReadableWidth(maxWidth: 560, child: controls),
+          ),
+        ),
+      ]);
 }

@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 
 /// Versión que describe la guía. Al cambiarla, la guía vuelve a mostrarse
 /// una vez a quien actualice.
-const kFeatureTourVersion = '4.8.0';
+const kFeatureTourVersion = '4.9.0';
 
 /// Clave de preferencias: última versión cuya guía se dio por vista.
 const kFeatureTourSeen = 'featureTourSeen';
@@ -87,6 +87,19 @@ const _copper = Color(0xFFE08A3C);
 
 // Las rutas empiezan en la pestaña General, que es donde está Ajustes.
 const List<TourStop> kFeatureTour = [
+  TourStop(
+    icon: Icons.blur_on,
+    color: AppPalette.accent,
+    title: 'Nuevo estilo: Vidrio',
+    body: 'Paneles translúcidos y luz de color según la portada que suena. Tú eliges: Clásico o Vidrio.',
+    steps: [
+      'En la pestaña General: Ajustes › Apariencia.',
+      'En «Estilo» elige «Vidrio» o vuelve a «Clásico» cuando quieras.',
+      'En «Portada del reproductor» elige «Inmersiva» o «En cuadro».',
+      'En teléfonos de gama baja el vidrio se muestra sin desenfoque.',
+    ],
+    action: TourAction.appearanceSettings,
+  ),
   TourStop(
     icon: Icons.local_fire_department_outlined,
     color: _coral,
@@ -221,7 +234,7 @@ const List<TourStop> kFeatureTour = [
     web: false,
     body: 'Baja la velocidad sin cambiar el tono, une las canciones con un fundido suave y ajusta el sonido a tu gusto.',
     steps: [
-      'En el reproductor toca ⋮ › «Velocidad» para ir de 0.5× a 2×; ahí mismo puedes subir o bajar el tono.',
+      'En el reproductor toca ⋮ › «Velocidad» para ir de 0,5× a 2×; ahí mismo puedes subir o bajar el tono.',
       'En ⋮ › «Repetir tramo A–B» marcas el pasaje que quieres repetir.',
       'En ⋮ › «Ecualizador» actívalo y elige Plano, Voces, Graves, Agudos o Coro.',
       'En la pestaña General: Ajustes › Reproducción › «Fundido entre canciones».',

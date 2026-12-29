@@ -93,6 +93,23 @@ void main() {
     expect(find.text('Canción 3'), findsOneWidget, reason: 'la lista completa incluye las de una sola escucha');
   });
 
+  for (final (name, entry) in [('Recientes', 'Recientes'), ('Tus más escuchadas', 'Ver todo')]) {
+    testWidgets('$name se abre como lista inteligente con las escuchas de cada canto', (tester) async {
+      await tester.runAsync(() async {
+        for (final i in [0, 0, 1, 1, 2, 2, 2, 3]) {
+          await history.listen(songs[i]);
+        }
+      });
+      await tester.pumpWidget(home());
+      await tester.tap(find.text(entry));
+      await tester.pumpAndSettle();
+      expect(find.text('LISTA INTELIGENTE'), findsOneWidget);
+      expect(find.text('3×'), findsOneWidget);
+      expect(find.text('2×'), findsNWidgets(2));
+      expect(find.text('1×'), findsOneWidget);
+    });
+  }
+
   testWidgets('Ajustes: borrar historial pide confirmación y lo vacía', (tester) async {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 2;

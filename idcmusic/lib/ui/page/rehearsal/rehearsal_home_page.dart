@@ -6,7 +6,10 @@ import 'package:church_of_christ/model/rehearsal_progress_model.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/ui/page/choral_songs_page.dart' show VoiceChip;
 import 'package:church_of_christ/ui/page/rehearsal/rehearsal_plans_page.dart';
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/glass_title_bar.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -48,42 +51,48 @@ class _RehearsalHomePageState extends State<RehearsalHomePage> {
     final songs = _grouped(catalog);
     final muted = AppPalette.mutedOf(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Ensayo'),
-          if (songs.isNotEmpty)
-            Text('${songs.length} ${songs.length == 1 ? 'canto' : 'cantos'} con voces separadas',
-                style: TextStyle(fontSize: 12, color: muted)),
-        ]),
-        actions: [
-          IconButton(
-            tooltip: 'Planes',
-            icon: const Icon(Icons.event_note_rounded),
-            onPressed: () => RehearsalPlansPage.open(context),
-          ),
-        ],
-      ),
-      body: songs.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text('Aún no hay cantos con voces separadas',
-                    textAlign: TextAlign.center, style: TextStyle(color: muted)),
+      backgroundColor: PageBackground.clearColorOf(context),
+      body: PageBackground(
+        child: Column(children: [
+          GlassTitleBar(
+            title: 'Ensayo',
+            subtitle: songs.isEmpty
+                ? null
+                : '${songs.length} ${songs.length == 1 ? 'canto' : 'cantos'} con voces separadas',
+            // Es una pestaña.
+            showBack: false,
+            actions: [
+              IconButton(
+                tooltip: 'Planes',
+                icon: const Icon(Icons.event_note_rounded),
+                onPressed: () => RehearsalPlansPage.open(context),
               ),
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.only(bottom: 24),
-              itemCount: songs.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, indent: 20, endIndent: 20),
-              itemBuilder: (context, i) => _RehearsalRow(song: songs[i]),
-            ),
+            ],
+          ),
+          Expanded(child: songs.isEmpty
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Text('Aún no hay cantos con voces separadas',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: isGlass(context) ? Theme.of(context).colorScheme.onSurface : muted)),
+                ),
+              )
+            : ListView.separated(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+                itemCount: songs.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (context, i) => _RehearsalCard(song: songs[i]),
+              )),
+        ]),
+      ),
     );
   }
 }
 
-class _RehearsalRow extends StatelessWidget {
+class _RehearsalCard extends StatelessWidget {
   final ChoralSong song;
-  const _RehearsalRow({required this.song});
+  const _RehearsalCard({required this.song});
 
   @override
   Widget build(BuildContext context) {
@@ -93,10 +102,10 @@ class _RehearsalRow extends StatelessWidget {
     final have = song.songs.where(downloads.isDownload).length;
     final busy = song.songs.any(downloads.isDownloading);
     final summary = context.watch<RehearsalProgressModel?>()?.summaryOf(song.key);
-    return InkWell(
+    return GlassSurface(child: InkWell(
       onTap: () => ChoralPracticePage.open(context, song),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        padding: const EdgeInsets.all(14),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           CoverArt(imageUrl: song.pic, label: song.title, seed: song.key, size: 50, radius: 10),
           const SizedBox(width: 14),
@@ -111,10 +120,16 @@ class _RehearsalRow extends StatelessWidget {
                 Text(song.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: muted)),
               ],
               const SizedBox(height: 6),
-              Wrap(spacing: 4, runSpacing: 4, children: [for (final t in song.tracks) VoiceChip(t.voice)]),
+              Wrap(spacing: 4, runSpacing: 4, children: [
+                for (final t in song.tracks)
+                  downloads.isDownload(t.song) ? _ReadyVoiceChip(t.voice) : VoiceChip(t.voice),
+              ]),
               const SizedBox(height: 6),
               Text('$have/$total voces descargadas',
-                  style: TextStyle(fontSize: 12, color: have == total ? AppPalette.successOf(context) : muted)),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: have == total ? FontWeight.w700 : null,
+                      color: have == total ? AppPalette.successOf(context) : muted)),
               if (summary != null && summary.sessions > 0) ...[
                 const SizedBox(height: 2),
                 Text(
@@ -140,6 +155,30 @@ class _RehearsalRow extends StatelessWidget {
             Padding(padding: const EdgeInsets.only(top: 12), child: Icon(Icons.chevron_right, color: muted)),
         ]),
       ),
+    ));
+  }
+}
+
+/// Como [VoiceChip], para una voz que ya está en el teléfono.
+class _ReadyVoiceChip extends StatelessWidget {
+  final String voice;
+  const _ReadyVoiceChip(this.voice);
+
+  @override
+  Widget build(BuildContext context) {
+    final success = AppPalette.successOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: success.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.check_rounded, size: 12, color: success),
+        const SizedBox(width: 3),
+        Flexible(
+          child: Text(voice,
+              style: TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface)),
+        ),
+      ]),
     );
   }
 }

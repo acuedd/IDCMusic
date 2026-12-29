@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:church_of_christ/service/offline_bridge.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 
@@ -38,18 +40,27 @@ class _UpdateBannerState extends State<UpdateBanner> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const SizedBox.shrink();
+    final glass = isGlass(context);
+    // En Vidrio claro el acento no se lee como texto.
+    final action = glass && !AppPalette.isDark(context)
+        ? TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface)
+        : null;
     return Semantics(
       liveRegion: true,
-      child: Material(
-        color: AppPalette.surface2Of(context),
-        child: Padding(
+      child: Padding(
+        // En Clásico, una franja de borde a borde; con Vidrio, un panel suelto.
+        padding: glass ? const EdgeInsets.fromLTRB(12, 6, 12, 6) : EdgeInsets.zero,
+        child: GlassSurface(
+          layer: glass ? GlassLayer.raised : GlassLayer.base,
+          blur: false,
+          borderRadius: glass ? null : BorderRadius.zero,
           padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
           child: Row(
             children: [
               const Icon(Icons.system_update_alt, size: 20),
               const SizedBox(width: 12),
               const Expanded(child: Text('Hay una versión nueva')),
-              TextButton(onPressed: _applying ? null : _apply, child: const Text('Actualizar')),
+              TextButton(style: action, onPressed: _applying ? null : _apply, child: const Text('Actualizar')),
             ],
           ),
         ),

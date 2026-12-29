@@ -2,9 +2,26 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_video_options.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
+
+/// Título y para qué sirve la hoja «Compartir como estado».
+class StorySheetHeader extends StatelessWidget {
+  const StorySheetHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppPalette.mutedOf(context);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      const Text('Compartir como estado', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 2),
+      Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(fontSize: 13, color: muted)),
+    ]);
+  }
+}
 
 /// Vista previa de la tarjeta y chips con las plantillas disponibles:
 /// «Devocional» solo con [devotional] y «Con letra» solo con [lyricLines].
@@ -97,7 +114,7 @@ class StoryStylePicker extends StatelessWidget {
           ]),
         ),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
         for (final s in styles)
           ChoiceChip(
@@ -144,18 +161,29 @@ class StoryAudioOptions extends StatelessWidget {
   final bool probing, probeFailed;
 
   @override
-  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Con el audio (20 s)'),
-          subtitle: const Text('Vídeo para historias con sonido'),
-          value: withAudio,
-          onChanged: enabled ? onAudioChanged : null,
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        // Sin desenfoque: detrás solo está la superficie de la hoja.
+        child: GlassSurface(
+          blur: false,
+          borderRadius: BorderRadius.circular(20),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Con el audio (20 s)'),
+              subtitle: const Text('Vídeo para historias con sonido'),
+              value: withAudio,
+              onChanged: enabled ? onAudioChanged : null,
+            ),
+            if (withAudio) ...[
+              if (fragmentPicker != null) fragmentPicker!,
+              if (probing || probeFailed) StoryDurationNote(probing: probing),
+              StoryVideoOptions(
+                  choices: choices, enabled: enabled, pickCorner: pickCorner, onChanged: onChoicesChanged),
+              const SizedBox(height: 8),
+            ],
+          ]),
         ),
-        if (withAudio) ...[
-          if (fragmentPicker != null) fragmentPicker!,
-          if (probing || probeFailed) StoryDurationNote(probing: probing),
-          StoryVideoOptions(choices: choices, enabled: enabled, pickCorner: pickCorner, onChanged: onChoicesChanged),
-        ],
-      ]);
+      );
 }

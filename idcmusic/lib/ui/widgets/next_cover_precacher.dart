@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:church_of_christ/model/performance_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/model/theme_model.dart';
+import 'package:church_of_christ/ui/widgets/player_framed_cover.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -24,7 +27,7 @@ class NextCoverPrecacher extends StatefulWidget {
 }
 
 class _NextCoverPrecacherState extends State<NextCoverPrecacher> {
-  /// Pistas cuya portada ya se pidió en esta sesión.
+  /// Pistas cuya portada ya se pidió en esta sesión, con su ancho.
   final _requested = <String>{};
   StreamSubscription<Song>? _sub;
 
@@ -50,9 +53,12 @@ class _NextCoverPrecacherState extends State<NextCoverPrecacher> {
   void _precacheNext(Song? next) {
     final url = next?.pic;
     if (!mounted || next == null || url == null || !url.startsWith('http')) return;
-    if (!_requested.add('${next.songid}')) return;
-    // El mismo ancho y ajuste que PlayerHero: así comparten la entrada de caché.
-    final width = Utils.coverCachePx(context, MediaQuery.sizeOf(context).width);
+    // El mismo ancho y ajuste que la portada elegida (PlayerHero o
+    // PlayerFramedCover): así comparten la entrada de caché.
+    final window = MediaQuery.sizeOf(context);
+    final framed = context.read<ThemeModel?>()?.coverStyle == CoverStyle.framed;
+    final width = Utils.coverCachePx(context, framed ? PlayerFramedCover.maxSide(window) : window.width);
+    if (!_requested.add('${next.songid}@$width')) return;
     final image = ResizeImage(Utils.coverProvider(url), width: width, policy: ResizeImagePolicy.fit);
     unawaited(widget.precache(image, context).catchError((Object _) {}));
   }

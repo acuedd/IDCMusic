@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:church_of_christ/model/widget_settings_model.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/ui/widgets/radio_cell.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -28,10 +29,8 @@ class WidgetMascotSheet extends StatelessWidget {
 
   static Future<void> show(BuildContext context) {
     final model = context.read<WidgetSettingsModel>();
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
+    return showGlassSheet<void>(
+      context,
       builder: (_) => ChangeNotifierProvider<WidgetSettingsModel>.value(
         value: model,
         child: const WidgetMascotSheet(),
@@ -45,7 +44,7 @@ class WidgetMascotSheet extends StatelessWidget {
     final muted = AppPalette.mutedOf(context);
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(0, 0, 0, 16),
+        padding: const EdgeInsets.fromLTRB(0, 6, 0, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

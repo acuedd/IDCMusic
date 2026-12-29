@@ -5,8 +5,10 @@ import 'package:church_of_christ/ui/page/devotional_page.dart';
 import 'package:church_of_christ/ui/page/saved_messages_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/utils/daily_messages.dart';
 import 'package:church_of_christ/utils/functions.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
@@ -41,55 +43,54 @@ class DailyMessageCard extends StatelessWidget {
     final accent = AppPalette.accentOnOf(context);
     final saved = model.isSaved(message, today);
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, topMargin, 20, 2),
-      padding: const EdgeInsets.fromLTRB(16, 12, 6, 10),
-      decoration: BoxDecoration(color: AppPalette.surface2Of(context), borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.wb_twilight_outlined, size: 16, color: accent),
-              const SizedBox(width: 6),
-              // Título y enlace encogen: con letra grande o pantalla angosta la
-              // fila no debe desbordar y dejar el marcador sin toque.
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('MENSAJE DE HOY',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: muted)),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, topMargin, 20, 2),
+      child: GlassSurface(
+        layer: GlassLayer.raised,
+        blur: false,
+        padding: const EdgeInsets.fromLTRB(16, 12, 6, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.wb_twilight_outlined, size: 16, color: accent),
+                const SizedBox(width: 6),
+                // Título y enlace encogen: con letra grande o pantalla angosta la
+                // fila no debe desbordar y dejar el marcador sin toque.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('MENSAJE DE HOY',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: muted)),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: muted),
-                    onPressed: () => SavedMessagesPage.open(context),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text('Mis devocionales', style: TextStyle(fontSize: 12)),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: muted),
+                      onPressed: () => SavedMessagesPage.open(context),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Mis devocionales', style: TextStyle(fontSize: 12)),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: saved ? 'Quitar de guardados' : 'Guardar mensaje',
-                visualDensity: VisualDensity.compact,
-                icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border, color: saved ? accent : muted),
-                onPressed: () {
-                  Haptics.select();
-                  model.toggleSaved(message, today, song: song);
-                },
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            // Material propio: el fondo de la tarjeta taparía la onda del toque.
-            child: Material(
-              type: MaterialType.transparency,
+                IconButton(
+                  tooltip: saved ? 'Quitar de guardados' : 'Guardar mensaje',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border, color: saved ? accent : muted),
+                  onPressed: () {
+                    Haptics.select();
+                    model.toggleSaved(message, today, song: song);
+                  },
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
                 onTap: () => DevotionalPage.open(context, day: today),
@@ -111,12 +112,12 @@ class DailyMessageCard extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          if (song != null) ...[
-            const SizedBox(height: 10),
-            _SuggestedSong(message: message, song: song),
+            if (song != null) ...[
+              const SizedBox(height: 10),
+              _SuggestedSong(message: message, song: song),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -146,8 +147,12 @@ class _SuggestedSong extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(song.title ?? '', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(song.author ?? '', style: TextStyle(fontSize: 11, color: muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(song.title ?? '',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
+              Text(song.author ?? '',
+                  style: TextStyle(fontSize: 11, color: muted), maxLines: 1, overflow: TextOverflow.ellipsis),
             ],
           ),
         ),

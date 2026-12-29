@@ -1,3 +1,5 @@
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/functions.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -41,11 +43,10 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = AppPalette.mutedOf(context);
+    final muted = mutedOnAmbientOf(context);
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: ReadableWidth(child: SafeArea(
+      body: AmbientBackground(child: ReadableWidth(child: SafeArea(
         child: Column(
           children: [
             Expanded(
@@ -104,7 +105,7 @@ class WelcomeScreen extends StatelessWidget {
             ),
           ],
         ),
-      )),
+      ))),
     );
   }
 }
@@ -123,12 +124,10 @@ class _WelcomeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
+    // Sin desenfoque: detrás solo están las luces del fondo.
+    return GlassSurface(
+      blur: false,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppPalette.surface2Of(context),
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

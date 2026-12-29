@@ -65,7 +65,6 @@ class StoryFragmentPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = AppPalette.isDark(context);
     final muted = AppPalette.mutedOf(context);
     final accent = Theme.of(context).colorScheme.primary;
     return Row(children: [
@@ -97,7 +96,7 @@ class StoryFragmentPicker extends StatelessWidget {
                     waveform: waveform,
                     inside: accent,
                     outside: muted.withValues(alpha: 0.45),
-                    frame: dark ? Colors.white : AppPalette.textLight,
+                    frame: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),

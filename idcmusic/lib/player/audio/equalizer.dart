@@ -60,9 +60,10 @@ double _gainAt(List<(double, double)> curve, double hz) {
   return curve.last.$2;
 }
 
-/// "60 Hz", "910 Hz", "3.6 kHz", "14 kHz".
+/// "60 Hz", "910 Hz", "3,6 kHz", "14 kHz".
 String formatHz(double hz) {
   if (hz < 1000) return '${hz.round()} Hz';
   final k = hz / 1000;
-  return k >= 10 || k == k.roundToDouble() ? '${k.round()} kHz' : '${k.toStringAsFixed(1)} kHz';
+  final value = k >= 10 || k == k.roundToDouble() ? '${k.round()}' : k.toStringAsFixed(1).replaceFirst('.', ',');
+  return '$value kHz';
 }

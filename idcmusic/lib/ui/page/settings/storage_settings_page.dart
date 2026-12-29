@@ -128,13 +128,13 @@ class _BrowserStorageState extends State<_BrowserStorage> {
   }
 }
 
-/// «120 MB» por debajo de 1 GB; desde ahí, «2 GB» o «1.5 GB».
+/// «120 MB» por debajo de 1 GB; desde ahí, «2 GB» o «1,5 GB».
 @visibleForTesting
 String formatSpace(int bytes) {
   const mb = 1024 * 1024;
   if (bytes < 1024 * mb) return '${(bytes / mb).toStringAsFixed(0)} MB';
   final gb = (bytes / (1024 * mb)).toStringAsFixed(1);
-  return '${gb.endsWith('.0') ? gb.substring(0, gb.length - 2) : gb} GB';
+  return '${gb.endsWith('.0') ? gb.substring(0, gb.length - 2) : gb.replaceFirst('.', ',')} GB';
 }
 
 /// «12 canciones · 48 MB». Usa el total precalculado del modelo, sin leer el

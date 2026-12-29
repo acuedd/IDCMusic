@@ -13,8 +13,11 @@ import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/ui/page/player_page.dart';
 import 'package:church_of_christ/ui/widgets/cover_art.dart';
 import 'package:church_of_christ/ui/widgets/download_feedback.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/playlists/add_to_playlist_sheet.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
+import 'package:church_of_christ/ui/widgets/song_quick_actions.dart';
 import 'package:church_of_christ/ui/widgets/story_share_sheet.dart';
 import 'package:church_of_christ/utils/anims/page_route_anim.dart';
 import 'package:church_of_christ/utils/functions.dart';
@@ -23,10 +26,8 @@ import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Menú contextual de una canción (mantener pulsado en cualquier lista):
-/// reproducir, poner a continuación, añadir a la cola o a una lista,
-/// favorita, descarga, mis notas, compartir (texto o estado) e ir al
-/// artista o al álbum.
+/// Menú contextual de una canción (mantener pulsado en cualquier lista): las
+/// cuatro acciones más usadas arriba y, debajo, el resto.
 class SongActionsSheet extends StatelessWidget {
   final Song song;
   final List<Song> songs;
@@ -36,10 +37,8 @@ class SongActionsSheet extends StatelessWidget {
 
   static Future<void> show(BuildContext context, Song song, {List<Song>? songs, int index = 0}) {
     Haptics.select();
-    return showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppPalette.isDark(context) ? AppPalette.surface : AppPalette.surfaceLight,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    return showGlassSheet<void>(
+      context,
       builder: (_) => SongActionsSheet(song: song, songs: songs ?? [song], index: index),
     );
   }
@@ -71,139 +70,168 @@ class SongActionsSheet extends StatelessWidget {
       action();
     }
 
+    final downloaded = downloads.isDownload(song);
+    final quick = [
+      if (playable)
+        SongQuickAction(
+          icon: isFav ? Icons.favorite : Icons.favorite_border,
+          label: 'Favorita',
+          description: isFav ? 'Quitar de favoritas' : 'Agregar a favoritas',
+          active: isFav,
+          onTap: () => run(() {
+            Haptics.light();
+            favorites.collect(song);
+          }),
+        ),
+      if (playable && !isLocal && kDownloadsEnabled)
+        SongQuickAction(
+          icon: downloaded ? Icons.cloud_done : Icons.cloud_download_outlined,
+          label: 'Descargar',
+          description: downloaded ? 'Quitar descarga' : 'Descargar',
+          active: downloaded,
+          onTap: () => run(() {
+            if (downloaded) {
+              downloads.removeFile(song);
+              _toast(context, 'Descarga eliminada');
+            } else {
+              downloadWithFeedback(context, downloads, song);
+            }
+          }),
+        ),
+      SongQuickAction(
+        icon: Icons.playlist_add,
+        label: 'A una lista',
+        description: 'Agregar a una lista',
+        onTap: () => run(() => AddToPlaylistSheet.show(context, song)),
+      ),
+      SongQuickAction(
+        icon: Icons.share_rounded,
+        label: 'Compartir',
+        description: 'Compartir',
+        onTap: () => run(() => Utils.share(song)),
+      ),
+    ];
+
     return SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const SizedBox(height: 10),
-        Container(width: 36, height: 4, decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
-        ListTile(
-          leading: CoverArt(
-            imageUrl: song.pic,
-            label: song.name_collection?.toString() ?? song.title ?? '',
-            seed: song.name_collection ?? song.songid,
-            size: 48,
-            radius: 10,
-          ),
-          title: Text(song.title ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text([author, collName].where((s) => s.isNotEmpty).join(' · '),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted)),
-        ),
-        const Divider(height: 1),
-        if (playable) ...[
-          ListTile(
-            leading: Icon(Icons.play_arrow_rounded, color: accent),
-            title: const Text('Reproducir'),
-            onTap: () => run(() {
-              songModel.setSongs(songs, context);
-              songModel.setCurrentIndex(index);
-              Navigator.push(context, SlideUpRouteBuilder(const PlayPage(nowPlay: true)));
-            }),
-          ),
-          ListTile(
-            leading: const Icon(Icons.playlist_play),
-            title: const Text('Reproducir a continuación'),
-            onTap: () => run(() {
-              if (!songModel.hasSongs) {
-                songModel.setSongs([song], context);
-                songModel.setCurrentIndex(0);
-                songModel.open();
-              } else {
-                songModel.insertInQueue(songModel.currentSongIndex + 1, song);
-              }
-              _toast(context, 'Sonará a continuación');
-            }),
-          ),
-          ListTile(
-            leading: const Icon(Icons.queue_music),
-            title: const Text('Agregar a la cola'),
-            onTap: () => run(() {
-              songModel.addSongs([song], context);
-              _toast(context, 'Agregada a la cola');
-            }),
-          ),
-        ],
-        if (choral != null) ...[
-          ListTile(
-            leading: Icon(Icons.record_voice_over_outlined, color: accent),
-            title: const Text('Practicar (modo coral)'),
-            onTap: () => run(() => ChoralPracticePage.open(context, choral, initial: choral.trackOf(song))),
-          ),
-          if (choral.tracks.length > 1)
-            ListTile(
-              leading: const Icon(Icons.swap_horiz),
-              title: const Text('Cambiar de voz…'),
-              onTap: () => run(() => _pickVoice(context, choral, song)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            CoverArt(
+              imageUrl: song.pic,
+              label: song.name_collection?.toString() ?? song.title ?? '',
+              seed: song.name_collection ?? song.songid,
+              size: 52,
+              radius: 14,
             ),
-        ],
-        ListTile(
-          leading: const Icon(Icons.playlist_add),
-          title: const Text('Agregar a una lista'),
-          onTap: () => run(() => AddToPlaylistSheet.show(context, song)),
-        ),
-        if (playable)
-          ListTile(
-            leading: Icon(isFav ? Icons.favorite : Icons.favorite_border, color: isFav ? accent : null),
-            title: Text(isFav ? 'Quitar de favoritas' : 'Agregar a favoritas'),
-            onTap: () => run(() {
-              Haptics.light();
-              favorites.collect(song);
-            }),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(song.title ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                Text([author, collName].where((s) => s.isNotEmpty).join(' · '),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: muted)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          SongQuickActions(actions: quick),
+          const SizedBox(height: 10),
+          // La hoja ya desenfoca lo de detrás.
+          GlassSurface(
+            blur: false,
+            borderRadius: BorderRadius.circular(26),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: ListTileTheme.merge(
+              minTileHeight: 48,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+              subtitleTextStyle: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted),
+              child: Column(children: [
+                if (playable) ...[
+                  ListTile(
+                    leading: Icon(Icons.play_arrow_rounded, color: accent),
+                    title: const Text('Reproducir'),
+                    onTap: () => run(() {
+                      songModel.setSongs(songs, context);
+                      songModel.setCurrentIndex(index);
+                      Navigator.push(context, SlideUpRouteBuilder(const PlayPage(nowPlay: true)));
+                    }),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.playlist_play),
+                    title: const Text('Reproducir a continuación'),
+                    onTap: () => run(() {
+                      if (!songModel.hasSongs) {
+                        songModel.setSongs([song], context);
+                        songModel.setCurrentIndex(0);
+                        songModel.open();
+                      } else {
+                        songModel.insertInQueue(songModel.currentSongIndex + 1, song);
+                      }
+                      _toast(context, 'Sonará a continuación');
+                    }),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.queue_music),
+                    title: const Text('Agregar a la cola'),
+                    onTap: () => run(() {
+                      songModel.addSongs([song], context);
+                      _toast(context, 'Agregada a la cola');
+                    }),
+                  ),
+                ],
+                if (choral != null) ...[
+                  ListTile(
+                    leading: Icon(Icons.record_voice_over_outlined, color: accent),
+                    title: const Text('Practicar (modo coral)'),
+                    onTap: () => run(() => ChoralPracticePage.open(context, choral, initial: choral.trackOf(song))),
+                  ),
+                  if (choral.tracks.length > 1)
+                    ListTile(
+                      leading: const Icon(Icons.swap_horiz),
+                      title: const Text('Cambiar de voz…'),
+                      onTap: () => run(() => _pickVoice(context, choral, song)),
+                    ),
+                ],
+                ListTile(
+                  leading: const Icon(Icons.edit_note_rounded),
+                  title: const Text('Mis notas'),
+                  onTap: () => run(() => SongNotesSheet.show(context, song)),
+                ),
+                if (AppFeatures.storyShare)
+                  ListTile(
+                    leading: const Icon(Icons.smartphone_outlined),
+                    title: const Text('Compartir como estado'),
+                    subtitle: const Text('Imagen para Instagram, Facebook o WhatsApp'),
+                    onTap: () => run(() => StoryShareSheet.show(context, song)),
+                  ),
+                if (author.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.person_outline),
+                    title: Text('Ir al artista: $author', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () => run(() => ArtistDetailPage.open(context, author)),
+                  ),
+                if (collection != null)
+                  ListTile(
+                    leading: const Icon(Icons.album_outlined),
+                    title: Text('Ir al álbum: $collName', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () => run(() => Navigator.push(context, SlideLeftRouteBuilder(AlbumsPage(collection)))),
+                  ),
+              ]),
+            ),
           ),
-        if (playable && !isLocal && kDownloadsEnabled)
-          ListTile(
-            leading: Icon(downloads.isDownload(song) ? Icons.cloud_done : Icons.cloud_download,
-                color: downloads.isDownload(song) ? AppPalette.successOf(context) : null),
-            title: Text(downloads.isDownload(song) ? 'Quitar descarga' : 'Descargar'),
-            onTap: () => run(() {
-              if (downloads.isDownload(song)) {
-                downloads.removeFile(song);
-                _toast(context, 'Descarga eliminada');
-              } else {
-                downloadWithFeedback(context, downloads, song);
-              }
-            }),
-          ),
-        ListTile(
-          leading: const Icon(Icons.edit_note_rounded),
-          title: const Text('Mis notas'),
-          onTap: () => run(() => SongNotesSheet.show(context, song)),
-        ),
-        ListTile(
-          leading: const Icon(Icons.share_rounded),
-          title: const Text('Compartir'),
-          onTap: () => run(() => Utils.share(song)),
-        ),
-        if (AppFeatures.storyShare)
-          ListTile(
-          leading: const Icon(Icons.smartphone_outlined),
-          title: const Text('Compartir como estado'),
-          subtitle: Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(color: muted)),
-          onTap: () => run(() => StoryShareSheet.show(context, song)),
-        ),
-        if (author.isNotEmpty)
-          ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: Text('Ir al artista: $author', maxLines: 1, overflow: TextOverflow.ellipsis),
-            onTap: () => run(() => ArtistDetailPage.open(context, author)),
-          ),
-        if (collection != null)
-          ListTile(
-            leading: const Icon(Icons.album_outlined),
-            title: Text('Ir al álbum: $collName', maxLines: 1, overflow: TextOverflow.ellipsis),
-            onTap: () => run(() => Navigator.push(context, SlideLeftRouteBuilder(AlbumsPage(collection)))),
-          ),
-        const SizedBox(height: 8),
-      ]),
+        ]),
+      ),
     );
   }
 
   /// Las otras voces del mismo canto; elegir una abre el modo práctica con ella.
   static Future<void> _pickVoice(BuildContext context, ChoralSong choral, Song song) {
-    return showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppPalette.isDark(context) ? AppPalette.surface : AppPalette.surfaceLight,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (sheet) => SafeArea(
+    return showGlassSheet<void>(
+      context,
+      builder: (sheet) => SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
             title: Text('Cambiar de voz · ${choral.title}', style: const TextStyle(fontWeight: FontWeight.w800)),

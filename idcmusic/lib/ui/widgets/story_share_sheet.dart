@@ -1,7 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-
-import 'dart:async';
 
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
@@ -10,6 +9,7 @@ import 'package:church_of_christ/model/widget_settings_model.dart';
 import 'package:church_of_christ/service/story_preview_player.dart';
 import 'package:church_of_christ/service/story_share_service.dart';
 import 'package:church_of_christ/service/story_video_service.dart';
+import 'package:church_of_christ/ui/widgets/glass_sheet.dart';
 import 'package:church_of_christ/ui/widgets/story_card.dart';
 import 'package:church_of_christ/ui/widgets/story_scroll_fill.dart';
 import 'package:church_of_christ/ui/widgets/story_share_deps.dart';
@@ -17,7 +17,6 @@ import 'package:church_of_christ/ui/widgets/story_fragment_picker.dart';
 import 'package:church_of_christ/ui/widgets/story_lyric_blocks.dart';
 import 'package:church_of_christ/ui/widgets/story_share_options.dart';
 import 'package:church_of_christ/ui/widgets/story_video_options.dart';
-import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -49,7 +48,6 @@ class StoryShareSheet extends StatefulWidget {
     this.previewPlayer,
     this.mascot,
     this.devotional,
-
     this.scrollController,
   });
 
@@ -96,33 +94,37 @@ class StoryShareSheet extends StatefulWidget {
     final images = service ?? StoryShareService();
     final videoService = video ?? StoryVideoService(images: images, localAudio: storyLocalAudio(context));
     final withVideo = videoSupported ?? videoService.isSupported;
-    final screen = MediaQuery.sizeOf(context).height;
-    final fraction = math.min(screen * 0.88, 680.0) / screen;
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppPalette.isDark(context) ? AppPalette.surface : AppPalette.surfaceLight,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    return showGlassSheet<void>(
+      context,
+      classicRadius: 20,
       // Hoja arrastrable: el contenido desplazable comparte el gesto con la
       // hoja, así tirar hacia abajo la cierra aunque la vista previa sea alta.
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: fraction,
-        maxChildSize: fraction,
-        minChildSize: fraction * 0.6,
-        builder: (_, controller) => StoryShareSheet(
-          song: song,
-          service: images,
-          lyricsCache: cache,
-          video: withVideo ? videoService : null,
-          startAt: startAt,
-          duration: duration,
-          previewPlayer: previewPlayer,
-          mascot: widgetMascot,
-          devotional: devotional,
-          scrollController: controller,
-        ),
-      ),
+      builder: (context) => LayoutBuilder(builder: (_, box) {
+        // Alto de la hoja entera, y el del contenido sin el tirador (20) ni la
+        // barra del sistema, que pone la pieza común. Se mide aquí para que
+        // siga a la pantalla al girarla con la hoja abierta.
+        final sheet = math.min(MediaQuery.sizeOf(context).height * 0.88, 680.0);
+        final content = sheet - 20 - MediaQueryData.fromView(View.of(context)).padding.bottom;
+        final fraction = math.min(content / box.maxHeight, 1.0);
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: fraction,
+          maxChildSize: fraction,
+          minChildSize: fraction * 0.6,
+          builder: (_, controller) => StoryShareSheet(
+            song: song,
+            service: images,
+            lyricsCache: cache,
+            video: withVideo ? videoService : null,
+            startAt: startAt,
+            duration: duration,
+            previewPlayer: previewPlayer,
+            mascot: widgetMascot,
+            devotional: devotional,
+            scrollController: controller,
+          ),
+        );
+      }),
     );
   }
 
@@ -355,6 +357,8 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   }
 
   Future<void> _share() async {
+    // Dos toques en el mismo fotograma llegan antes de desactivar el botón.
+    if (_busy) return;
     _stopPreview();
     setState(() => _busy = true);
     try {
@@ -417,7 +421,6 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppPalette.mutedOf(context);
     // Mensajero propio: el SnackBar de error se ve encima de la hoja y no
     // debajo de la barrera del modal.
     return ScaffoldMessenger(
@@ -425,17 +428,10 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: Column(children: [
-              Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(color: muted, borderRadius: BorderRadius.circular(2))),
-              const SizedBox(height: 14),
-              const Text('Compartir como estado', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text('Imagen para Instagram, Facebook o WhatsApp', style: TextStyle(fontSize: 13, color: muted)),
-              const SizedBox(height: 16),
+              const StorySheetHeader(),
+              const SizedBox(height: 12),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, box) => StoryScrollFill(
@@ -478,6 +474,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48), shape: const StadiumBorder()),
                   onPressed: _busy ? null : _share,
                   icon: _busy
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))

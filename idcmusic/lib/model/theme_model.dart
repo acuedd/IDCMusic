@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/ui/helper/theme_helper.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,10 @@ class ThemeModel with ChangeNotifier {
   /// Animaciones de la interfaz; apagarlas deja el teléfono más ligero.
   static const kAnimations = 'kAnimations';
 
+  /// Estilo de las superficies y portada del reproductor: índice de su enum.
+  static const kVisualStyle = 'kVisualStyle';
+  static const kPlayerCover = 'kPlayerCover';
+
   /// Índice 0 = fuente del sistema; el resto, fuentes incluidas en assets.
   /// Todas con cobertura completa del español (acentos, ñ, ¿ ¡) y licencia
   /// abierta (Lato y Nunito: SIL OFL).
@@ -24,9 +29,13 @@ class ThemeModel with ChangeNotifier {
   MaterialColor _themeColor;
   int _fontIndex;
   bool _animations;
+  VisualStyle _visualStyle;
+  CoverStyle _coverStyle;
 
   ThemeModel()
       : _animations = StorageManager.sharedPreferences.getBool(kAnimations) ?? true,
+        _visualStyle = _saved(kVisualStyle, VisualStyle.values, VisualStyle.glass),
+        _coverStyle = _saved(kPlayerCover, CoverStyle.values, CoverStyle.immersive),
         _userDarkMode = StorageManager.sharedPreferences.getBool(kThemeUserDarkMode) ?? true,
         _themeColor = _colorFromIndex(StorageManager.sharedPreferences.getInt(kThemeColorIndex) ?? -1),
         _fontIndex = _fontIndexFrom(StorageManager.sharedPreferences.getInt(kFontIndex));
@@ -34,6 +43,12 @@ class ThemeModel with ChangeNotifier {
   /// Un índice guardado que ya no existe en [fontValueList] vuelve a Lato.
   static int _fontIndexFrom(int? saved) =>
       saved == null || saved < 0 || saved >= fontValueList.length ? 1 : saved;
+
+  /// Un índice ausente o que ya no existe en [values] vuelve a [fallback].
+  static T _saved<T extends Enum>(String key, List<T> values, T fallback) {
+    final index = StorageManager.sharedPreferences.getInt(key);
+    return index == null || index < 0 || index >= values.length ? fallback : values[index];
+  }
 
   static MaterialColor _colorFromIndex(int index) =>
       index < 0 || index >= Colors.primaries.length ? AppPalette.brandSwatch : Colors.primaries[index];
@@ -56,6 +71,26 @@ class ThemeModel with ChangeNotifier {
     _animations = value;
     notifyListeners();
     StorageManager.sharedPreferences.setBool(kAnimations, value);
+  }
+
+  /// Vidrio (por defecto) o Clásico; no toca modo oscuro, acento ni tipografía.
+  VisualStyle get visualStyle => _visualStyle;
+
+  void setVisualStyle(VisualStyle value) {
+    if (value == _visualStyle) return;
+    _visualStyle = value;
+    notifyListeners();
+    StorageManager.sharedPreferences.setInt(kVisualStyle, value.index);
+  }
+
+  /// Portada del reproductor; vale para los dos estilos.
+  CoverStyle get coverStyle => _coverStyle;
+
+  void setCoverStyle(CoverStyle value) {
+    if (value == _coverStyle) return;
+    _coverStyle = value;
+    notifyListeners();
+    StorageManager.sharedPreferences.setInt(kPlayerCover, value.index);
   }
 
   void switchTheme({bool? useDarkMode, MaterialColor? color}) {
@@ -114,6 +149,10 @@ class ThemeModel with ChangeNotifier {
         : (brand ? AppPalette.accentLight : themeColor);
     final scaffoldBackgroundColor = isDark ? AppPalette.bg : AppPalette.bgLight;
     final onBackground = isDark ? AppPalette.text : AppPalette.textLight;
+    final glass = _visualStyle == VisualStyle.glass;
+    final muted = isDark
+        ? (glass ? AppPalette.mutedGlass : AppPalette.muted)
+        : (glass ? AppPalette.mutedGlassLight : AppPalette.mutedLight);
     final accentOn = isDark ? (brand ? AppPalette.accentOn : themeColor[200]!) : accentColor;
 
     final colorScheme = ColorScheme(
@@ -147,8 +186,8 @@ class ThemeModel with ChangeNotifier {
       ),
       cardColor: isDark ? AppPalette.surface2 : AppPalette.surfaceLight,
       dividerColor: isDark ? AppPalette.divider : AppPalette.dividerLight,
-      hintColor: isDark ? AppPalette.muted : AppPalette.mutedLight,
-      iconTheme: themeData.iconTheme.copyWith(color: isDark ? AppPalette.muted : null),
+      hintColor: muted,
+      iconTheme: themeData.iconTheme.copyWith(color: isDark ? muted : null),
       chipTheme: themeData.chipTheme.copyWith(
         pressElevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -163,12 +202,16 @@ class ThemeModel with ChangeNotifier {
       ),
       tabBarTheme: themeData.tabBarTheme.copyWith(
         labelColor: accentOn,
-        unselectedLabelColor: isDark ? AppPalette.muted : AppPalette.mutedLight,
+        unselectedLabelColor: muted,
         indicatorColor: accentOn,
         dividerColor: isDark ? AppPalette.divider : AppPalette.dividerLight,
       ),
+      // La barra solo lleva el mini reproductor, que con Vidrio pone su
+      // propia superficie: sin otra opaca detrás.
       bottomAppBarTheme: themeData.bottomAppBarTheme.copyWith(
-        color: isDark ? AppPalette.mini : AppPalette.surfaceLight,
+        color: glass
+            ? Colors.transparent
+            : (isDark ? AppPalette.mini : AppPalette.surfaceLight),
         elevation: 0,
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -199,6 +242,43 @@ class ThemeModel with ChangeNotifier {
       inputDecorationTheme: ThemeHelper.inputDecorationTheme(themeData),
     );
 
-    return themeData;
+    return glass ? _withGlassSurfaces(themeData) : themeData;
+  }
+
+  /// Diálogos, menús, hojas y avisos de Vidrio. Opacos: el desenfoque es cosa
+  /// de `GlassSurface`, y así se leen igual en gama baja.
+  static ThemeData _withGlassSurfaces(ThemeData theme) {
+    final dark = theme.brightness == Brightness.dark;
+    final tokens = GlassTokens.of(GlassLayer.floating, dark: dark, quality: GlassQuality.flat);
+    final surface = Color.alphaBlend(tokens.fill, dark ? glassBgDark : glassBgLight);
+    RoundedRectangleBorder rounded(BorderRadius radius) =>
+        RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: tokens.border));
+    return theme.copyWith(
+      dialogTheme: theme.dialogTheme.copyWith(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: rounded(BorderRadius.circular(28)),
+      ),
+      popupMenuTheme: theme.popupMenuTheme.copyWith(
+        color: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: rounded(BorderRadius.circular(18)),
+      ),
+      bottomSheetTheme: theme.bottomSheetTheme.copyWith(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: rounded(const BorderRadius.vertical(top: Radius.circular(28))),
+        showDragHandle: true,
+        dragHandleColor: theme.hintColor,
+      ),
+      // Flotante: por encima del mini reproductor.
+      snackBarTheme: theme.snackBarTheme.copyWith(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: surface,
+        contentTextStyle: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurface),
+        actionTextColor: theme.colorScheme.onSecondaryContainer,
+        shape: rounded(BorderRadius.circular(16)),
+      ),
+    );
   }
 }

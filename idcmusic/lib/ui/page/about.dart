@@ -1,9 +1,12 @@
 import 'package:church_of_christ/utils/adaptive.dart';
 
 import 'package:church_of_christ/model/support_model.dart';
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/app_bar.dart';
 import 'package:church_of_christ/ui/widgets/coffee_sheet.dart';
+import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/settings_group.dart';
+import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:church_of_christ/utils/url.dart';
 import 'package:church_of_christ/utils/app_features.dart';
@@ -47,7 +50,7 @@ class _AboutScreenState extends State<AboutScreen> {
     // Puede faltar en tests; en iOS y en web no hay Play Billing.
     final support = AppFeatures.support ? context.watch<SupportModel?>() : null;
     return Scaffold(
-      body: ReadableWidth(child: SafeArea(
+      body: AmbientBackground(child: ReadableWidth(child: SafeArea(
         child: Column(
           children: <Widget>[
             const AppBarCarrousel(title: "Información"),
@@ -148,14 +151,14 @@ class _AboutScreenState extends State<AboutScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
                     child: Text('Hecho con ♥ por Ed Acu 👽',
-                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: muted)),
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: mutedOnAmbientOf(context))),
                   ),
                 ],
               ),
             ),
           ],
         ),
-      )),
+      ))),
     );
   }
 }
@@ -167,33 +170,64 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppPalette.mutedOf(context);
     final version = info == null ? 'Versión …' : 'Versión ${info!.version} (build ${info!.buildNumber})';
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
       child: Column(children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: Image.asset('assets/icons/acamusic.png', width: 88, height: 88, fit: BoxFit.cover),
-        ),
+        Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          const Positioned(left: -40, right: -40, top: -30, bottom: -50, child: _Glow()),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Image.asset('assets/icons/acamusic.png', width: 88, height: 88, fit: BoxFit.cover),
+          ),
+        ]),
         const SizedBox(height: 14),
-        const Text('Acaplayer', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+        const Text('Acaplayer', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.4)),
         const SizedBox(height: 4),
-        Text('Voces que adoran', style: TextStyle(fontSize: 14, color: muted)),
-        const SizedBox(height: 12),
-        Material(
-          color: AppPalette.surface2Of(context),
-          borderRadius: BorderRadius.circular(20),
+        Text('Voces que adoran', style: TextStyle(fontSize: 15, color: mutedOnAmbientOf(context))),
+        const SizedBox(height: 14),
+        GlassSurface(
+          layer: GlassLayer.raised,
+          // Detrás solo está el fondo ambiental.
+          blur: false,
+          borderRadius: BorderRadius.circular(22),
           child: InkWell(
-            borderRadius: BorderRadius.circular(20),
             onTap: () => Navigator.of(context).pushNamed('/changelog'),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Text(version, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: muted)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 6, 10, 6),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(
+                    child: Text(version, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(Icons.chevron_right, size: 20, color: AppPalette.accentOnOf(context)),
+                ]),
+              ),
             ),
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// Resplandor de acento tras el logo: un degradado, sin filtro.
+class _Glow extends StatelessWidget {
+  const _Glow();
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.secondary;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: RadialGradient(colors: [
+          accent.withValues(alpha: 0.75),
+          accent.withValues(alpha: 0.35),
+          accent.withValues(alpha: 0),
+        ], stops: const [0, 0.6, 1]),
+      ),
     );
   }
 }
@@ -234,7 +268,7 @@ class _ExpandableRowState extends State<_ExpandableRow> {
         alignment: Alignment.topCenter,
         child: _open
             ? Padding(
-                padding: const EdgeInsets.fromLTRB(72, 0, 20, 16),
+                padding: const EdgeInsets.fromLTRB(60, 0, 20, 12),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(widget.text,

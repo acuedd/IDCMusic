@@ -17,6 +17,9 @@ class AppPalette {
   static const success = Color(0xFF7CB342);
   static const text = Color(0xFFF3EEE8);
   static const muted = Color(0xFFA49C96);
+  /// [muted] y [mutedLight] con Vidrio: las luces del fondo les restan contraste.
+  static const mutedGlass = Color(0xFFBDB5AF);
+  static const mutedGlassLight = Color(0xFF6B635D);
   static const faint = Color(0xFF6E6660);
   static const outline = Color(0xFF46404B);
   static const divider = Color(0xFF312C36);
@@ -51,7 +54,14 @@ class AppPalette {
   static Color accentOnOf(BuildContext context) =>
       isDark(context) ? Theme.of(context).colorScheme.onSecondaryContainer : Theme.of(context).colorScheme.secondary;
 
-  static Color mutedOf(BuildContext context) => isDark(context) ? muted : mutedLight;
+  /// Texto secundario. Con Vidrio, `ThemeModel` pone en `hintColor` el gris que
+  /// se lee sobre las luces del fondo; se mira el tema para poder llamarlo
+  /// también desde un `itemBuilder`.
+  static Color mutedOf(BuildContext context) {
+    final glass = isDark(context) ? mutedGlass : mutedGlassLight;
+    if (Theme.of(context).hintColor == glass) return glass;
+    return isDark(context) ? muted : mutedLight;
+  }
 
   static Color successOf(BuildContext context) => isDark(context) ? success : successLight;
 
