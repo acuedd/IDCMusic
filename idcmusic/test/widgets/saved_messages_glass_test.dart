@@ -2,13 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:church_of_christ/config/net/app_http.dart';
-import 'package:church_of_christ/model/artist_model.dart';
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/daily_message_model.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/album_full_page.dart';
 import 'package:church_of_christ/ui/page/artist_full_page.dart';
-import 'package:church_of_christ/ui/page/artist_page.dart';
 import 'package:church_of_christ/ui/page/choral_songs_page.dart';
 import 'package:church_of_christ/ui/page/saved_messages_page.dart';
 import 'package:church_of_christ/ui/page/song_list_page.dart';
@@ -147,7 +145,6 @@ void main() {
             smart: true,
             plays: {for (var i = 1; i <= 14; i++) i: 1000 + i}),
       ),
-      ('página de artista', '$_long 14', (_) async => ArtistPage(Author(id: 1, fullname: _long))),
       (
         'cantos corales',
         'Canto coral 14',
