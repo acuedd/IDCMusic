@@ -16,7 +16,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/song_model_test.dart' show FakeEngine;
 
-const _notice = 'En teléfonos de gama baja el vidrio se muestra sin desenfoque, para no perder fluidez.';
+const _notice = 
+    'En teléfonos de gama baja se usa Clásico, que es más fluido. Si eliges Vidrio, se muestra sin desenfoque.';
 
 void main() {
   late ThemeModel theme;

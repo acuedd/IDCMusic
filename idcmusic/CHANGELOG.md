@@ -1,6 +1,13 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [4.10.1] - 29 de diciembre de 2026
+La app va más fluida en teléfonos de gama baja.
+
+### Rendimiento
+* En teléfonos de gama baja (o con el modo ligero) la app usa el estilo Clásico, más fluido. Quien prefiera Vidrio puede elegirlo en Apariencia y se respeta.
+* En el reproductor, un título largo ya no se desliza cuando las animaciones están apagadas: queda quieto con puntos suspensivos y la pantalla deja de redibujarse sin parar.
+
 ## [4.10.0] - 29 de diciembre de 2026
 El modo ensayo estrena metrónomo, nota de referencia y monitor vocal, y ya se puede salir de él sin pasar por Ajustes.
 

@@ -112,7 +112,7 @@ class AppearanceSettingsPage extends StatelessWidget {
           ),
         if (performance?.tier == PerformanceTier.low)
           const _Note(
-              'En teléfonos de gama baja el vidrio se muestra sin desenfoque, para no perder fluidez.'),
+              'En teléfonos de gama baja se usa Clásico, que es más fluido. Si eliges Vidrio, se muestra sin desenfoque.'),
       ]),
       SettingsGroup(title: 'Portada del reproductor', children: [
         for (final (value, label, description) in const [
