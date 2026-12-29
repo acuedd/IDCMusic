@@ -132,11 +132,12 @@ class _Bands extends StatelessWidget {
 
   static const double _height = 290;
 
-  /// "+3", "−2.5", "0".
+  /// «+3», «−2,5», «0». Solo para mostrar.
   static String _gain(double g) {
     final value = g.abs().toStringAsFixed(1);
     if (value == '0.0') return '0';
-    return '${g > 0 ? '+' : '−'}${value.endsWith('.0') ? value.substring(0, value.length - 2) : value}';
+    final shown = value.endsWith('.0') ? value.substring(0, value.length - 2) : value.replaceFirst('.', ',');
+    return '${g > 0 ? '+' : '−'}$shown';
   }
 
   @override
