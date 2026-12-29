@@ -110,14 +110,19 @@ class HistoryQuickCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final recent = context.watch<HistoryModel>().recent;
+    final history = context.watch<HistoryModel>();
+    final recent = history.recent;
     final n = recent.length;
     return QuickCard(
       icon: Icons.history,
       title: 'Recientes',
       subtitle: '$n ${n == 1 ? 'canción' : 'canciones'}',
       onTap: () => SongListPage.open(context,
-          title: listTitle, subtitle: 'Lo último que escuchaste en este dispositivo', songs: List<Song>.from(recent)),
+          title: listTitle,
+          subtitle: 'Lo último que escuchaste en este dispositivo',
+          songs: List<Song>.from(recent),
+          smart: true,
+          plays: SongListPage.playsOf(history)),
     );
   }
 }
@@ -149,7 +154,12 @@ class MostPlayedSection extends StatelessWidget {
           title: title,
           subtitle: 'en este dispositivo',
           action: 'Ver todo',
-          onAction: () => SongListPage.open(context, title: title, subtitle: 'Por número de escuchas', songs: all),
+          onAction: () => SongListPage.open(context,
+              title: title,
+              subtitle: 'Por número de escuchas',
+              songs: all,
+              smart: true,
+              plays: SongListPage.playsOf(history)),
         ),
         // La cola es el top 10 aunque en Inicio se vean menos.
         ResultPanel(children: [
