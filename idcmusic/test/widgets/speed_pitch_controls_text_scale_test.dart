@@ -99,6 +99,30 @@ void main() {
         .length;
   }
 
+  // La hoja está anclada abajo: si crece, los botones se van de debajo del dedo.
+  for (final width in [320.0, 360.0, 411.0]) {
+    testWidgets('hoja a ${width.round()} px con texto al doble: − y + no se mueven al cambiar el tono',
+        (tester) async {
+      await open(tester, 'hoja', width, 2);
+      List<Offset> buttons() =>
+          [for (final tip in ['Bajar tono', 'Subir tono']) tester.getTopLeft(inControls(find.byTooltip(tip)))];
+      final atMinusTwo = buttons();
+      await tester.tap(inControls(find.byTooltip('Subir tono')));
+      await tester.pump();
+      expect(inControls(find.text('−1 semitono')), findsOneWidget);
+      final atMinusOne = buttons();
+      await tester.tap(inControls(find.byTooltip('Subir tono')));
+      await tester.pump();
+      expect(songModel.pitch, 0);
+      final atZero = buttons();
+      await tester.tap(inControls(find.byTooltip('Subir tono')));
+      await tester.pump();
+      expect(songModel.pitch, 1);
+      expect([atMinusTwo, atMinusOne, buttons()], everyElement(atZero));
+      await close(tester);
+    });
+  }
+
   for (final place in ['hoja', 'coral']) {
     for (final width in [320.0, 360.0]) {
       testWidgets('$place a ${width.round()} px con texto al doble: sin desborde y tono en 2 líneas como mucho',

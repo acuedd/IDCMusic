@@ -154,38 +154,50 @@ class SpeedPitchControls extends StatelessWidget {
         ? TextButton(onPressed: () => setPitch(0), child: const Text('Original'))
         : null;
 
-    if (_fitsInRow(context, width)) {
+    // Medidas con los textos más anchos, no con el tono actual: entre un tono y
+    // otro no cambian ni la disposición ni, en columna, el alto que ocupa.
+    final bold = DefaultTextStyle.of(context).style.merge(_bold);
+    final resetText = _sizeOf(context, 'Original', Theme.of(context).textTheme.labelLarge);
+    final resetWidth = math.max(64.0, resetText.width + 16); // mínimo y relleno de TextButton
+    final rowWidth = _sizeOf(context, 'Tono', bold).width +
+        kMinInteractiveDimension * 2 +
+        _sizeOf(context, 'semitonos', bold).width +
+        resetWidth;
+    if (rowWidth <= width) {
       return Row(children: [title, down, Expanded(child: label), up, reset ?? const SizedBox(width: 80)]);
     }
+
+    final widest = _sizeOf(context, pitchLabel(minSemitones), bold, maxWidth: width);
     return Column(children: [
       Row(children: [title, const Spacer(), down, up]),
       Wrap(
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 8,
-        children: [label, if (reset != null) reset],
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(minWidth: widest.width, minHeight: widest.height),
+            child: label,
+          ),
+          // Con el tono original queda el hueco del botón.
+          SizedBox(
+            width: resetWidth,
+            height: math.max(kMinInteractiveDimension, resetText.height),
+            child: reset,
+          ),
+        ],
       ),
     ]);
   }
 
-  /// Se mide siempre con los textos más anchos, no con el tono actual: así los
-  /// botones no cambian de sitio al pulsarlos.
-  static bool _fitsInRow(BuildContext context, double width) {
-    final bold = DefaultTextStyle.of(context).style.merge(_bold);
-    final button = Theme.of(context).textTheme.labelLarge;
-    double widthOf(String text, TextStyle? style) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.ltr,
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      final w = painter.width;
-      painter.dispose();
-      return w;
-    }
-
-    const icons = kMinInteractiveDimension * 2;
-    final reset = math.max(64.0, widthOf('Original', button) + 16); // mínimo y relleno de TextButton
-    return widthOf('Tono', bold) + icons + widthOf('semitonos', bold) + reset <= width;
+  static Size _sizeOf(BuildContext context, String text, TextStyle? style, {double maxWidth = double.infinity}) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: maxWidth);
+    final size = Size(painter.width.ceilToDouble(), painter.height.ceilToDouble());
+    painter.dispose();
+    return size;
   }
 }
