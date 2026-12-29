@@ -320,7 +320,7 @@ class _SearchPageState extends State<SearchPage> {
     if (normalize(_query).isEmpty) return _hint(context, catalog);
     final results = _results(catalog);
     if (results.empty) {
-      final color = mutedOnAmbient(context);
+      final color = mutedOnAmbientOf(context);
       return Center(
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(24, 0, 24, AmbientPage.bottomPadding(context)),
@@ -433,7 +433,7 @@ class _SearchPageState extends State<SearchPage> {
         child: Text(
             'Escribe para buscar en ${catalog.songs.length} canciones, '
             '${catalog.artistsWithSongs.length} artistas y ${catalog.collections.length} álbumes.',
-            style: TextStyle(color: mutedOnAmbient(context))),
+            style: TextStyle(color: mutedOnAmbientOf(context))),
       ),
       if (themes.isNotEmpty) ResultSection(title: 'Temas', children: [_themeChips(context, catalog, themes)]),
     ]);

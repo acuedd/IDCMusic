@@ -17,6 +17,9 @@ class AppPalette {
   static const success = Color(0xFF7CB342);
   static const text = Color(0xFFF3EEE8);
   static const muted = Color(0xFFA49C96);
+  /// [muted] y [mutedLight] con Vidrio: las luces del fondo les restan contraste.
+  static const mutedGlass = Color(0xFFAFA7A1);
+  static const mutedGlassLight = Color(0xFF6B635D);
   static const faint = Color(0xFF6E6660);
   static const outline = Color(0xFF46404B);
   static const divider = Color(0xFF312C36);

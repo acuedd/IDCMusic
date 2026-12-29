@@ -139,7 +139,7 @@ class _DownloadsTabState extends State<DownloadsTab> with AutomaticKeepAliveClie
                   ? '${_selected.length} de ${all.length} seleccionadas'
                   : '${_plural(all.length, 'canción', 'canciones')} · '
                       '${(dm.totalBytes / (1024 * 1024)).toStringAsFixed(0)} MB',
-              style: GetTextStyle.S(context).copyWith(color: mutedOnAmbient(context)),
+              style: GetTextStyle.S(context).copyWith(color: mutedOnAmbientOf(context)),
             ),
           ),
           if (_manage)

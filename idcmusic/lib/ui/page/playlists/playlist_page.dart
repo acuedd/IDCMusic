@@ -159,7 +159,7 @@ class PlaylistPage extends StatelessWidget {
         Text(
           '$n ${n == 1 ? "canción" : "canciones"} · solo en este dispositivo',
           textAlign: TextAlign.center,
-          style: GetTextStyle.SM(context).copyWith(color: mutedOnAmbient(context)),
+          style: GetTextStyle.SM(context).copyWith(color: mutedOnAmbientOf(context)),
         ),
         const SizedBox(height: 16),
         PlaylistActions(songs: playlist.songs, onAdd: () => SongPickerSheet.show(context, playlist)),

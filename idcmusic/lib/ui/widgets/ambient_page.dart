@@ -3,9 +3,10 @@ import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/player_widget.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
-import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+export 'package:church_of_christ/ui/widgets/ambient_background.dart' show mutedOnAmbientOf;
 
 /// Pestaña, o página que se abre encima de una: fondo ambiental a toda la
 /// ventana (en una pestaña, el del shell), contenido al ancho de lectura y el mini reproductor flotando al
@@ -42,8 +43,3 @@ class AmbientPage extends StatelessWidget {
     );
   }
 }
-
-/// Color del texto secundario que va directo sobre el fondo. En Vidrio claro
-/// el gris habitual no llega a 4,5:1 sobre las luces.
-Color mutedOnAmbient(BuildContext context) =>
-    isGlass(context) && !AppPalette.isDark(context) ? AppPalette.textLight : AppPalette.mutedOf(context);

@@ -38,7 +38,7 @@ class HomeSectionTitle extends StatelessWidget {
                 if (subtitle != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(subtitle!, style: GetTextStyle.S(context).copyWith(color: mutedOnAmbient(context))),
+                    child: Text(subtitle!, style: GetTextStyle.S(context).copyWith(color: mutedOnAmbientOf(context))),
                   ),
               ],
             ),

@@ -129,7 +129,7 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
 
   Widget _statsButton(BuildContext context) => IconButton(
         tooltip: 'Estadísticas',
-        icon: Icon(Icons.insights_outlined, color: mutedOnAmbient(context)),
+        icon: Icon(Icons.insights_outlined, color: mutedOnAmbientOf(context)),
         onPressed: () => StatsPage.open(context),
       );
 
@@ -258,7 +258,7 @@ class _Counts extends StatelessWidget {
         downloaded: AppFeatures.downloads ? downloaded : null,
         albums: windowClassFor(context) == WindowClass.expanded ? albums : null,
       ),
-      style: TextStyle(fontSize: 13, color: mutedOnAmbient(context)),
+      style: TextStyle(fontSize: 13, color: mutedOnAmbientOf(context)),
     );
   }
 }

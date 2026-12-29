@@ -24,7 +24,7 @@ class ResultSection extends StatelessWidget {
             child: Text(
               title.toUpperCase(),
               style: TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: mutedOnAmbient(context)),
+                  fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: mutedOnAmbientOf(context)),
             ),
           ),
           if (trailing != null) trailing!,

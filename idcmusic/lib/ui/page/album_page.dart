@@ -88,7 +88,7 @@ class _AlbumsPageState extends State<AlbumsPage> {
             child: Text(
               _subtitle,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: mutedOnAmbient(context)),
+              style: TextStyle(fontSize: 14, color: mutedOnAmbientOf(context)),
             ),
           ),
           const SizedBox(height: 16),

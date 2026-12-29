@@ -10,7 +10,13 @@ import 'package:provider/provider.dart';
 /// claro el gris de siempre no llega a 4,5:1 y se usa el color principal.
 Color mutedOnAmbientOf(BuildContext context) => isGlass(context) && !AppPalette.isDark(context)
     ? Theme.of(context).colorScheme.onSurface
-    : AppPalette.mutedOf(context);
+    : mutedOnNavOf(context);
+
+/// Texto e iconos secundarios de la navegación, que con Vidrio flota sobre
+/// [AmbientBackground].
+Color mutedOnNavOf(BuildContext context) => !isGlass(context)
+    ? AppPalette.mutedOf(context)
+    : (AppPalette.isDark(context) ? AppPalette.mutedGlass : AppPalette.mutedGlassLight);
 
 /// Fondo de pantalla completa. En Vidrio, tres luces de color sobre el fondo
 /// del estilo (solo degradados, sin filtros); en Clásico, el fondo del tema.

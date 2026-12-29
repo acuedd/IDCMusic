@@ -60,7 +60,7 @@ class PlaylistsPage extends StatelessWidget {
       downloads: context.watch<DownloadModel>().downloadSong,
       recentlyAdded: context.watch<HomeModel>().songsRecently,
     );
-    final muted = mutedOnAmbient(context);
+    final muted = mutedOnAmbientOf(context);
     return AmbientPage(
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'new-playlist',

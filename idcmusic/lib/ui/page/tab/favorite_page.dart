@@ -37,7 +37,7 @@ class _FavoritePageState extends State<FavoritePage> with AutomaticKeepAliveClie
   Widget build(BuildContext context) {
     super.build(context);
     final all = context.watch<FavoriteModel>().favoriteSong;
-    final muted = mutedOnAmbient(context);
+    final muted = mutedOnAmbientOf(context);
     final q = Catalog.normalize(_query);
     final songs = q.isEmpty
         ? all

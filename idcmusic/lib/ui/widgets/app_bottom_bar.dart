@@ -1,3 +1,4 @@
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -96,7 +97,7 @@ class _Tab extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodySmall!.copyWith(
                           fontSize: 12,
                           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected ? AppPalette.accentOnOf(context) : AppPalette.mutedOf(context),
+                          color: selected ? AppPalette.accentOnOf(context) : mutedOnNavOf(context),
                         ),
                   ),
                 ),
@@ -128,7 +129,7 @@ class NavCapsule extends StatelessWidget {
         ),
         child: Icon(icon,
             size: active ? 22 : 24,
-            color: active ? (dark ? AppPalette.text : accent) : AppPalette.mutedOf(context)),
+            color: active ? (dark ? AppPalette.text : accent) : mutedOnNavOf(context)),
       ),
     );
   }

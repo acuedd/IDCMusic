@@ -174,7 +174,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
   }
 
   Widget _header(BuildContext context) {
-    final muted = mutedOnAmbient(context);
+    final muted = mutedOnAmbientOf(context);
     // La barra lateral ya muestra el nombre de la app, «Buscar» y la racha.
     final besideSidebar = windowClassFor(context) == WindowClass.expanded;
     const titleStyle = TextStyle(fontSize: 24, fontWeight: FontWeight.w900);
@@ -473,7 +473,7 @@ class _ArtistBubble extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center),
             Text('$n ${n == 1 ? "canción" : "canciones"}',
-                style: GetTextStyle.S(context).copyWith(color: mutedOnAmbient(context)),
+                style: GetTextStyle.S(context).copyWith(color: mutedOnAmbientOf(context)),
                 maxLines: 1,
                 textAlign: TextAlign.center),
           ],

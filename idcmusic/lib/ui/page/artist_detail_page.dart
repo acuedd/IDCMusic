@@ -230,7 +230,7 @@ class _Shelf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = mutedOnAmbient(context);
+    final muted = mutedOnAmbientOf(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _SectionTitle(title: title, trailing: '$count'),
       SizedBox(
@@ -286,7 +286,7 @@ class _SectionTitle extends StatelessWidget {
         Expanded(child: Text(title, style: GetTextStyle.L(context))),
         if (trailing != null)
           onTap == null
-              ? Text(trailing!, style: GetTextStyle.S(context).copyWith(color: mutedOnAmbient(context)))
+              ? Text(trailing!, style: GetTextStyle.S(context).copyWith(color: mutedOnAmbientOf(context)))
               : TextButton(
                   onPressed: onTap,
                   child: Text(trailing!, style: TextStyle(color: accent)),

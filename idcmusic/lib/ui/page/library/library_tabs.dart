@@ -196,7 +196,7 @@ class _AlbumsTabState extends State<AlbumsTab> with AutomaticKeepAliveClientMixi
   Widget build(BuildContext context) {
     super.build(context);
     final cat = widget.catalog;
-    final muted = mutedOnAmbient(context);
+    final muted = mutedOnAmbientOf(context);
     final sorted = cat.collectionsSorted(_sort);
     final full = sorted.where((c) => cat.songsOfCollection(c).isNotEmpty).toList();
     final empty = sorted.where((c) => cat.songsOfCollection(c).isEmpty).toList();

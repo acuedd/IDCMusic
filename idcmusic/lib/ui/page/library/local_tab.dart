@@ -141,7 +141,7 @@ class _LocalTabState extends State<LocalTab> with AutomaticKeepAliveClientMixin 
               _manage
                   ? '${_selected.length} de ${songs.length} seleccionadas'
                   : '${_plural(songs.length, 'canción', 'canciones')} · $mb MB',
-              style: GetTextStyle.S(context).copyWith(color: mutedOnAmbient(context)),
+              style: GetTextStyle.S(context).copyWith(color: mutedOnAmbientOf(context)),
             ),
           ),
           if (_manage)

@@ -1,3 +1,4 @@
+import 'package:church_of_christ/ui/widgets/ambient_background.dart';
 import 'package:church_of_christ/ui/widgets/app_bottom_bar.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
 import 'package:church_of_christ/ui/widgets/platforms_notice.dart';
@@ -58,7 +59,7 @@ class AppSideNav extends StatelessWidget {
   }
 
   Widget _rail(BuildContext context) {
-    final muted = AppPalette.mutedOf(context);
+    final muted = mutedOnNavOf(context);
     // Parte del tema: el riel no hereda la fuente de la app por sí solo.
     final label = Theme.of(context)
         .textTheme
@@ -102,7 +103,7 @@ class AppSideNav extends StatelessWidget {
           tooltip: 'Buscar',
           icon: const Icon(Icons.search),
           iconSize: 26,
-          color: AppPalette.mutedOf(context),
+          color: mutedOnNavOf(context),
           onPressed: onSearch,
         );
 
@@ -127,7 +128,9 @@ class AppSideNav extends StatelessWidget {
                     minimumSize: const Size.fromHeight(46),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     shape: const StadiumBorder(),
-                    foregroundColor: AppPalette.mutedOf(context),
+                    // La píldora de acento resta contraste: con Vidrio, el color principal.
+                    foregroundColor:
+                        isGlass(context) ? Theme.of(context).colorScheme.onSurface : AppPalette.mutedOf(context),
                     backgroundColor:
                         Theme.of(context).colorScheme.secondary.withAlpha(AppPalette.isDark(context) ? 56 : 50),
                     textStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14),
