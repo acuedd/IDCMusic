@@ -4,13 +4,14 @@ import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/page/choral_practice_page.dart';
 import 'package:church_of_christ/ui/page/equalizer_page.dart';
 import 'package:church_of_christ/ui/widgets/loop_sheet.dart';
+import 'package:church_of_christ/ui/widgets/player_hero.dart';
 import 'package:church_of_christ/ui/widgets/sleep_timer_sheet.dart';
 import 'package:church_of_christ/ui/widgets/speed_sheet.dart';
 import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Cabecera sobre la portada: cerrar, nombre del álbum y menú.
+/// Cabecera del reproductor: cerrar, nombre del álbum y menú.
 class PlayerTopBar extends StatelessWidget {
   final String label;
 
@@ -20,6 +21,7 @@ class PlayerTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final foreground = PlayerHero.foregroundOn(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
       child: Row(
@@ -27,7 +29,7 @@ class PlayerTopBar extends StatelessWidget {
           IconButton(
             tooltip: 'Cerrar',
             iconSize: 34,
-            color: Colors.white,
+            color: foreground,
             icon: const Icon(Icons.keyboard_arrow_down_rounded),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
@@ -37,7 +39,7 @@ class PlayerTopBar extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: Colors.white.withAlpha(215)),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: foreground.withAlpha(215)),
             ),
           ),
           if (showTools) const _PracticeButton(),
@@ -59,7 +61,7 @@ class _PracticeButton extends StatelessWidget {
     if (song == null || !song.isChoralPractice) return const SizedBox.shrink();
     return IconButton(
       tooltip: 'Practicar (modo coral)',
-      color: Colors.white,
+      color: PlayerHero.foregroundOn(context),
       icon: const Icon(Icons.record_voice_over_outlined),
       onPressed: () => openChoralPractice(context, song),
     );
@@ -84,14 +86,14 @@ String sleepTimeLeft(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toStrin
 /// Controles de la barra superior del reproductor: temporizador (reloj) y
 /// menú "⋮" con la velocidad y el ecualizador.
 class PlayerMenu extends StatelessWidget {
-  /// Sobre la portada los iconos van en blanco; en la pantalla vacía, en gris.
+  /// En la cabecera del reproductor, el color de su texto; en la pantalla vacía, gris.
   final bool onImage;
   final bool showTimer;
   const PlayerMenu({super.key, this.onImage = false, this.showTimer = true});
 
   @override
   Widget build(BuildContext context) {
-    final color = onImage ? Colors.white : AppPalette.mutedOf(context);
+    final color = onImage ? PlayerHero.foregroundOn(context) : AppPalette.mutedOf(context);
     return Row(mainAxisSize: MainAxisSize.min, children: [if (showTimer) _SleepTimerButton(color: color), _SpeedMenu(color: color)]);
   }
 }
