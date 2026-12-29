@@ -1,7 +1,7 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## [Sin publicar]
+## [4.9.1] - 29 de diciembre de 2026
 Al compartir un estado, el canto que suena ya no se mezcla con el fragmento que eliges.
 
 ### Corregido
