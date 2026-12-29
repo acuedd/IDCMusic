@@ -1,7 +1,8 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
-## [Sin publicar]
+## [4.10.0] - 29 de diciembre de 2026
+El modo ensayo estrena metrónomo, nota de referencia y monitor vocal, y ya se puede salir de él sin pasar por Ajustes.
 
 ### Inicio
 * Tras una semana de uso, un aviso discreto invita a calificar la app en la tienda. Con «Ahora no» tarda un mes de uso en volver; si calificas, no vuelve.
