@@ -22,6 +22,7 @@ import 'package:church_of_christ/ui/page/tab/favorite_page.dart';
 import 'package:church_of_christ/ui/page/tab/home_page.dart';
 import 'package:church_of_christ/ui/page/tab/playlists_page.dart';
 import 'package:church_of_christ/ui/page/tab/tab_navigator.dart';
+import 'package:church_of_christ/ui/widgets/app_bottom_bar.dart';
 import 'package:church_of_christ/ui/widgets/empty_state.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:flutter/material.dart';
@@ -121,7 +122,7 @@ void main() {
 
     final before = builds;
     expect(before, greaterThan(0));
-    final bar = find.byType(BottomNavigationBar);
+    final bar = find.byType(AppBottomBar);
     final element = tester.element(bar);
     final widget = tester.widget(bar);
 
@@ -168,7 +169,7 @@ void main() {
     await mode.setMode(AppMode.rehearsal);
     await tester.pumpWidget(shell(mode));
     await tester.pump(const Duration(milliseconds: 100));
-    final bar = find.byType(BottomNavigationBar);
+    final bar = find.byType(AppBottomBar);
     expect(find.descendant(of: bar, matching: find.text('Ensayo')), findsOneWidget);
     expect(find.descendant(of: bar, matching: find.text('Inicio')), findsNothing);
     expect(find.byType(RehearsalHomePage), findsOneWidget);
@@ -187,22 +188,45 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('TC-002/TC-003: en el shell, en ensayo, la cápsula sigue a la pestaña tocada', (tester) async {
+    setWindow(tester, _phone);
+    final mode = AppModeModel(prefs: StorageManager.sharedPreferences);
+    await mode.setMode(AppMode.rehearsal);
+    await tester.pumpWidget(shell(mode));
+    await tester.pump(const Duration(milliseconds: 100));
+    final bar = find.byType(AppBottomBar);
+    List<bool> active() => [
+          for (final c in tester.widgetList<NavCapsule>(find.descendant(of: bar, matching: find.byType(NavCapsule))))
+            c.active
+        ];
+    expect(tester.widget<AppBottomBar>(bar).destinations.first.label, 'Ensayo');
+    expect(active(), [true, false, false, false, false]);
+
+    await tester.tap(find.descendant(of: bar, matching: find.text('Listas')));
+    await tester.pump();
+    expect(active(), [false, false, false, true, false]);
+    expect(find.byType(PlaylistsPage).hitTestable(), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('«Explorar el catálogo» en Favoritas salta a Inicio y su icono deja de animarse', (tester) async {
     setWindow(tester, _phone);
     await tester.pumpWidget(shell(AppModeModel(prefs: StorageManager.sharedPreferences)));
     await tester.pump(const Duration(milliseconds: 100));
-    BottomNavigationBar bar() => tester.widget(find.byType(BottomNavigationBar));
+    AppBottomBar bar() => tester.widget(find.byType(AppBottomBar));
     bool ticking() => TickerMode.valuesOf(tester.element(find.byType(EmptyState, skipOffstage: false))).enabled;
 
     await tester.tap(find.text('Favoritas'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(bar().currentIndex, 2);
+    expect(bar().selectedIndex, 2);
     expect(ticking(), isTrue);
 
     await tester.tap(find.text('Explorar el catálogo'));
     await tester.pump();
-    expect(bar().currentIndex, 0);
+    expect(bar().selectedIndex, 0);
     expect(ticking(), isFalse, reason: 'la pestaña sigue viva, pero quieta');
 
     await tester.pumpWidget(const SizedBox());
@@ -211,7 +235,7 @@ void main() {
 
   group('navegación adaptable', () {
     final rail = find.byType(NavigationRail);
-    final bottomBar = find.byType(BottomNavigationBar);
+    final bottomBar = find.byType(AppBottomBar);
     NavigationRail railOf(WidgetTester tester) => tester.widget(rail);
     Finder inRail(Finder f) => find.descendant(of: rail, matching: f);
 
@@ -324,7 +348,7 @@ void main() {
         expect(find.byType(FavoritePage).hitTestable(), findsOneWidget, reason: '$size');
         expect(tester.state(find.byType(FavoritePage)), same(page), reason: 'la página no se vuelve a crear');
         if (size == _phone) {
-          expect(tester.widget<BottomNavigationBar>(bottomBar).currentIndex, 2);
+          expect(tester.widget<AppBottomBar>(bottomBar).selectedIndex, 2);
         } else {
           expect(railOf(tester).selectedIndex, 2);
         }
