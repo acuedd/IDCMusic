@@ -175,11 +175,13 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
     final song = songModel.currentSongOrNull;
     if (song == null) {
       return Scaffold(
-        body: SafeArea(
-          child: Column(children: [
-            AppBarCarrousel(title: "", iconBottom: true, trailing: const PlayerMenu()),
-            const Expanded(child: Center(child: Text('No hay nada en reproducción'))),
-          ]),
+        body: AmbientBackground(
+          child: SafeArea(
+            child: Column(children: [
+              AppBarCarrousel(title: "", iconBottom: true, trailing: const PlayerMenu()),
+              const Expanded(child: Center(child: Text('No hay nada en reproducción'))),
+            ]),
+          ),
         ),
       );
     }
