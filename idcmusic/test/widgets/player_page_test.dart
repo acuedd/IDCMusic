@@ -89,7 +89,7 @@ void main() {
       expect(find.text('Himnos'), findsOneWidget);
       expect(find.byTooltip('Cerrar'), findsOneWidget);
       expect(find.byTooltip('Agregar a favoritas'), findsOneWidget);
-      expect(find.byTooltip('Agregar notas'), findsOneWidget);
+      expect(find.byTooltip('Mis notas'), findsOneWidget);
       expect(find.byTooltip('Compartir'), findsOneWidget);
 
       // El borde superior de la primera tarjeta (la letra) queda dentro de la
@@ -177,7 +177,7 @@ void main() {
     // La portada con los mandos dentro, a la izquierda del panel.
     final left = tester.getTopLeft(panel).dx;
     expect(left, closeTo(1180 * 0.52, 1));
-    expect(tester.getTopRight(find.byTooltip('Cola de reproducción')).dx, lessThan(left));
+    expect(tester.getTopRight(find.byTooltip('Compartir')).dx, lessThan(left));
     expect(tester.getSize(panel).height, 820);
     expect(tester.takeException(), isNull);
   });
@@ -234,17 +234,14 @@ void main() {
     });
   }
 
-  testWidgets('con panel, la cola se ve al lado y también abre en hoja; al girar vuelve la vista normal',
+  testWidgets('con panel, la cola se ve al lado; al girar vuelve la vista normal',
       (tester) async {
     useSize(tester, const Size(1180, 820));
     await show(tester);
-    await tester.tap(find.byTooltip('Cola de reproducción'));
+    await tester.tap(find.text('Cola'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(QueueList), findsOneWidget);
-    Navigator.of(tester.element(find.byType(QueueList))).pop();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
 
     tester.view.physicalSize = const Size(820, 1180);
     await tester.pump();

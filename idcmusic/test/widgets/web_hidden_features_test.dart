@@ -91,8 +91,6 @@ void main() {
         body: Builder(
           builder: (context) => PlayerOverlay(
             song: song,
-            songModel: songModel,
-            downloadModel: context.read<DownloadModel>(),
             favouriteModel: context.read<FavoriteModel>(),
             nowPlay: false,
           ),

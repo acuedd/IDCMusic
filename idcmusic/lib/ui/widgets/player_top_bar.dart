@@ -13,7 +13,10 @@ import 'package:provider/provider.dart';
 /// Cabecera sobre la portada: cerrar, nombre del álbum y menú.
 class PlayerTopBar extends StatelessWidget {
   final String label;
-  const PlayerTopBar({super.key, required this.label});
+
+  /// Temporizador y práctica; falso si ya van en la fila de acciones.
+  final bool showTools;
+  const PlayerTopBar({super.key, required this.label, this.showTools = true});
 
   @override
   Widget build(BuildContext context) {
@@ -37,8 +40,8 @@ class PlayerTopBar extends StatelessWidget {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: Colors.white.withAlpha(215)),
             ),
           ),
-          const _PracticeButton(),
-          const PlayerMenu(onImage: true),
+          if (showTools) const _PracticeButton(),
+          PlayerMenu(onImage: true, showTimer: showTools),
         ],
       ),
     );
@@ -58,31 +61,38 @@ class _PracticeButton extends StatelessWidget {
       tooltip: 'Practicar (modo coral)',
       color: Colors.white,
       icon: const Icon(Icons.record_voice_over_outlined),
-      onPressed: () {
-        List<Song> catalog;
-        try {
-          catalog = context.read<HomeModel>().catalog.choralSongs;
-        } on ProviderNotFoundException {
-          catalog = const [];
-        }
-        final choral = ChoralSongs.of(song, catalog);
-        if (choral != null) ChoralPracticePage.open(context, choral, initial: choral.trackOf(song));
-      },
+      onPressed: () => openChoralPractice(context, song),
     );
   }
 }
+
+/// Abre la práctica coral con la voz de [song]; nada si no es Vox Estudio.
+void openChoralPractice(BuildContext context, Song song) {
+  List<Song> catalog;
+  try {
+    catalog = context.read<HomeModel>().catalog.choralSongs;
+  } on ProviderNotFoundException {
+    catalog = const [];
+  }
+  final choral = ChoralSongs.of(song, catalog);
+  if (choral != null) ChoralPracticePage.open(context, choral, initial: choral.trackOf(song));
+}
+
+/// Tiempo que queda del temporizador: «12:05».
+String sleepTimeLeft(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
 /// Controles de la barra superior del reproductor: temporizador (reloj) y
 /// menú "⋮" con la velocidad y el ecualizador.
 class PlayerMenu extends StatelessWidget {
   /// Sobre la portada los iconos van en blanco; en la pantalla vacía, en gris.
   final bool onImage;
-  const PlayerMenu({super.key, this.onImage = false});
+  final bool showTimer;
+  const PlayerMenu({super.key, this.onImage = false, this.showTimer = true});
 
   @override
   Widget build(BuildContext context) {
     final color = onImage ? Colors.white : AppPalette.mutedOf(context);
-    return Row(mainAxisSize: MainAxisSize.min, children: [_SleepTimerButton(color: color), _SpeedMenu(color: color)]);
+    return Row(mainAxisSize: MainAxisSize.min, children: [if (showTimer) _SleepTimerButton(color: color), _SpeedMenu(color: color)]);
   }
 }
 
@@ -113,14 +123,12 @@ class _SleepTimerButton extends StatelessWidget {
           onPressed: () => SleepTimerSheet.show(context),
           style: TextButton.styleFrom(foregroundColor: accent, padding: const EdgeInsets.symmetric(horizontal: 10)),
           icon: const Icon(Icons.bedtime, size: 20),
-          label: Text(_fmt(left), style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+          label: Text(sleepTimeLeft(left), style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
           ),
         );
       },
     );
   }
-
-  static String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 }
 
 /// Menú "⋮": velocidad y tono, tramo A–B y ecualizador.

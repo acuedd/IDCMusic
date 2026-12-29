@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:church_of_christ/model/download_model.dart';
 import 'package:church_of_christ/model/favorite_model.dart';
 import 'package:church_of_christ/model/lyrics_cache.dart';
 import 'package:church_of_christ/model/song_model.dart';
@@ -165,7 +164,6 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final songModel = Provider.of<SongModel>(context);
-    final downloadModel = Provider.of<DownloadModel>(context);
     final favouriteModel = Provider.of<FavoriteModel>(context);
     final song = songModel.currentSongOrNull;
     if (song == null) {
@@ -201,10 +199,9 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
           child: Builder(builder: (context) {
             final controls = PlayerOverlay(
               song: song,
-              songModel: songModel,
-              downloadModel: downloadModel,
               favouriteModel: favouriteModel,
               nowPlay: widget.nowPlay,
+              sidePanel: panel,
             );
             final hero = PlayerHero(
               song: song,

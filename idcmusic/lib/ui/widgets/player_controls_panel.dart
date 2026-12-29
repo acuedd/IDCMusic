@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/ui/widgets/glass_surface.dart';
+import 'package:church_of_christ/ui/widgets/player_actions.dart';
 import 'package:church_of_christ/utils/glass.dart';
 import 'package:church_of_christ/utils/haptics.dart';
 import 'package:church_of_christ/utils/palette.dart';
@@ -9,10 +10,11 @@ import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 
 /// Panel de mandos del reproductor: aleatorio, anterior, reproducir, siguiente
-/// y repetir, en cinco columnas.
+/// y repetir, y debajo [actions] sobre las mismas cinco columnas.
 class PlayerControlsPanel extends StatelessWidget {
   static const double _centerColumn = 76;
-  const PlayerControlsPanel({super.key});
+  final List<PlayerAction> actions;
+  const PlayerControlsPanel({super.key, required this.actions});
 
   @override
   Widget build(BuildContext context) {
@@ -20,12 +22,22 @@ class PlayerControlsPanel extends StatelessWidget {
       layer: GlassLayer.raised,
       borderRadius: BorderRadius.circular(34),
       padding: const EdgeInsets.all(8),
-      child: _grid(const [
-        _ShuffleButton(),
-        _SkipButton(forward: false),
-        _PlayButton(),
-        _SkipButton(forward: true),
-        _RepeatButton(),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _grid(const [
+          _ShuffleButton(),
+          _SkipButton(forward: false),
+          _PlayButton(),
+          _SkipButton(forward: true),
+          _RepeatButton(),
+        ]),
+        Divider(
+          height: 9,
+          thickness: 1,
+          indent: 16,
+          endIndent: 16,
+          color: Theme.of(context).colorScheme.onSurface.withAlpha(26),
+        ),
+        _grid([for (final action in actions) PlayerActionButton(action)]),
       ]),
     );
   }

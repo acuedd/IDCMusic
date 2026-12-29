@@ -1,4 +1,5 @@
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/ui/widgets/player_actions.dart';
 import 'package:church_of_christ/ui/widgets/player_controls_panel.dart';
 import 'package:church_of_christ/ui/widgets/player_seek_row.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -8,7 +9,8 @@ import 'package:provider/provider.dart';
 /// montarse abre la cola si hace falta.
 class Player extends StatefulWidget {
   final bool nowPlay;
-  const Player({super.key, this.nowPlay = false});
+  final List<PlayerAction> actions;
+  const Player({super.key, this.nowPlay = false, required this.actions});
 
   @override
   State<Player> createState() => _PlayerState();
@@ -39,9 +41,9 @@ class _PlayerState extends State<Player> {
       _progress(),
       PlayerSeekRow(dragPosition: _dragPosition),
       const _PlaybackError(),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 6, 16, 8),
-        child: PlayerControlsPanel(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+        child: PlayerControlsPanel(actions: widget.actions),
       ),
     ]);
   }
