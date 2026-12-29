@@ -13,6 +13,7 @@ class SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = this.title;
+    final glass = isGlass(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (title == null)
         const SizedBox(height: 16)
@@ -21,8 +22,8 @@ class SettingsGroup extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: GlassSurface(
-          borderRadius: BorderRadius.circular(26),
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          borderRadius: BorderRadius.circular(glass ? 26 : 16),
+          padding: glass ? const EdgeInsets.symmetric(vertical: 6) : null,
           child: _RowTheme(child: Column(children: children)),
         ),
       ),
@@ -30,13 +31,16 @@ class SettingsGroup extends StatelessWidget {
   }
 }
 
-/// Filas densas: 52 de alto mínimo, y más si el texto lo pide.
+/// En Vidrio, filas densas: 52 de alto mínimo, y más si el texto lo pide. En
+/// Clásico, las medidas de Material.
 class _RowTheme extends StatelessWidget {
   final Widget child;
   const _RowTheme({required this.child});
 
   @override
   Widget build(BuildContext context) {
+    // Mismo envoltorio en los dos estilos: las filas conservan su estado al cambiar.
+    if (!isGlass(context)) return ListTileTheme.merge(child: child);
     final text = Theme.of(context).textTheme;
     // Sin `dense`: fija el título en 13, por debajo del lienzo.
     return ListTileTheme.merge(
@@ -67,7 +71,8 @@ class SettingsGroupTitle extends StatelessWidget {
       );
 }
 
-/// Icono de fila: oscuro, sobre un cuadro redondeado del color de la fila.
+/// Icono de fila. En Vidrio, oscuro sobre un cuadro redondeado del color de la
+/// fila; en Clásico, de su color sobre un círculo tenue del mismo tono.
 class LeadIcon extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -75,9 +80,18 @@ class LeadIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = AppPalette.isDark(context);
+    if (!isGlass(context)) {
+      return Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(color: color.withAlpha(dark ? 46 : 32), shape: BoxShape.circle),
+        child: Icon(icon, size: 20, color: color),
+      );
+    }
     // Aclarado para que el icono oscuro se distinga; más en tema oscuro, donde
     // los tonos pastel resaltan sobre el panel.
-    final fill = Color.lerp(color.withAlpha(255), Colors.white, AppPalette.isDark(context) ? 0.35 : 0.15);
+    final fill = Color.lerp(color.withAlpha(255), Colors.white, dark ? 0.35 : 0.15);
     return SizedBox.square(
       dimension: 34,
       child: DecoratedBox(

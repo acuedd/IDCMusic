@@ -102,6 +102,24 @@ void main() {
     expect(find.text(_notice), findsNothing);
   });
 
+  testWidgets('en Clásico los grupos y sus iconos son los de siempre', (tester) async {
+    await pump(tester);
+    final icon = find.byType(LeadIcon).first;
+    expect(tester.getSize(icon), const Size(36, 36));
+    final lead = tester.widget<LeadIcon>(icon);
+    final box = tester.widget<DecoratedBox>(find.descendant(of: icon, matching: find.byType(DecoratedBox)));
+    expect(box.decoration, BoxDecoration(color: lead.color.withAlpha(46), shape: BoxShape.circle));
+    expect(tester.widget<Icon>(find.descendant(of: icon, matching: find.byType(Icon))).color, lead.color);
+    // Filas con las medidas de Material, sin el margen del panel de vidrio.
+    final group = find.byType(SettingsGroup).first;
+    final surface = find.descendant(of: group, matching: find.byType(GlassSurface));
+    expect(tester.widget<GlassSurface>(surface).padding, isNull);
+    expect(ListTileTheme.of(tester.element(icon)).minTileHeight, isNull);
+    // La descripción de cada portada queda a ras de su título.
+    expect(tester.getTopLeft(find.textContaining('La portada llena')).dx,
+        tester.getTopLeft(find.text('Inmersiva')).dx);
+  });
+
   testWidgets('los grupos de Ajustes pasan a vidrio sobre luces y vuelven', (tester) async {
     await pump(tester);
     final group = find.descendant(of: find.byType(SettingsGroup), matching: find.byType(GlassSurface));
@@ -109,7 +127,7 @@ void main() {
     expect(find.byType(AmbientBackground), findsOneWidget);
     expect(find.byType(BackdropFilter), findsNothing);
     final classic = tester.widget<Material>(find.descendant(of: group.first, matching: find.byType(Material)).first);
-    expect((classic.color, classic.borderRadius), (AppPalette.surface2, BorderRadius.circular(26)));
+    expect((classic.color, classic.borderRadius), (AppPalette.surface2, BorderRadius.circular(16)));
 
     theme.setVisualStyle(VisualStyle.glass);
     await tester.pumpAndSettle();

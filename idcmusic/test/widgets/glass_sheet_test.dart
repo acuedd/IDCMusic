@@ -17,6 +17,7 @@ import 'package:church_of_christ/ui/widgets/song_list_carrousel.dart';
 import 'package:church_of_christ/ui/widgets/song_notes_sheet.dart';
 import 'package:church_of_christ/ui/widgets/speed_sheet.dart';
 import 'package:church_of_christ/utils/glass.dart';
+import 'package:church_of_christ/utils/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -135,6 +136,20 @@ void main() {
     final surface = tester.widget<Material>(
         find.descendant(of: find.byType(GlassSurface), matching: find.byType(Material)).first);
     expect(surface.color!.a, 1);
+  });
+
+  testWidgets('en Clásico la hoja de la letra conserva su fondo y su radio; en Vidrio, los comunes', (tester) async {
+    void openLyrics(BuildContext context) =>
+        LyricsSheet.show(context, song: song, blocks: const [LyricBlock.stanza(['Verso'])]);
+    GlassSurface surfaceOf() => tester.widget(floatingOver(find.byType(LyricsSheet)));
+    await openSheet(tester, openLyrics, style: VisualStyle.classic);
+    final material = tester.widget<Material>(
+        find.descendant(of: floatingOver(find.byType(LyricsSheet)), matching: find.byType(Material)).first);
+    expect(material.color, AppPalette.surface);
+    expect(material.borderRadius, const BorderRadius.vertical(top: Radius.circular(24)));
+
+    await openSheet(tester, openLyrics);
+    expect(surfaceOf().borderRadius, const BorderRadius.vertical(top: Radius.circular(28)));
   });
 
   testWidgets('el contenido queda por encima del teclado y de la barra del sistema', (tester) async {

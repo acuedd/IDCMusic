@@ -178,6 +178,20 @@ void main() {
     expect(find.byType(BackdropFilter), findsNothing);
   });
 
+  testWidgets('en Clásico la hoja conserva su fondo y su radio; en Vidrio, los comunes', (tester) async {
+    for (final (dark, color) in [(true, AppPalette.surface), (false, AppPalette.surfaceLight)]) {
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, style: VisualStyle.classic, dark: dark);
+      final sheet = find.ancestor(of: find.byType(StoryShareSheet), matching: find.byType(GlassSurface));
+      final material = tester.widget<Material>(find.descendant(of: sheet, matching: find.byType(Material)).first);
+      expect(material.color, color);
+      expect(material.borderRadius, const BorderRadius.vertical(top: Radius.circular(20)));
+    }
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    expect(surfaces(tester).single.borderRadius, const BorderRadius.vertical(top: Radius.circular(28)));
+  });
+
   testWidgets('TC-004 con una generación en curso un segundo toque no empieza otra', (tester) async {
     final images = await open(tester);
     // Los dos toques caen en el mismo fotograma, antes de redibujar el botón.

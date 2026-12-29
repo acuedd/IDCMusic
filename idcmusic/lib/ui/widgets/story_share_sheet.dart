@@ -96,6 +96,7 @@ class StoryShareSheet extends StatefulWidget {
     final withVideo = videoSupported ?? videoService.isSupported;
     return showGlassSheet<void>(
       context,
+      classicRadius: 20,
       // Hoja arrastrable: el contenido desplazable comparte el gesto con la
       // hoja, así tirar hacia abajo la cierra aunque la vista previa sea alta.
       builder: (context) => LayoutBuilder(builder: (_, box) {

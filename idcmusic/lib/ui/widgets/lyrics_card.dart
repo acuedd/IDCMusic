@@ -258,7 +258,8 @@ class LyricsSheet extends StatelessWidget {
 
   static Future<void> show(BuildContext context, {required Song song, required List<LyricBlock> blocks}) {
     Haptics.light();
-    return showGlassSheet<void>(context, builder: (_) => LyricsSheet(song: song, blocks: blocks));
+    return showGlassSheet<void>(context,
+        classicRadius: 24, builder: (_) => LyricsSheet(song: song, blocks: blocks));
   }
 
   @override
