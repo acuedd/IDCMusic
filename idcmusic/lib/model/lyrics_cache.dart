@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:church_of_christ/service/base_repository.dart';
+import 'package:church_of_christ/utils/off_main.dart';
 import 'package:church_of_christ/utils/text_store.dart';
 import 'package:flutter/foundation.dart';
 
@@ -34,20 +35,49 @@ class LyricsCache {
 
   TextStore get _store => _given ?? (path != null ? FileTextStore(path!) : defaultTextStore(fileName));
 
-  Future<Map<String, dynamic>> _readAll() async {
+  /// A partir de este tamaño (en caracteres) el JSON se decodifica y codifica
+  /// en otro isolate: el archivo crece con cada letra guardada y procesarlo
+  /// entero en el hilo principal congelaba la app. Por debajo no compensa
+  /// arrancar un isolate.
+  static const offMainThreshold = 64 * 1024;
+
+  /// Veces que el JSON se ha procesado en este isolate. Solo para tests.
+  static int debugCodecRunsHere = 0;
+
+  static Object? _decodeHere(String text) {
+    debugCodecRunsHere++;
+    return jsonDecode(text);
+  }
+
+  static String _encodeHere(Map<String, dynamic> all) {
+    debugCodecRunsHere++;
+    return jsonEncode(all);
+  }
+
+  // Estáticos: el cierre que cruza al isolate solo captura el texto o el mapa.
+  static Future<Object?> _decode(String text) async =>
+      text.length < offMainThreshold ? _decodeHere(text) : offMain<Object?>(() => _decodeHere(text));
+
+  static Future<String> _encode(Map<String, dynamic> all, {required bool heavy}) async =>
+      heavy ? offMain(() => _encodeHere(all)) : _encodeHere(all);
+
+  /// Todas las letras guardadas y si el archivo es grande ([offMainThreshold]).
+  Future<(Map<String, dynamic>, bool)> _readAll() async {
     try {
       final text = await _store.read();
-      if (text == null) return {};
-      final decoded = jsonDecode(text);
-      if (decoded is! Map) return {};
-      return decoded.map((k, v) => MapEntry('$k', v));
+      if (text == null) return (<String, dynamic>{}, false);
+      final heavy = text.length >= offMainThreshold;
+      final decoded = await _decode(text);
+      if (decoded is! Map) return (<String, dynamic>{}, heavy);
+      return (decoded.map((k, v) => MapEntry('$k', v)), heavy);
     } catch (e) {
       debugPrint('LyricsCache: no se pudo leer ($e)');
-      return {};
+      return (<String, dynamic>{}, false);
     }
   }
 
-  Future<void> _writeAll(Map<String, dynamic> all) => _store.write(jsonEncode(all));
+  Future<void> _writeAll(Map<String, dynamic> all, {required bool heavy}) async =>
+      _store.write(await _encode(all, heavy: heavy));
 
   Future<void> _serialized(Future<void> Function() task) {
     final next = _queue.then((_) => task()).catchError((Object e) {
@@ -60,7 +90,7 @@ class LyricsCache {
   /// Anotaciones guardadas de [songId], o `null` si no hay.
   Future<Map<dynamic, dynamic>?> read(String songId) async {
     await _queue;
-    final entry = (await _readAll())[songId];
+    final entry = (await _readAll()).$1[songId];
     return entry is Map && hasLyrics(entry) ? entry : null;
   }
 
@@ -68,7 +98,7 @@ class LyricsCache {
   /// `songid`. Para buscar dentro de las letras sin red.
   Future<Map<String, String>> allTexts() async {
     await _queue;
-    final all = await _readAll();
+    final (all, _) = await _readAll();
     return {
       for (final e in all.entries)
         if (e.value is Map && hasLyrics(e.value as Map)) e.key: '${(e.value as Map)['first_annotation']}',
@@ -79,16 +109,16 @@ class LyricsCache {
   Future<void> write(String songId, Map<dynamic, dynamic> annotations) {
     if (!hasLyrics(annotations)) return Future.value();
     return _serialized(() async {
-      final all = await _readAll();
+      final (all, heavy) = await _readAll();
       all[songId] = annotations.map((k, v) => MapEntry('$k', v));
-      await _writeAll(all);
+      await _writeAll(all, heavy: heavy);
     });
   }
 
   Future<void> remove(String songId) => _serialized(() async {
-        final all = await _readAll();
+        final (all, heavy) = await _readAll();
         if (all.remove(songId) == null) return;
-        await _writeAll(all);
+        await _writeAll(all, heavy: heavy);
       });
 
   Future<void> clear() => _serialized(() => _store.delete());
