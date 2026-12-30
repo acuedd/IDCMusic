@@ -54,12 +54,12 @@ List<Song> applySongFilters(
   bool Function(Song song)? favorites,
   bool Function(Song song)? downloaded,
 }) {
-  final text = normalize(filters.text);
+  final query = SearchQuery(filters.text);
   final out = songs.where((s) {
     if (filters.favorites && favorites != null && !favorites(s)) return false;
     if (filters.downloaded && downloaded != null && !downloaded(s)) return false;
     if (filters.choral && !s.isChoralPractice) return false;
-    if (text.isNotEmpty && searchScore(text, s) == 0) return false;
+    if (!query.isEmpty && query.score(s) == 0) return false;
     return true;
   }).toList();
   switch (sort) {

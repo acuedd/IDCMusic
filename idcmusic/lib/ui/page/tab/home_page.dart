@@ -264,10 +264,10 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
         if (mounted) context.read<DailyMessageModel?>()?.scheduleOnceWithCatalog();
       });
     }
-    final discover = catalog.discover(n: 8);
+    final discover = catalog.discover(n: Catalog.homeCount);
     final novedades = catalog.novedades;
-    final artists = catalog.topArtists(8);
-    final themes = catalog.themes(8);
+    final artists = catalog.topArtists(Catalog.homeCount);
+    final themes = catalog.themes(Catalog.homeCount);
     // Con ancho de sobra, el mensaje del día y los accesos comparten fila.
     final sideBySide = windowClassFor(context) == WindowClass.expanded && DailyMessageCard.isVisible(context);
 
