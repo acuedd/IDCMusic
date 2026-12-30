@@ -178,7 +178,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   /// Canciones cuya letra guardada coincide, con la línea que coincide.
-  List<(Song, String)> _lyricHits(Catalog catalog, Set<String> exclude) {
+  List<(Song, String)> _lyricHits(Catalog catalog, SearchQuery query, Set<String> exclude) {
     final lyrics = _lyrics;
     if (!_inLyrics || lyrics == null || lyrics.isEmpty) return const [];
     final byId = {for (final s in catalog.songs) '${s.songid}': s};
@@ -186,7 +186,7 @@ class _SearchPageState extends State<SearchPage> {
     for (final e in lyrics.entries) {
       final song = byId[e.key];
       if (song == null || exclude.contains(e.key)) continue;
-      final line = lyricsLineMatch(_query, e.value);
+      final line = query.lyricsLine(e.value);
       if (line != null) hits.add((song, line));
     }
     return hits;
@@ -214,20 +214,22 @@ class _SearchPageState extends State<SearchPage> {
 
   _Results _compute(Catalog catalog) {
     SearchPage.debugOnSearch?.call();
-    final q = normalize(_query);
-    final titleSongs = q.isEmpty ? <Song>[] : searchSongs(_query, catalog.songs);
+    // La consulta se normaliza una vez para todo el catálogo.
+    final query = SearchQuery(_query);
+    final q = query.text;
+    final titleSongs = q.isEmpty ? <Song>[] : query.songs(catalog.songs);
     final lyricHits =
-        q.isEmpty ? const <(Song, String)>[] : _lyricHits(catalog, {for (final s in titleSongs) '${s.songid}'});
+        q.isEmpty ? const <(Song, String)>[] : _lyricHits(catalog, query, {for (final s in titleSongs) '${s.songid}'});
     final songs = [...titleSongs, for (final h in lyricHits) h.$1];
     final lyricLine = {for (final h in lyricHits) '${h.$1.songid}': h.$2};
     final artists =
-        q.isEmpty ? <ArtistStats>[] : catalog.artistsWithSongs.where((a) => textMatches(_query, a.name)).toList();
+        q.isEmpty ? <ArtistStats>[] : catalog.artistsWithSongs.where((a) => query.matchesText(a.name)).toList();
     final albums = q.isEmpty
         ? <Collection>[]
         : catalog.collections
-            .where((c) => textMatches(_query, c.name_collection ?? '') || textMatches(_query, c.fullname ?? ''))
+            .where((c) => query.matchesText(c.name_collection ?? '') || query.matchesText(c.fullname ?? ''))
             .toList();
-    final themes = q.isEmpty ? <String>[] : catalog.themes(50).where((t) => textMatches(_query, t)).toList();
+    final themes = q.isEmpty ? <String>[] : catalog.themes(50).where(query.matchesText).toList();
     final empty = q.isNotEmpty && songs.isEmpty && artists.isEmpty && albums.isEmpty && themes.isEmpty;
     final blocks = [
       ..._Block.split('Canciones', [for (var i = 0; i < songs.length && i < _maxSongs; i++) _Song(i)],

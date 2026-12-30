@@ -115,6 +115,8 @@ class HomeModel extends ViewStateRefreshListModel {
     // «Nuevas» tampoco muestra las pistas Vox Estudio.
     _songsRecently = recently.where((s) => !s.isChoralPractice).toList();
     _catalog = Catalog(collections: collections, authors: authors, songs: songs);
+    // Inicio lee esto en cada build: se calcula aquí, una vez, y no al pintar.
+    _catalog.warmUp();
     return songs.isEmpty && collections.isEmpty ? {} : songsJson;
   }
 

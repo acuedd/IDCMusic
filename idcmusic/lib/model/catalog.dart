@@ -131,6 +131,24 @@ class Catalog {
 
   static Catalog get empty => Catalog();
 
+  /// Cuántas piezas de Inicio calcula el primer `build` (ver [warmUp]).
+  static const homeCount = 8;
+
+  /// Veces que se ha derivado algo del catálogo (artistas, temas, novedades,
+  /// «descubre hoy»). Solo para tests: deja comprobar que una lectura ya no
+  /// calcula nada.
+  static int debugDerivations = 0;
+
+  /// Calcula ya lo que Inicio lee en cada `build` (novedades, artistas más
+  /// escuchados, temas y «descubre hoy»), para que al pintar solo lea valores
+  /// guardados. Se llama una vez, al terminar de cargar el catálogo.
+  void warmUp({DateTime? day}) {
+    novedades;
+    topArtists(homeCount);
+    themes(homeCount);
+    discover(n: homeCount, day: day);
+  }
+
   bool get isEmpty => songs.isEmpty && collections.isEmpty;
 
   // ---- normalización ------------------------------------------------------
@@ -162,8 +180,12 @@ class Catalog {
   DateTime? dateOf(Collection c) => DateTime.tryParse(c.release_date ?? '');
 
   /// Álbumes con canciones, del más reciente al más antiguo; sin fecha al final.
-  late final List<Collection> novedades =
-      List.unmodifiable(collections.where((c) => songsOfCollection(c).isNotEmpty).toList()..sort(_byDateDesc));
+  late final List<Collection> novedades = _buildNovedades();
+
+  List<Collection> _buildNovedades() {
+    debugDerivations++;
+    return List.unmodifiable(collections.where((c) => songsOfCollection(c).isNotEmpty).toList()..sort(_byDateDesc));
+  }
 
   /// Álbumes sin canciones (van al final, atenuados).
   late final List<Collection> emptyCollections =
@@ -240,6 +262,7 @@ class Catalog {
   late final Map<String, ArtistStats> _artists = _buildArtists();
 
   Map<String, ArtistStats> _buildArtists() {
+    debugDerivations++;
     final byKey = <String, List<Song>>{};
     // Por clave, cuántas canciones usan cada forma del nombre; el mapa guarda
     // el orden de aparición, así un empate lo gana la primera vista.
@@ -306,6 +329,7 @@ class Catalog {
   final Map<int, List<ArtistStats>> _topArtists = {};
 
   Iterable<ArtistStats> _pickTopArtists(int n) {
+    debugDerivations++;
     final list = artistsSorted(ArtistSort.mostSongs);
     final named = list.where((a) => a.name != unknownArtist);
     return (named.isEmpty ? list : named).take(n);
@@ -345,7 +369,12 @@ class Catalog {
   // ---- temas --------------------------------------------------------------
 
   /// Tags más usados, hasta [n].
-  List<String> themes([int n = 8]) => _themes[n] ??= List.unmodifiable(_rankedThemes.take(n));
+  List<String> themes([int n = 8]) => _themes[n] ??= _pickThemes(n);
+
+  List<String> _pickThemes(int n) {
+    debugDerivations++;
+    return List.unmodifiable(_rankedThemes.take(n));
+  }
 
   final Map<int, List<String>> _themes = {};
 
@@ -353,6 +382,7 @@ class Catalog {
   late final List<String> _rankedThemes = _rankThemes();
 
   List<String> _rankThemes() {
+    debugDerivations++;
     final count = <String, int>{};
     final names = <String, String>{};
     for (final s in songs) {
@@ -382,14 +412,29 @@ class Catalog {
   /// Título, autor, álbum o tema contienen [query] (sin acentos ni mayúsculas).
   static bool matches(Song s, String query) {
     final q = normalize(query);
-    if (q.isEmpty) return true;
-    return normalize(s.title ?? '').contains(q) ||
-        normalize(s.author ?? '').contains(q) ||
-        normalize('${s.name_collection ?? ''}').contains(q) ||
-        s.tags.any((t) => normalize('${t.name_tag ?? ''}').contains(q));
+    return q.isEmpty || _normalizedFields(s).any((k) => k.contains(q));
   }
 
-  List<Song> search(String query) => songs.where((s) => matches(s, query)).toList();
+  /// Como [matches] sobre todo el catálogo, normalizando [query] una vez y
+  /// reutilizando los campos ya normalizados de cada canción.
+  List<Song> search(String query) {
+    final q = normalize(query);
+    if (q.isEmpty) return songs.toList();
+    return songs.where((s) => _matchKeysOf(s).any((k) => k.contains(q))).toList();
+  }
+
+  /// Título, autor, álbum y temas de cada canción del catálogo ya
+  /// normalizados, calculados la primera vez que se busca en ella.
+  final _matchKeys = Expando<List<String>>('matchKeys');
+
+  List<String> _matchKeysOf(Song s) => _matchKeys[s] ??= _normalizedFields(s);
+
+  static List<String> _normalizedFields(Song s) => [
+        normalize(s.title ?? ''),
+        normalize(s.author ?? ''),
+        normalize('${s.name_collection ?? ''}'),
+        for (final t in s.tags) normalize('${t.name_tag ?? ''}'),
+      ];
 
   /// Semilla estable por día: la misma selección en todas las recargas de hoy.
   static int seedFor(DateTime day) => day.year * 10000 + day.month * 100 + day.day;
@@ -397,8 +442,12 @@ class Catalog {
   /// [n] canciones elegidas con una mezcla determinista por fecha.
   List<Song> discover({int n = 8, DateTime? day, int salt = 0}) {
     final seed = seedFor(day ?? DateTime.now());
-    return _discover['$seed:$n:$salt'] ??=
-        List.unmodifiable((List.of(songs)..shuffle(Random(seed + salt))).take(n));
+    return _discover['$seed:$n:$salt'] ??= _pickDiscover(n, seed + salt);
+  }
+
+  List<Song> _pickDiscover(int n, int seed) {
+    debugDerivations++;
+    return List.unmodifiable((List.of(songs)..shuffle(Random(seed))).take(n));
   }
 
   final Map<String, List<Song>> _discover = {};
