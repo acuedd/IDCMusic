@@ -1,6 +1,14 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [4.10.2] - 30 de diciembre de 2026
+Buscar es más rápido y el Inicio se pinta sin tirones al abrir la app.
+
+### Rendimiento
+* La búsqueda responde antes al escribir, sobre todo en teléfonos de gama baja: ya no repasa todo el catálogo letra por letra en cada consulta. Los resultados y su orden son los mismos.
+* El Inicio prepara novedades, artistas, temas y «Descubre hoy» al cargar el catálogo, no mientras se dibuja la pantalla.
+* En Biblioteca, filtrar la pestaña «Canciones» también es más ligero.
+
 ## [4.10.1] - 29 de diciembre de 2026
 La app va más fluida en teléfonos de gama baja.
 
