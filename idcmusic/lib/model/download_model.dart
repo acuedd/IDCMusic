@@ -216,7 +216,7 @@ class DownloadModel with ChangeNotifier {
     // Si el archivo ya no existe (p. ej. el sistema limpió documentos), se
     // quita de la lista para no ofrecer algo que no va a sonar.
     final store = _store;
-    if (store is FileDownloadStore) _downloadSong = store.existing(_downloadSong);
+    if (store is FileDownloadStore) _downloadSong = await store.existing(_downloadSong);
     _rebuildIds();
     await refreshSizes(); // notifica al terminar
   }
