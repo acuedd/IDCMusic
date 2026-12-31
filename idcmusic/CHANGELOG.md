@@ -1,6 +1,13 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [4.10.4] - 30 de diciembre de 2026
+Guardar lo que escuchas y actualizar el widget ya no detienen la app.
+
+### Rendimiento
+* Con un historial largo, anotar cada canción que suena ya no congela la pantalla, y al abrir la app el historial se lee sin detenerla.
+* El widget de la pantalla de inicio prepara su portada aparte, sin frenar la app al cambiar de canción.
+
 ## [4.10.3] - 30 de diciembre de 2026
 La app ya no se queda parada al abrir con muchas descargas ni al usar las letras guardadas.
 

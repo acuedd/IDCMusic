@@ -25,6 +25,8 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -43,8 +45,9 @@ import kotlin.math.roundToInt
 class AcaplayerWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val views = build(context)
-        for (id in ids) manager.updateAppWidget(id, views)
+        // goAsync mantiene vivo el receptor mientras se pinta fuera del hilo principal.
+        val pending = goAsync()
+        paint(context.applicationContext, manager, ids) { pending.finish() }
     }
 
     companion object {
@@ -66,13 +69,37 @@ class AcaplayerWidgetProvider : AppWidgetProvider() {
         /** 72dp a ~3x: más no se nota y los RemoteViews tienen límite de memoria. */
         private const val COVER_PX = 216
 
+        private val worker = Executors.newSingleThreadExecutor()
+
         /** Vuelve a pintar todos los widgets añadidos (canal `refresh`). */
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, AcaplayerWidgetProvider::class.java))
             if (ids.isEmpty()) return
-            val views = build(context)
-            for (id in ids) manager.updateAppWidget(id, views)
+            paint(context.applicationContext, manager, ids) {}
+        }
+
+        /**
+         * Arma y publica el widget en [worker]: leer las preferencias y
+         * decodificar la portada en el hilo principal podía congelar la app.
+         * Un solo hilo, para que las actualizaciones lleguen en orden.
+         */
+        private fun paint(context: Context, manager: AppWidgetManager, ids: IntArray, done: () -> Unit) {
+            try {
+                worker.execute {
+                    try {
+                        val views = build(context)
+                        for (id in ids) manager.updateAppWidget(id, views)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "No se pudo pintar el widget", e)
+                    } finally {
+                        done()
+                    }
+                }
+            } catch (e: RejectedExecutionException) {
+                Log.w(TAG, "No se pudo encolar el pintado del widget", e)
+                done()
+            }
         }
 
         private fun build(context: Context): RemoteViews {
