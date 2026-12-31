@@ -5,7 +5,13 @@ set -euo pipefail
 cd "$(dirname "$0")/../../idcmusic"
 # Sin CDN: CanvasKit sale de la compilación y no de gstatic.com, o sin red no
 # habría con qué dibujar.
-fvm flutter build web --release --no-web-resources-cdn --base-href "${1:-/app/}"
+# Versión que muestra la cinta «WEB x.y.z»: la de la etiqueta `web-v…` que se
+# está compilando, o `WEB_VERSION` si se da; sin etiqueta, «dev».
+version="${WEB_VERSION:-$(git describe --tags --exact-match --match 'web-v*' 2>/dev/null | sed 's/^web-v//' || true)}"
+version="${version:-dev}"
+fvm flutter build web --release --no-web-resources-cdn --base-href "${1:-/app/}" \
+  --dart-define=WEB_VERSION="$version"
+echo "Versión web: $version"
 
 # Lista del cascarón e identificador de la compilación para el service worker.
 # El identificador cuenta la plantilla de sw.js, no una sellada antes.
