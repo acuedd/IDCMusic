@@ -119,23 +119,32 @@ class FileDownloadStore implements DownloadStore {
     return result;
   }
 
-  /// De [songs], los que tienen archivo; antes adapta los nombres antiguos.
-  List<Song> existing(List<Song> songs) {
-    if (_withExtension) _migrateLegacyNames(songs);
-    return songs.where((s) => _file(s).existsSync()).toList();
+  /// De [songs], los que tienen archivo, en el mismo orden; antes adapta los
+  /// nombres antiguos. Consulta el disco sin bloquear: con cientos de
+  /// descargas, hacerlo de forma síncrona congelaba la app al arrancar.
+  Future<List<Song>> existing(List<Song> songs) async {
+    final found = await Future.wait(songs.map(_hasFile));
+    return [
+      for (var i = 0; i < songs.length; i++)
+        if (found[i]) songs[i],
+    ];
   }
 
-  /// Descargas hechas antes de guardar con extensión: se renombran para que
-  /// el reproductor las abra. Solo cuando el nombre con extensión no existe.
-  void _migrateLegacyNames(List<Song> songs) {
-    for (final s in songs) {
-      final legacy = File('${StorageManager.documentsDirectory.path}/${s.songid}');
-      final target = _file(s);
-      try {
-        if (legacy.existsSync() && !target.existsSync()) legacy.renameSync(target.path);
-      } on FileSystemException catch (e) {
-        debugPrint('DownloadStore: no se pudo renombrar ${s.songid}: $e');
-      }
+  /// `true` si [song] tiene archivo. Una descarga hecha antes de guardar con
+  /// extensión se renombra para que el reproductor la abra; solo cuando el
+  /// nombre con extensión no existe.
+  Future<bool> _hasFile(Song song) async {
+    final target = _file(song);
+    try {
+      if (await target.exists()) return true;
+      if (!_withExtension) return false;
+      final legacy = File('${StorageManager.documentsDirectory.path}/${song.songid}');
+      if (!await legacy.exists()) return false;
+      await legacy.rename(target.path);
+      return true;
+    } on FileSystemException catch (e) {
+      debugPrint('DownloadStore: no se pudo comprobar ${song.songid}: $e');
+      return false;
     }
   }
 
