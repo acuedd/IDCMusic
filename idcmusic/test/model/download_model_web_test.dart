@@ -172,6 +172,16 @@ void main() {
     expect(bridge.saved, isEmpty);
   });
 
+  test('un canto de Drive se guarda por el proxy del mismo origen', () async {
+    final web = WebDownloadStore(bridge, 'https://acaplayer.info');
+    final s = Song(songid: 748, url: 'https://drive.google.com/uc?export=view&id=1zXMZYIj0McZ-yRBqAAVYPMjB3qbKY26S');
+    await web.save(s, s.url!, (_) {});
+    expect(bridge.downloaded, ['https://acaplayer.info/app/media.php?id=1zXMZYIj0McZ-yRBqAAVYPMjB3qbKY26S']);
+    expect(await web.sizes([s]), {'748': 1000});
+    await web.remove(s);
+    expect(bridge.saved, isEmpty);
+  });
+
   test('un canto descargado no tiene ruta local: suena por su URL', () async {
     final dm = DownloadModel(store: store);
     await dm.downloadFile(song(1));

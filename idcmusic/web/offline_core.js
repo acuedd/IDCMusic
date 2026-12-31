@@ -12,7 +12,8 @@
     if (target.origin !== base.origin) return 'other';
     const path = target.pathname;
     if (path.includes('webservice.php')) return 'api';
-    if (/\.(mp3|m4a|aac|ogg|wav)$/i.test(path)) return 'audio';
+    // `media.php` es el proxy de los audios de Drive.
+    if (/\.(mp3|m4a|aac|ogg|wav)$/i.test(path) || path.endsWith('/media.php')) return 'audio';
     if (path.startsWith(base.pathname)) return 'shell';
     if (/\.(png|jpe?g|webp|gif)$/i.test(path)) return 'image';
     return 'other';
