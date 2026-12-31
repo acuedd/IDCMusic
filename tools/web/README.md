@@ -72,6 +72,11 @@ node --test 'tools/web/test/*.test.mjs'                   # opcional, segundos
 tools/web/build.sh                                        # base /app/
 ```
 
+La versión web lleva una cinta «WEB x.y.z» en la esquina superior derecha de
+todas las pantallas, para reconocerla en las capturas. El número sale de la
+etiqueta `web-v…` que se compila (o de `WEB_VERSION=1.2.3 tools/web/build.sh`);
+sin etiqueta dice «WEB dev».
+
 Termina con `Cascarón sin conexión: compilación <id>` y deja todo en
 `idcmusic/build/web/` (unos 47 MB). No hay que pasar `API_BASE`: en producción la
 app llama a la API del mismo dominio que sirve la página.

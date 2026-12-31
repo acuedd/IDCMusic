@@ -2,6 +2,7 @@ import 'package:church_of_christ/config/performance_setup.dart';
 import 'package:church_of_christ/config/player_setup.dart';
 import 'package:church_of_christ/utils/adaptive.dart';
 import 'package:church_of_christ/utils/app_features.dart';
+import 'package:church_of_christ/ui/widgets/web_ribbon.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
 import 'package:church_of_christ/utils/app_scroll_behavior.dart';
 import 'package:church_of_christ/config/rehearsal_providers.dart';
@@ -386,7 +387,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               initialRoute: RouteName.splash,
               // La fuente del sistema se respeta hasta 1.5×: más allá, las
               // fichas, botones y cabeceras dejan de caber en un teléfono.
-              builder: (context, child) => MediaQuery.withClampedTextScaling(
+              // La cinta «WEB x.y.z» va por fuera de todo: sale en cualquier captura.
+              builder: (context, child) => WebRibbon(child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: kMaxTextScale,
                 // «Animaciones» apagado en Ajustes vale lo mismo que «Quitar
                 // animaciones» del sistema: todo widget que lo consulta se queda
@@ -398,7 +400,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     child: AdaptiveOrientation(child: NextCoverPrecacher(child: child ?? const SizedBox.shrink())),
                   ),
                 ),
-              ),
+              )),
             ),
           );
         },
