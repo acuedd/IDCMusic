@@ -1,6 +1,13 @@
 # Acaplayer
 Música cristiana a capela, sin cuenta y sin anuncios.
 
+## [4.10.3] - 30 de diciembre de 2026
+La app ya no se queda parada al abrir con muchas descargas ni al usar las letras guardadas.
+
+### Rendimiento
+* Al abrir la app, comprobar qué cantos descargados siguen en el teléfono ya no detiene la pantalla, aunque haya cientos de descargas.
+* Las letras guardadas para leer sin conexión se leen y se guardan sin congelar la app cuando ya hay muchas.
+
 ## [4.10.2] - 30 de diciembre de 2026
 Buscar es más rápido y el Inicio se pinta sin tirones al abrir la app.
 
