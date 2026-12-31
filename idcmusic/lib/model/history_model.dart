@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:church_of_christ/model/catalog.dart';
 import 'package:church_of_christ/model/song_model.dart';
+import 'package:church_of_christ/utils/off_main.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -97,6 +98,41 @@ class HistoryModel with ChangeNotifier {
 
   HistoryModel({DateTime Function()? now}) : _now = now ?? DateTime.now;
 
+  /// A partir de este tamaño (caracteres) el JSON del historial se procesa en
+  /// otro isolate: con cientos de canciones y sus reproducciones, hacerlo en
+  /// el hilo principal en cada canción congelaba la app. Por debajo no
+  /// compensa arrancar un isolate.
+  static const offMainThreshold = 64 * 1024;
+
+  /// Veces que el JSON se ha procesado en este isolate. Solo para tests.
+  static int debugCodecRunsHere = 0;
+
+  static Object? _decodeHere(String text) {
+    debugCodecRunsHere++;
+    return jsonDecode(text);
+  }
+
+  static String _encodeHere(List<Map<String, dynamic>> data) {
+    debugCodecRunsHere++;
+    return jsonEncode(data);
+  }
+
+  // Estáticos: el cierre que cruza al isolate solo captura el texto o la lista.
+  static Future<Object?> _decode(String text) async =>
+      text.length < offMainThreshold ? _decodeHere(text) : offMain<Object?>(() => _decodeHere(text));
+
+  static Future<String> _encode(List<Map<String, dynamic>> data, {required bool heavy}) async =>
+      heavy ? offMain(() => _encodeHere(data)) : _encodeHere(data);
+
+  /// Si lo último leído o guardado pasaba de [offMainThreshold].
+  bool _heavy = false;
+
+  /// Escritura en curso y si quedó algo por guardar mientras tanto: con la
+  /// codificación en otro isolate, sin esto un guardado viejo podría terminar
+  /// después de uno nuevo. Varios guardados seguidos se funden en uno.
+  Future<void>? _writing;
+  bool _dirty = false;
+
   /// Entradas ordenadas de la más reciente a la más antigua.
   List<HistoryEntry> _entries = const [];
   Future<void>? _loading;
@@ -142,7 +178,8 @@ class HistoryModel with ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(storageKey);
       if (raw == null) return;
-      final decoded = jsonDecode(raw);
+      _heavy = raw.length >= offMainThreshold;
+      final decoded = await _decode(raw);
       if (decoded is! List) return;
       final list = decoded
           .whereType<Map>()
@@ -246,15 +283,44 @@ class HistoryModel with ChangeNotifier {
     await load();
     _entries = const [];
     notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(storageKey);
-    await prefs.remove(pendingKey);
+    await _save();
+    try {
+      await (await SharedPreferences.getInstance()).remove(pendingKey);
+    } catch (e) {
+      debugPrint('HistoryModel: no se borró el avance ($e)');
+    }
   }
 
-  Future<void> _save() async {
+  /// Guarda el estado más reciente. Si ya hay una escritura en curso no
+  /// empieza otra: esa misma vuelve a escribir al terminar.
+  Future<void> _save() {
+    _dirty = true;
+    return _writing ??= _drain();
+  }
+
+  Future<void> _drain() async {
+    try {
+      while (_dirty) {
+        _dirty = false;
+        await _write();
+      }
+    } finally {
+      _writing = null;
+    }
+  }
+
+  Future<void> _write() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(storageKey, jsonEncode(_entries.map((e) => e.toJson()).toList()));
+      if (_entries.isEmpty) {
+        _heavy = false;
+        await prefs.remove(storageKey);
+        return;
+      }
+      final data = _entries.map((e) => e.toJson()).toList();
+      final text = await _encode(data, heavy: _heavy);
+      _heavy = text.length >= offMainThreshold;
+      await prefs.setString(storageKey, text);
     } catch (e) {
       debugPrint('HistoryModel: no se guardó el historial ($e)');
     }
