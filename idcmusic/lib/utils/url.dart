@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:church_of_christ/utils/app_platform.dart';
+import 'package:church_of_christ/utils/media_proxy.dart';
 import 'package:church_of_christ/utils/off_main.dart';
 
 class Url {
@@ -55,6 +56,18 @@ class Url {
     final page = Uri.base;
     return page.isScheme('https') || page.isScheme('http') ? page.origin : release;
   }
+
+  /// `media.php`, junto a la app web: trae los audios de Drive desde el servidor.
+  static Uri get mediaProxy {
+    final page = Uri.base;
+    return page.isScheme('https') || page.isScheme('http')
+        ? page.resolve('media.php')
+        : Uri.parse('$release/app/media.php');
+  }
+
+  /// La URL de audio que se puede pedir de verdad: en el navegador, los audios
+  /// de Drive pasan por [mediaProxy]; en el teléfono no cambia nada.
+  static String playable(String url) => AppPlatform.isWeb ? proxiedAudioUrl(url, mediaProxy) : url;
 
   /// Servidor de la API y de los archivos. En web es el mismo [origin] que
   /// sirve la página, porque el servidor no envía cabeceras CORS (y así vale

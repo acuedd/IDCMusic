@@ -14,6 +14,7 @@ import 'package:church_of_christ/player/audio/equalizer.dart';
 import 'package:church_of_christ/player/audio/just_audio_failure.dart';
 import 'package:church_of_christ/player/audio/queue_shuffle_order.dart';
 import 'package:church_of_christ/utils/app_platform.dart';
+import 'package:church_of_christ/utils/url.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -320,7 +321,7 @@ class JustAudioEngine implements AudioEngine {
     );
     final local = localPathOf?.call(s);
     if (local != null && isLocalSource(local)) return AudioSource.file(local, tag: tag);
-    return AudioSource.uri(Uri.parse(s.url ?? ''), tag: tag);
+    return AudioSource.uri(Uri.parse(Url.playable(s.url ?? '')), tag: tag);
   }
 
   @override

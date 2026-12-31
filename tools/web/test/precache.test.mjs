@@ -70,3 +70,8 @@ test('de los motores de dibujo solo entran los que usa la compilación', (t) => 
   }));
   assert.deepEqual(files, ['canvaskit/canvaskit.wasm', 'canvaskit/chromium/canvaskit.wasm']);
 });
+
+test('media.php no entra en el cascarón: sin `id` responde 400 y no se instalaría', (t) => {
+  const { files } = buildManifest(carpeta(t, { ...compilacion, 'media.php': '<?php' }));
+  assert.ok(!files.includes('media.php'));
+});
