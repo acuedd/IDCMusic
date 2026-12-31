@@ -124,7 +124,9 @@ rsync -av idcmusic/build/web/sw.js idcmusic/build/web/precache-manifest.json "$D
   suenan en un navegador (Drive responde 403 a la página de otro sitio), así que
   la app web los pide a `media.php?id=<id de Drive>`, que los trae desde el
   servidor y los reenvía por tramos. Sale en `build/web` con el resto y se sube
-  igual; solo reenvía audio y solo a la propia app. Para probarlo:
+  igual. Solo reenvía audio, solo de los cantos que figuran en el catálogo
+  (pide la lista a `webservice.php` y la guarda 10 minutos en la carpeta
+  temporal) y solo a páginas del propio sitio. Para probarlo:
   `curl -I 'https://acaplayer.info/app/media.php?id=<id>'` debe dar `200` y
   `audio/...`.
 
