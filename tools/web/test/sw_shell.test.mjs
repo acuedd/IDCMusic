@@ -25,6 +25,8 @@ test('routeOf separa cascarón, API, audio y portadas', () => {
     'https://acaplayer.info/webservice.php?op=1': 'api',
     'https://acaplayer.info/audio/Canto%201.mp3': 'audio',
     'https://acaplayer.info/audio/Canto.MP3': 'audio',
+    // El proxy de los audios de Drive: lo descargado debe salir de la caché.
+    'https://acaplayer.info/app/media.php?id=abc': 'audio',
     [portada]: 'image',
     'https://acaplayer.info/privacidad.html': 'other',
     'https://otro.example/a.png': 'other',

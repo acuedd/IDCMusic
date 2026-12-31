@@ -4,6 +4,7 @@ import 'package:church_of_christ/config/net/app_http.dart';
 import 'package:church_of_christ/config/storage_manager.dart';
 import 'package:church_of_christ/model/song_model.dart';
 import 'package:church_of_christ/service/offline_bridge.dart';
+import 'package:church_of_christ/utils/url.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -169,8 +170,9 @@ class WebDownloadStore implements DownloadStore {
   /// Origen de la página: de otro servidor no se puede leer el audio.
   final String _origin;
 
-  /// La URL tal como la pide el reproductor (`Uri.parse`), que es la clave.
-  static Uri? _uri(String? url) => Uri.tryParse(url ?? '');
+  /// La URL tal como la pide el reproductor (`Uri.parse` de [Url.playable]),
+  /// que es la clave: un audio de Drive se guarda por el proxy.
+  static Uri? _uri(String? url) => Uri.tryParse(Url.playable(url ?? ''));
 
   @override
   Future<void> save(Song song, String url, void Function(double?) onProgress) async {

@@ -6,7 +6,8 @@ import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const OUTPUT = 'precache-manifest.json';
-const EXCLUDED = new Set(['sw.js', OUTPUT, 'version.json', 'flutter_service_worker.js']);
+// `media.php` es el proxy de audio: no es cascarón y sin `id` responde 400.
+const EXCLUDED = new Set(['sw.js', OUTPUT, 'version.json', 'flutter_service_worker.js', 'media.php']);
 
 // Motores que la compilación con dart2js no carga (y símbolos de depuración):
 // 24 MB menos en la primera visita. Con `--wasm` harían falta los skwasm.
